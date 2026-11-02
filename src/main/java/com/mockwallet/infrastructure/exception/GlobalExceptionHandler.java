@@ -71,10 +71,12 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.RESOURCE_BUSY, ErrorCode.RESOURCE_BUSY.getDefaultMessage(), null);
     }
 
-    // DB constraint (unique, check, FK) — never leak SQL details to the client
+    // DB constraint (unique, check, FK). Logs only the constraint name: the PostgreSQL
+    // message contains the offending values (phone, email...), which must not reach the logs.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("Data integrity violation: constraint={}",
+                ConstraintViolations.constraintName(ex).orElse("unknown"));
         return build(ErrorCode.DATA_CONFLICT, ErrorCode.DATA_CONFLICT.getDefaultMessage(), null);
     }
 

@@ -16,6 +16,11 @@ spring:
       connection-timeout: 30000
       # Fail fast instead of hanging forever while waiting on a row lock
       connection-init-sql: SET lock_timeout = '5s'
+      data-source-properties:
+        # pgjdbc: keep server error details and inlined bind values (phone, email,
+        # password_hash...) out of exception messages, and therefore out of logs.
+        # Constraint names are still available to Hibernate.
+        logServerErrorDetail: false
 
   jpa:
     open-in-view: false
@@ -37,6 +42,10 @@ spring:
 jwt:
   secret: ${JWT_SECRET}               # Base64-encoded, at least 256 bits (HS256)
   expiration: ${JWT_EXPIRATION:900000} # ms, default 15 minutes
+
+security:
+  bcrypt:
+    strength: ${BCRYPT_STRENGTH:10}   # ~53 ms/hash at 10, ~215 ms at 12 (dev machine)
 
 logging:
   level:

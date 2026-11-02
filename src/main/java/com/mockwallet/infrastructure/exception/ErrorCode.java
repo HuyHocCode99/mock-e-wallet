@@ -20,6 +20,13 @@ public enum ErrorCode {
     RESOURCE_BUSY(HttpStatus.CONFLICT, "Resource is busy, please retry"),
     DATA_CONFLICT(HttpStatus.CONFLICT, "Data conflict"),
 
+    // Auth
+    PHONE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Phone number is already registered"),
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "Email is already registered"),
+    ACCOUNT_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Account is not active"),
+    INVALID_PIN(HttpStatus.UNPROCESSABLE_ENTITY, "PIN is incorrect"),
+    WEAK_PIN(HttpStatus.BAD_REQUEST, "PIN is too easy to guess"),
+
     // Wallet
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
     WALLET_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Wallet is not active"),

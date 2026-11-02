@@ -11,6 +11,12 @@ import java.util.UUID;
  */
 public interface WalletService {
 
+    /**
+     * Creates an empty USER wallet (balance 0) and returns its id. Runs in the caller's
+     * transaction, so registration creates user + wallet atomically.
+     */
+    UUID createWallet(UUID userId, String currency);
+
     /** Id of the user's wallet in this currency, without loading the entity. */
     UUID getWalletId(UUID userId, String currency);
 

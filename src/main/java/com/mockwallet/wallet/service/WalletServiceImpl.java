@@ -1,6 +1,7 @@
 package com.mockwallet.wallet.service;
 
 import com.mockwallet.wallet.entity.Wallet;
+import com.mockwallet.wallet.entity.WalletType;
 import com.mockwallet.wallet.exception.WalletNotFoundException;
 import com.mockwallet.wallet.repository.WalletRepository;
 import jakarta.persistence.EntityManager;
@@ -30,6 +31,15 @@ class WalletServiceImpl implements WalletService {
 
     @PersistenceContext
     private EntityManager entityManager;
+
+    @Override
+    public UUID createWallet(UUID userId, String currency) {
+        return walletRepository.save(Wallet.builder()
+                .userId(userId)
+                .walletType(WalletType.USER)
+                .currency(currency)
+                .build()).getId();
+    }
 
     @Override
     public UUID getWalletId(UUID userId, String currency) {
