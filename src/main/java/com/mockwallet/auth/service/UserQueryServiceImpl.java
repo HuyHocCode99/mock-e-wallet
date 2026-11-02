@@ -1,6 +1,7 @@
 package com.mockwallet.auth.service;
 
 import com.mockwallet.auth.entity.User;
+import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.repository.UserRepository;
 import com.mockwallet.infrastructure.common.PhoneNumbers;
@@ -27,6 +28,13 @@ class UserQueryServiceImpl implements UserQueryService {
     public boolean isActive(UUID userId) {
         return userRepository.findById(userId)
                 .map(u -> u.getStatus() == UserStatus.ACTIVE)
+                .orElse(false);
+    }
+
+    @Override
+    public boolean isActiveAdmin(UUID userId) {
+        return userRepository.findById(userId)
+                .map(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() == UserRole.ADMIN)
                 .orElse(false);
     }
 }

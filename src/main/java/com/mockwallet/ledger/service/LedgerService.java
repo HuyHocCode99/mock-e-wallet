@@ -10,4 +10,7 @@ public interface LedgerService {
      * are not balanced; the DB re-checks the same rule at COMMIT (trg_ledger_balanced).
      */
     void post(UUID transactionId, List<LedgerLine> lines);
+
+    /** The lines of a posted transaction (used to build an exact mirror for reversals). */
+    List<LedgerLine> linesOf(UUID transactionId);
 }

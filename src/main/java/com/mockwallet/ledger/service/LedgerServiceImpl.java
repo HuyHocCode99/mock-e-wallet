@@ -53,4 +53,12 @@ class LedgerServiceImpl implements LedgerService {
                         .build())
                 .toList());
     }
+
+    @Override
+    public List<LedgerLine> linesOf(UUID transactionId) {
+        return ledgerEntryRepository.findByTransactionId(transactionId).stream()
+                .map(e -> new LedgerLine(e.getWalletId(), e.getCurrency(), e.getDirection(), e.getAmount(),
+                        e.getBalanceAfter()))
+                .toList();
+    }
 }

@@ -1,9 +1,23 @@
 package com.mockwallet.transaction.repository;
 
 import com.mockwallet.transaction.entity.Transaction;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionRepository extends JpaRepository<Transaction, UUID> {
+
+    /**
+     * SELECT ... FOR UPDATE on one transaction row. Used by reversals so two admins cannot
+     * reverse the same transaction twice. Must run inside @Transactional; lock wait is
+     * bounded by lock_timeout (5s).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Transaction t where t.id = :id")
+    Optional<Transaction> findByIdForUpdate(@Param("id") UUID id);
 }

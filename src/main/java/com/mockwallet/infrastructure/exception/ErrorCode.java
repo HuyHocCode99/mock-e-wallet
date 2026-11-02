@@ -39,6 +39,11 @@ public enum ErrorCode {
     WALLET_NOT_ACTIVE(HttpStatus.CONFLICT, "Wallet is not active"),
     INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient funds"),
 
+    // Reversal
+    TRANSACTION_NOT_REVERSIBLE(HttpStatus.UNPROCESSABLE_ENTITY, "This transaction cannot be reversed"),
+    TRANSACTION_ALREADY_REVERSED(HttpStatus.CONFLICT, "Transaction has already been reversed"),
+    REVERSAL_INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "A wallet does not hold enough funds to be reversed"),
+
     // Transfer
     INVALID_TRANSFER(HttpStatus.BAD_REQUEST, "Invalid transfer request"),
 
