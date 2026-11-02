@@ -4,3 +4,8 @@ target/
 *.iml
 .vscode/
 *.log
+
+# Load test: generated CSVs contain bearer tokens; results/reports are large
+loadtest/data/
+loadtest/results/
+loadtest/reports/

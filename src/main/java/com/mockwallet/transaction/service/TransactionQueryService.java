@@ -41,6 +41,12 @@ public class TransactionQueryService {
     static final String DEFAULT_CURRENCY = "VND";
     static final String LINKED_BANK = "LINKED_BANK";
 
+    // The wallet id is a scalar subquery, i.e. a constant for the planner: it reads
+    // idx_ledger_wallet_time in order and stops after LIMIT rows, whatever the history size.
+    // (Joining wallets on user_id instead made the plan depend on statistics: it either joined
+    // every row of the wallet before sorting, or scanned the global created_at index. See
+    // docs/performance.md.) The subquery also restricts the result to the caller's own wallet.
+    //
     // Counterparty = the OTHER side of the transaction: the destination if this entry is the DEBIT
     // (money went out), the source if it is the CREDIT (money came in).
     private static final String HISTORY_SELECT = """
@@ -57,14 +63,12 @@ public class TransactionQueryService {
                    cpw.wallet_type  AS cp_wallet_type,
                    cpu.phone        AS cp_phone
               FROM ledger_entries le
-              JOIN wallets w        ON w.id = le.wallet_id
               JOIN transactions t   ON t.id = le.transaction_id
               LEFT JOIN wallets cpw ON cpw.id = CASE WHEN le.direction = 'DEBIT'
                                                      THEN t.destination_wallet_id
                                                      ELSE t.source_wallet_id END
               LEFT JOIN users cpu   ON cpu.id = cpw.user_id
-             WHERE w.user_id = :userId
-               AND w.currency = :currency
+             WHERE le.wallet_id = (SELECT id FROM wallets WHERE user_id = :userId AND currency = :currency)
             """;
 
     // Same as (created_at, id) < (:ts, :id), written so "created_at <= :ts" bounds the index scan.

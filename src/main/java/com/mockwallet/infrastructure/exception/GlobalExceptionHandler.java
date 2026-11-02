@@ -11,6 +11,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -89,6 +90,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleLockTimeout(PessimisticLockingFailureException ex, HttpServletRequest req) {
         log.warn("Lock acquisition failed on {}", req.getRequestURI());
         return respond(Problems.of(ErrorCode.RESOURCE_BUSY, ErrorCode.RESOURCE_BUSY.getDefaultMessage(), req.getRequestURI()));
+    }
+
+    // No free DB connection within hikari connection-timeout (pool exhausted under load).
+    // A capacity problem, not a bug: 503 + Retry-After instead of a generic 500.
+    @ExceptionHandler(CannotCreateTransactionException.class)
+    public ResponseEntity<ProblemDetail> handleNoConnection(CannotCreateTransactionException ex, HttpServletRequest req) {
+        log.warn("No database connection available on {}", req.getRequestURI());
+        ProblemDetail problem = Problems.of(ErrorCode.SERVICE_BUSY, ErrorCode.SERVICE_BUSY.getDefaultMessage(), req.getRequestURI());
+        return ResponseEntity.status(problem.getStatus()).header(HttpHeaders.RETRY_AFTER, "1").body(problem);
     }
 
     // Logs only the constraint name: the DB message would contain the offending values.

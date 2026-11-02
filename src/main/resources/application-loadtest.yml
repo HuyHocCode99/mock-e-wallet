@@ -1,0 +1,25 @@
+# Profile "loadtest": ONLY against a database whose name contains "loadtest"
+# (e.g. DB_URL=jdbc:postgresql://localhost:5432/mock_ewallet_loadtest). Never in production.
+app:
+  jwt:
+    expiration-ms: 7200000        # 2 h: tokens minted by the seeder must outlive the test run
+  idempotency:
+    cleanup:
+      enabled: false              # keep the run free of background deletes
+  rate-limit:
+    login:
+      max-failures-per-phone-ip: 1000000
+      max-failures-per-phone: 1000000
+  loadtest:
+    seed-users: ${SEED_USERS:0}   # > 0: seed on startup, then keep serving
+    initial-balance: 1000000
+    pin: "482915"
+    pin-bcrypt-cost: ${PIN_BCRYPT_COST:10}   # 10 = like production (CPU bound), 4 = isolate DB/locking
+    drain:
+      transfers: 100              # scenario C: the source can pay exactly 100 transfers...
+      amount: 10                  # ...of 10 VND each
+    output-dir: loadtest/data
+
+logging:
+  level:
+    com.mockwallet: INFO          # DEBUG logs on every request would distort latency

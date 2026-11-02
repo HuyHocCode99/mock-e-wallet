@@ -51,4 +51,5 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - App: `set -a && . ./.env && set +a && mvn spring-boot:run` (DB dev `mock_ewallet`).
 - Test: `set -a && . ./.env && set +a && mvn test`. Test dùng DB có `@ActiveProfiles("test")` → DB `mock_ewallet_test` (src/test/resources/application-test.yml). DB test tích lũy dữ liệu vì ledger là append-only. Không chạy test ghi dữ liệu lên DB dev.
 - Không có Docker và Testcontainers trên máy dev hiện tại. Redis cài bằng apt (`localhost:6379`, không password); test dùng Redis database 1 và FLUSHDB nó, dev dùng database 0.
+- Load test: profile `loadtest` + `LoadTestSeeder` (chỉ chạy trên DB có tên chứa `loadtest`), JMeter plan `loadtest/jmeter/wallet-load.jmx`, script `loadtest/scripts/run.sh A|B|C|D`. `loadtest/data` chứa token: gitignored. Hướng dẫn: docs/loadtest-guide.md; báo cáo: docs/performance.md (chỉ điền số liệu JMeter thật). Profile `sqlstats` để soi số câu SQL mỗi request (không log bind values).
 - JDK 25 trên máy dev: surefire có `-Dnet.bytebuddy.experimental=true` để Mockito mock được class.

@@ -1,0 +1,13 @@
+# Opt-in diagnostics (e.g. SPRING_PROFILES_ACTIVE=loadtest,sqlstats or @ActiveProfiles({"test","sqlstats"})).
+# Prints, per Hibernate session (= per request), how many JDBC statements ran: an N+1 shows up as
+# a count that grows with the page size. SQL text is logged WITHOUT bind values (no phones, hashes).
+spring:
+  jpa:
+    properties:
+      hibernate:
+        generate_statistics: true
+logging:
+  level:
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: OFF   # never log parameter values

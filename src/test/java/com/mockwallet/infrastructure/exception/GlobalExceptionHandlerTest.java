@@ -25,4 +25,18 @@ class GlobalExceptionHandlerTest {
         String everything = p.toString();
         assertThat(everything).doesNotContain("ledger_entries", "SELECT", "wallets", "IllegalStateException");
     }
+
+    @Test
+    void exhaustedConnectionPoolIs503WithRetryAfter() {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/transfers");
+        var ex = new org.springframework.transaction.CannotCreateTransactionException("Could not open JPA EntityManager",
+                new java.sql.SQLTransientConnectionException("HikariPool-1 - Connection is not available, request timed out after 3000ms"));
+
+        ResponseEntity<ProblemDetail> res = handler.handleNoConnection(ex, req);
+
+        assertThat(res.getStatusCode().value()).isEqualTo(503);
+        assertThat(res.getHeaders().getFirst("Retry-After")).isEqualTo("1");
+        assertThat(res.getBody().getProperties()).containsEntry("code", "SERVICE_BUSY");
+        assertThat(res.getBody().toString()).doesNotContain("HikariPool");
+    }
 }
