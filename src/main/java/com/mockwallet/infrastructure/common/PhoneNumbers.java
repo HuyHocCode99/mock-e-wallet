@@ -11,4 +11,16 @@ public final class PhoneNumbers {
         String p = phone.trim();
         return p.startsWith("+84") ? "0" + p.substring(3) : p;
     }
+
+    /** 0901234123 -> 090****123. Shows enough to recognize a contact, not enough to harvest numbers. */
+    public static String mask(String phone) {
+        if (phone == null) {
+            return null;
+        }
+        String p = normalize(phone);
+        if (p.length() < 7) {
+            return "****";
+        }
+        return p.substring(0, 3) + "****" + p.substring(p.length() - 3);
+    }
 }

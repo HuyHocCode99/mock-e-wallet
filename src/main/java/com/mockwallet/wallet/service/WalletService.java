@@ -1,5 +1,7 @@
 package com.mockwallet.wallet.service;
 
+import com.mockwallet.wallet.dto.WalletView;
+
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
@@ -25,6 +27,12 @@ public interface WalletService {
      * the balance must always be read after locking via {@link #lockInOrder}.
      */
     UUID getSystemWalletId(String systemCode);
+
+    /**
+     * Read-only view for display (GET /api/v1/wallet). Not locked: the balance can change
+     * right after it is read, so never use it to decide a balance change.
+     */
+    WalletView getWalletView(UUID userId, String currency);
 
     /** Id of the user's wallet in this currency, without loading the entity. */
     UUID getWalletId(UUID userId, String currency);

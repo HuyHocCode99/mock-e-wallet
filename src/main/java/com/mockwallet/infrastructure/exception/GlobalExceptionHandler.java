@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -64,6 +65,13 @@ public class GlobalExceptionHandler {
         ex.getConstraintViolations()
                 .forEach(v -> errors.putIfAbsent(v.getPropertyPath().toString(), v.getMessage()));
         return respond(Problems.of(ErrorCode.VALIDATION_ERROR, "Request has invalid fields", req.getRequestURI(), errors));
+    }
+
+    // e.g. /transactions/not-a-uuid or ?limit=abc. Without this: catch-all -> 500.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.VALIDATION_ERROR, "Invalid value for parameter '" + ex.getName() + "'",
+                req.getRequestURI(), Map.of(ex.getName(), "has an invalid format")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

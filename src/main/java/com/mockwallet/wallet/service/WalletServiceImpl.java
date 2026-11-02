@@ -1,5 +1,6 @@
 package com.mockwallet.wallet.service;
 
+import com.mockwallet.wallet.dto.WalletView;
 import com.mockwallet.wallet.entity.Wallet;
 import com.mockwallet.wallet.entity.WalletType;
 import com.mockwallet.wallet.exception.WalletNotFoundException;
@@ -63,6 +64,15 @@ class WalletServiceImpl implements WalletService {
                 .walletType(WalletType.USER)
                 .currency(currency)
                 .build()).getId();
+    }
+
+    /** Overrides the class-level MANDATORY: a read can start its own read-only transaction. */
+    @Override
+    @Transactional(readOnly = true)
+    public WalletView getWalletView(UUID userId, String currency) {
+        Wallet w = walletRepository.findByUserIdAndCurrency(userId, currency)
+                .orElseThrow(() -> new WalletNotFoundException("No %s wallet for user %s".formatted(currency, userId)));
+        return new WalletView(w.getId(), w.getCurrency(), w.getBalance(), w.getStatus().name(), w.getUpdatedAt());
     }
 
     @Override
