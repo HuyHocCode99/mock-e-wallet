@@ -1,0 +1,7 @@
+# Active only with @ActiveProfiles("test"): DB tests never touch the dev database.
+# Concurrency tests COMMIT data and ledger_entries is append-only, so this DB grows over time.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/mock_ewallet_test}
+    hikari:
+      maximum-pool-size: 30

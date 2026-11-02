@@ -1,0 +1,31 @@
+package com.mockwallet.auth.service;
+
+import com.mockwallet.auth.entity.User;
+import com.mockwallet.auth.entity.UserStatus;
+import com.mockwallet.auth.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+class UserQueryServiceImpl implements UserQueryService {
+
+    private final UserRepository userRepository;
+
+    @Override
+    public Optional<UUID> findActiveUserIdByPhone(String phone) {
+        return userRepository.findByPhone(phone)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .map(User::getId);
+    }
+
+    @Override
+    public boolean isActive(UUID userId) {
+        return userRepository.findById(userId)
+                .map(u -> u.getStatus() == UserStatus.ACTIVE)
+                .orElse(false);
+    }
+}

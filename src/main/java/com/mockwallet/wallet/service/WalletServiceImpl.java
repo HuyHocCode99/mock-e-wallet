@@ -1,0 +1,82 @@
+package com.mockwallet.wallet.service;
+
+import com.mockwallet.wallet.entity.Wallet;
+import com.mockwallet.wallet.exception.WalletNotFoundException;
+import com.mockwallet.wallet.repository.WalletRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
+class WalletServiceImpl implements WalletService {
+
+    /**
+     * Global lock order. Comparing the string form matches PostgreSQL's uuid ordering
+     * (byte order), unlike UUID.compareTo which compares signed longs. Using the same
+     * order as "ORDER BY id" in SQL keeps any future SQL-side locking deadlock-free too.
+     */
+    static final Comparator<UUID> LOCK_ORDER = Comparator.comparing(UUID::toString);
+
+    private final WalletRepository walletRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Override
+    public UUID getWalletId(UUID userId, String currency) {
+        return walletRepository.findIdByUserIdAndCurrency(userId, currency)
+                .orElseThrow(() -> new WalletNotFoundException(
+                        "No %s wallet for user %s".formatted(currency, userId)));
+    }
+
+    @Override
+    public Map<UUID, WalletSnapshot> lockInOrder(Collection<UUID> walletIds) {
+        List<UUID> ordered = walletIds.stream().distinct().sorted(LOCK_ORDER).toList();
+        Map<UUID, WalletSnapshot> result = new LinkedHashMap<>();
+        for (UUID id : ordered) {
+            Wallet w = walletRepository.findByIdForUpdate(id)
+                    .orElseThrow(() -> new WalletNotFoundException("Wallet not found: " + id));
+            result.put(id, new WalletSnapshot(w.getId(), w.getUserId(), w.getCurrency(),
+                    w.getStatus(), w.getBalance()));
+        }
+        return result;
+    }
+
+    @Override
+    public BigDecimal debit(UUID walletId, BigDecimal amount) {
+        Wallet w = requireLocked(walletId);
+        w.debit(amount);
+        return w.getBalance();
+    }
+
+    @Override
+    public BigDecimal credit(UUID walletId, BigDecimal amount) {
+        Wallet w = requireLocked(walletId);
+        w.credit(amount);
+        return w.getBalance();
+    }
+
+    /**
+     * Returns the managed Wallet from the persistence context and refuses to continue
+     * unless it was loaded with PESSIMISTIC_WRITE in this transaction.
+     */
+    private Wallet requireLocked(UUID walletId) {
+        Wallet w = entityManager.find(Wallet.class, walletId);
+        if (w == null) {
+            throw new WalletNotFoundException("Wallet not found: " + walletId);
+        }
+        if (entityManager.getLockMode(w) != LockModeType.PESSIMISTIC_WRITE) {
+            throw new IllegalStateException("Wallet " + walletId + " must be locked with lockInOrder() first");
+        }
+        return w;
+    }
+}

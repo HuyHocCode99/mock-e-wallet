@@ -1,0 +1,44 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: mock-e-wallet
+
+  datasource:
+    url: ${DB_URL}            # e.g. jdbc:postgresql://localhost:5432/ewallet
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 30000
+      # Fail fast instead of hanging forever while waiting on a row lock
+      connection-init-sql: SET lock_timeout = '5s'
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate      # Schema is owned by Flyway only
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+    show-sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+jwt:
+  secret: ${JWT_SECRET}               # Base64-encoded, at least 256 bits (HS256)
+  expiration: ${JWT_EXPIRATION:900000} # ms, default 15 minutes
+
+logging:
+  level:
+    root: INFO
+    com.mockwallet: DEBUG

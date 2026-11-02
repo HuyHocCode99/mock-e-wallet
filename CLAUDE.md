@@ -1,0 +1,39 @@
+# Mock E-Wallet — hướng dẫn cho AI assistant
+
+Dự án học tập (đồ án), không xử lý tiền thật. Modular Monolith, Java 17, Spring Boot 3.3.x, PostgreSQL 16.
+Nguồn sự thật về nghiệp vụ và schema: [docs/wallet_context_document.md](docs/wallet_context_document.md).
+
+## Vai trò
+Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiếng Việt, giữ nguyên thuật ngữ tiếng Anh.
+
+## Quy tắc cho mọi task
+1. Trước khi làm: đọc file này và docs/wallet_context_document.md, chạy `git status`, xem cấu trúc package, kiểm tra `java -version` và `mvn -v`. Không giả định phiên bản.
+2. Giải thích trước khi code: vấn đề, cách giải, luồng xử lý, vì sao chọn cách này thay vì cách khác. Sau đó viết code và giải thích đoạn quan trọng.
+3. Schema là nguồn sự thật. Đổi schema = migration Flyway MỚI (V2, V3...). Không bao giờ sửa migration đã áp dụng.
+4. Bất biến nghiệp vụ:
+   - Tiền: chỉ `BigDecimal` / `NUMERIC(19,4)`. Cấm float/double.
+   - Mọi thay đổi số dư phải kèm bút toán kép trong `ledger_entries`.
+   - Mọi thao tác ghi số dư phải khóa ví `PESSIMISTIC_WRITE`, theo thứ tự UUID tăng dần.
+   - Mọi API ghi bắt buộc header `X-Idempotency-Key`.
+5. Không có I/O ngoài (HTTP, email, RabbitMQ, webhook) trong `@Transactional`. Dùng Outbox. Cảnh báo nếu thấy vi phạm, kể cả code cũ.
+6. Không hardcode secret, dùng `${ENV_VAR}`. Không log password, PIN, token, secret.
+7. Không thêm dependency khi chưa nêu tên, lý do và được người dùng đồng ý. Chỉ dùng thư viện chính thức, ổn định.
+8. Tránh overengineering: không tạo interface/abstraction khi chưa cần, trừ ranh giới giữa các module.
+9. Không chạy lệnh phá hủy dữ liệu (rm, git reset --hard, drop database...) khi chưa hỏi.
+10. Chỉ nói "đã chạy test" khi thực sự đã chạy, kèm kết quả thật. Không chạy được thì nói rõ.
+11. Kết thúc task: liệt kê file tạo/sửa, phần chưa làm, 3 điểm dễ sai nhất, 3 câu hỏi tự kiểm tra.
+
+## Quy ước đã chốt
+- Package gốc `com.mockwallet`. Mỗi module (`auth`, `wallet`, `transaction`, `ledger`) có `entity/`, `repository/`, `service/`, `dto/`, `exception/` khi cần. Dùng chung: `infrastructure/` (exception, idempotency, common/response).
+- Module khác chỉ gọi qua service interface ở ranh giới (`UserQueryService`, `WalletService`, `LedgerService`, `IdempotencyService`), không gọi Repository của module khác. Tham chiếu chéo module bằng UUID, không dùng `@ManyToOne`.
+- Service ở ranh giới module dùng `@Transactional(propagation = MANDATORY)`.
+- Khóa ví: lấy id bằng `findIdByUserIdAndCurrency` → `WalletService.lockInOrder` (sắp theo `UUID.toString()`, khớp thứ tự uuid của PostgreSQL) → `debit/credit` (từ chối nếu ví chưa khóa). Không nạp `Wallet` không khóa trong transaction ghi số dư.
+- Entity: Lombok chỉ `@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor`, không `@Data/@ToString/@EqualsAndHashCode`. `Wallet.balance` không có setter.
+- `lock_timeout = 5s` đặt cho mỗi kết nối (application.yml). Hết thời gian chờ → 409 `RESOURCE_BUSY`.
+- Lombok được override lên 1.18.42 vì máy dev chạy JDK 25 (mã vẫn biên dịch `release 17`).
+
+## Chạy
+- Biến môi trường trong `.env` (gitignored), mẫu ở `.env.example`.
+- App: `set -a && . ./.env && set +a && mvn spring-boot:run` (DB dev `mock_ewallet`).
+- Test: `set -a && . ./.env && set +a && mvn test`. Test dùng DB có `@ActiveProfiles("test")` → DB `mock_ewallet_test` (src/test/resources/application-test.yml). DB test tích lũy dữ liệu vì ledger là append-only. Không chạy test ghi dữ liệu lên DB dev.
+- Không có Docker và Testcontainers trên máy dev hiện tại.

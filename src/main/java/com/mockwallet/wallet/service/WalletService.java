@@ -1,0 +1,28 @@
+package com.mockwallet.wallet.service;
+
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Balance-changing API of the wallet module. Every method that touches a balance
+ * must run inside the caller's transaction (propagation MANDATORY).
+ */
+public interface WalletService {
+
+    /** Id of the user's wallet in this currency, without loading the entity. */
+    UUID getWalletId(UUID userId, String currency);
+
+    /**
+     * SELECT ... FOR UPDATE each wallet, one query per wallet, in a single global order
+     * (ascending UUID string = PostgreSQL uuid order). Returns snapshots keyed by id.
+     */
+    Map<UUID, WalletSnapshot> lockInOrder(Collection<UUID> walletIds);
+
+    /** Debits a wallet already locked by {@link #lockInOrder}. Returns balance_after. */
+    BigDecimal debit(UUID walletId, BigDecimal amount);
+
+    /** Credits a wallet already locked by {@link #lockInOrder}. Returns balance_after. */
+    BigDecimal credit(UUID walletId, BigDecimal amount);
+}
