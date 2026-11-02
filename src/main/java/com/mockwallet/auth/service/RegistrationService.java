@@ -34,7 +34,7 @@ public class RegistrationService {
     /** Creates the user and its VND wallet in ONE transaction: both exist, or neither. */
     @Transactional(rollbackFor = Exception.class)
     public RegisterResponse register(RegisterRequest request) {
-        String phone = normalizePhone(request.phone());
+        String phone = PhoneNumbers.normalize(request.phone());
         String email = normalizeEmail(request.email());
         if (request.password().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
             // BCrypt silently ignores everything past 72 bytes; reject instead of truncating.
@@ -70,12 +70,6 @@ public class RegistrationService {
 
         return new RegisterResponse(user.getId(), user.getPhone(), user.getEmail(), user.getFullName(),
                 user.getRole().name(), walletId, DEFAULT_CURRENCY, user.getCreatedAt());
-    }
-
-    /** +84912345678 and 0912345678 are the same number: always store the 0-prefixed form. */
-    static String normalizePhone(String phone) {
-        String p = phone.trim();
-        return p.startsWith("+84") ? "0" + p.substring(3) : p;
     }
 
     static String normalizeEmail(String email) {

@@ -29,6 +29,9 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - Service ở ranh giới module dùng `@Transactional(propagation = MANDATORY)`.
 - Khóa ví: lấy id bằng `findIdByUserIdAndCurrency` → `WalletService.lockInOrder` (sắp theo `UUID.toString()`, khớp thứ tự uuid của PostgreSQL) → `debit/credit` (từ chối nếu ví chưa khóa). Không nạp `Wallet` không khóa trong transaction ghi số dư.
 - Entity: Lombok chỉ `@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor`, không `@Data/@ToString/@EqualsAndHashCode`. `Wallet.balance` không có setter.
+- Bảo mật: JWT HS256 (JJWT 0.12), `app.jwt.secret` ≥ 256 bit (fail-fast), token 15 phút, không refresh token. Principal là `AuthenticatedUser(userId, role)`, lấy bằng `@AuthenticationPrincipal`. userId luôn lấy từ JWT, không lấy từ body. `JwtAuthenticationFilter` không phải `@Component` (tránh bị đăng ký 2 lần). User bị khóa: token cũ còn hiệu lực ≤ 15 phút, nhưng các thao tác ghi tự kiểm tra lại status trong DB.
+- Không log dữ liệu nhạy cảm: pgjdbc `logServerErrorDetail: false`; lỗi constraint chỉ log tên constraint. Sau mỗi task, grep log test để kiểm tra.
+- `/register` và `/pin` không dùng `X-Idempotency-Key` (chưa có user_id; request_hash của PIN sẽ brute-force được) — lệch có chủ đích khỏi quy tắc 4.
 - `lock_timeout = 5s` đặt cho mỗi kết nối (application.yml). Hết thời gian chờ → 409 `RESOURCE_BUSY`.
 - Lombok được override lên 1.18.42 vì máy dev chạy JDK 25 (mã vẫn biên dịch `release 17`).
 

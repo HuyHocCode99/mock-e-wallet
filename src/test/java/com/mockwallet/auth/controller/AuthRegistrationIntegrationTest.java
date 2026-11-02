@@ -116,7 +116,8 @@ class AuthRegistrationIntegrationTest {
     @Test
     void otherEndpointsStillRequireAuthentication() throws Exception {
         mvc.perform(post("/api/v1/transfers").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isForbidden()); // 401 + JSON body once the JWT entry point exists (Task 6)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     /** 20 simultaneous registrations with one phone: exactly 1 user and 1 wallet survive. Commits data. */
