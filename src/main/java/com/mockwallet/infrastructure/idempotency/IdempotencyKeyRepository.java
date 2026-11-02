@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -49,4 +50,21 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
                       @Param("transactionId") UUID transactionId,
                       @Param("responseStatus") short responseStatus,
                       @Param("responseBody") String responseBody);
+
+    /**
+     * Deletes up to batchSize expired keys in its OWN short transaction (uses idx_idem_expires).
+     * SKIP LOCKED: rows already locked by another instance's batch are skipped, not waited on,
+     * so several instances can clean concurrently without blocking or double-counting.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = """
+            DELETE FROM idempotency_keys
+             WHERE id IN (SELECT id FROM idempotency_keys
+                           WHERE expires_at < now()
+                           ORDER BY expires_at
+                           LIMIT :batchSize
+                           FOR UPDATE SKIP LOCKED)
+            """, nativeQuery = true)
+    int deleteExpiredBatch(@Param("batchSize") int batchSize);
 }

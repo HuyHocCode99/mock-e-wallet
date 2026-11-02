@@ -27,7 +27,16 @@ class IdempotencyServiceImpl implements IdempotencyService {
         }
 
         // READ COMMITTED: this new statement sees the row the other transaction committed.
-        IdempotencyKey existing = repository.findByUserIdAndIdempotencyKey(userId, key)
+        Optional<IdempotencyKey> found = repository.findByUserIdAndIdempotencyKey(userId, key);
+        if (found.isEmpty()) {
+            // The conflicting row was an EXPIRED key deleted by the cleanup job between our INSERT
+            // and this SELECT. It is gone now, so claim it as a new key (one retry is enough).
+            if (repository.insertIfAbsent(userId, key, requestHash) == 1) {
+                return Optional.empty();
+            }
+            found = repository.findByUserIdAndIdempotencyKey(userId, key);
+        }
+        IdempotencyKey existing = found
                 .orElseThrow(() -> new IllegalStateException("Idempotency key vanished after conflict"));
 
         if (!existing.getRequestHash().equals(requestHash)) {

@@ -58,6 +58,12 @@ app:
   jwt:
     secret: ${JWT_SECRET}                   # Base64, >= 256 bits (checked at startup)
     expiration-ms: ${JWT_EXPIRATION:900000} # 15 minutes: also bounds how long a locked user's token works
+  idempotency:
+    cleanup:
+      enabled: true
+      initial-delay: PT1M
+      fixed-delay: PT10M      # wait 10 min after a run finishes before the next one
+      batch-size: 1000        # rows per DELETE (one short transaction each)
   rate-limit:
     login:
       max-failures-per-phone-ip: 5   # main layer: no account lockout DoS from other IPs

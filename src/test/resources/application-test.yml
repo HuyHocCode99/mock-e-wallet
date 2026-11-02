@@ -8,3 +8,8 @@ spring:
   data:
     redis:
       database: ${TEST_REDIS_DATABASE:1}   # tests FLUSHDB this database; never the dev one (0)
+
+app:
+  idempotency:
+    cleanup:
+      enabled: false   # tests call IdempotencyKeyCleaner directly
