@@ -1,16 +1,18 @@
 package com.mockwallet.infrastructure.exception;
 
-import com.mockwallet.infrastructure.common.response.ApiResponse;
+import com.mockwallet.wallet.exception.InsufficientFundsException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -19,93 +21,95 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Every error leaves the API as application/problem+json (RFC 9457).
+ * Rule: "detail" never contains stack traces, SQL, table/constraint names or internal amounts.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Covers all module exceptions and any other BusinessException
+    // All module exceptions (insufficient funds, wallet not found/active, invalid transfer,
+    // idempotency conflict, invalid PIN, duplicate user...) extend BusinessException.
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
+    public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest req) {
         ErrorCode code = ex.getErrorCode();
-        log.warn("Business error [{}]: {}", code, ex.getMessage());
-        // InsufficientFunds carries internal amounts -> expose only the generic message
-        String message = ex instanceof com.mockwallet.wallet.exception.InsufficientFundsException
-                ? code.getDefaultMessage()
-                : ex.getMessage();
-        return build(code, message, null);
+        log.warn("Business error [{}] on {}: {}", code, req.getRequestURI(), ex.getMessage());
+        // InsufficientFunds carries balances in its message: log it, never return it.
+        String detail = ex instanceof InsufficientFundsException ? code.getDefaultMessage() : ex.getMessage();
+        return respond(Problems.of(code, detail, req.getRequestURI()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest req) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError fe : ex.getBindingResult().getFieldErrors()) {
-            errors.putIfAbsent(fe.getField(), fe.getDefaultMessage());
+            errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()); // message only, never the rejected value
         }
         ex.getBindingResult().getGlobalErrors()
                 .forEach(ge -> errors.putIfAbsent(ge.getObjectName(), ge.getDefaultMessage()));
-        return build(ErrorCode.VALIDATION_ERROR, ErrorCode.VALIDATION_ERROR.getDefaultMessage(), errors);
+        return respond(Problems.of(ErrorCode.VALIDATION_ERROR, "Request has invalid fields", req.getRequestURI(), errors));
     }
 
-    // @Validated on path variables / request params
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleConstraint(ConstraintViolationException ex) {
+    public ResponseEntity<ProblemDetail> handleConstraint(ConstraintViolationException ex, HttpServletRequest req) {
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getConstraintViolations()
                 .forEach(v -> errors.putIfAbsent(v.getPropertyPath().toString(), v.getMessage()));
-        return build(ErrorCode.VALIDATION_ERROR, ErrorCode.VALIDATION_ERROR.getDefaultMessage(), errors);
+        return respond(Problems.of(ErrorCode.VALIDATION_ERROR, "Request has invalid fields", req.getRequestURI(), errors));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnreadable(HttpMessageNotReadableException ex) {
-        return build(ErrorCode.MALFORMED_REQUEST, ErrorCode.MALFORMED_REQUEST.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.MALFORMED_REQUEST, ErrorCode.MALFORMED_REQUEST.getDefaultMessage(), req.getRequestURI()));
     }
 
-    // e.g. missing X-Idempotency-Key
     @ExceptionHandler(MissingRequestHeaderException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMissingHeader(MissingRequestHeaderException ex) {
-        return build(ErrorCode.MISSING_HEADER, "Missing required header: " + ex.getHeaderName(), null);
+    public ResponseEntity<ProblemDetail> handleMissingHeader(MissingRequestHeaderException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.MISSING_HEADER, "Missing required header: " + ex.getHeaderName(), req.getRequestURI()));
     }
 
-    // SELECT ... FOR UPDATE hit lock_timeout
+    // SELECT ... FOR UPDATE waited longer than lock_timeout
     @ExceptionHandler(PessimisticLockingFailureException.class)
-    public ResponseEntity<ApiResponse<Void>> handleLockTimeout(PessimisticLockingFailureException ex) {
-        log.warn("Lock acquisition failed: {}", ex.getMostSpecificCause().getMessage());
-        return build(ErrorCode.RESOURCE_BUSY, ErrorCode.RESOURCE_BUSY.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleLockTimeout(PessimisticLockingFailureException ex, HttpServletRequest req) {
+        log.warn("Lock acquisition failed on {}", req.getRequestURI());
+        return respond(Problems.of(ErrorCode.RESOURCE_BUSY, ErrorCode.RESOURCE_BUSY.getDefaultMessage(), req.getRequestURI()));
     }
 
-    // DB constraint (unique, check, FK). Logs only the constraint name: the PostgreSQL
-    // message contains the offending values (phone, email...), which must not reach the logs.
+    // Logs only the constraint name: the DB message would contain the offending values.
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation: constraint={}",
+    public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest req) {
+        log.warn("Data integrity violation on {}: constraint={}", req.getRequestURI(),
                 ConstraintViolations.constraintName(ex).orElse("unknown"));
-        return build(ErrorCode.DATA_CONFLICT, ErrorCode.DATA_CONFLICT.getDefaultMessage(), null);
+        return respond(Problems.of(ErrorCode.DATA_CONFLICT, ErrorCode.DATA_CONFLICT.getDefaultMessage(), req.getRequestURI()));
     }
 
     // Unknown URL (Spring 6.1+). Without this it would fall into the catch-all and become 500.
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException ex) {
-        return build(ErrorCode.RESOURCE_NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleNoResource(NoResourceFoundException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.RESOURCE_NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND.getDefaultMessage(), req.getRequestURI()));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
-        return build(ErrorCode.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED.getDefaultMessage(), req.getRequestURI()));
     }
 
+    // @PreAuthorize failures inside controllers
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
-        return build(ErrorCode.ACCESS_DENIED, ErrorCode.ACCESS_DENIED.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex, HttpServletRequest req) {
+        return respond(Problems.of(ErrorCode.ACCESS_DENIED, ErrorCode.ACCESS_DENIED.getDefaultMessage(), req.getRequestURI()));
     }
 
+    // Anything unexpected: full stack trace to the log, a fixed message to the client.
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
-        log.error("Unhandled exception", ex);
-        return build(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.getDefaultMessage(), null);
+    public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest req) {
+        log.error("Unhandled exception on {}", req.getRequestURI(), ex);
+        return respond(Problems.of(ErrorCode.INTERNAL_ERROR, "An unexpected error occurred. Please try again later.",
+                req.getRequestURI()));
     }
 
-    private <T> ResponseEntity<ApiResponse<T>> build(ErrorCode code, String message, T data) {
-        return ResponseEntity.status(code.getHttpStatus())
-                .body(ApiResponse.error(code.name(), message, data));
+    private static ResponseEntity<ProblemDetail> respond(ProblemDetail problem) {
+        return ResponseEntity.status(problem.getStatus()).body(problem);
     }
 }

@@ -71,7 +71,7 @@ class TransferServiceTest {
 
     @Test
     void transferMovesMoneyAndWritesBalancedLedger() {
-        TransferResponse r = transferService.transferMoney(cmd("300.5", "k1"));
+        TransferResponse r = transferService.transferMoney(cmd("300.5", "k1")).response();
 
         assertThat(r.status()).isEqualTo("COMPLETED");
         assertThat(r.senderBalanceAfter()).isEqualByComparingTo("699.5");
@@ -105,9 +105,9 @@ class TransferServiceTest {
 
     @Test
     void retryWithSameKeyReplaysResponseWithoutMovingMoneyAgain() {
-        TransferResponse first = transferService.transferMoney(cmd("100", "k-retry"));
+        TransferResponse first = transferService.transferMoney(cmd("100", "k-retry")).response();
         long txCountAfterFirst = transactions.count();
-        TransferResponse second = transferService.transferMoney(cmd("100.0000", "k-retry"));
+        TransferResponse second = transferService.transferMoney(cmd("100.0000", "k-retry")).response();
 
         assertThat(second.transactionId()).isEqualTo(first.transactionId());
         assertThat(second.senderBalanceAfter()).isEqualByComparingTo(first.senderBalanceAfter());
@@ -118,15 +118,15 @@ class TransferServiceTest {
 
     @Test
     void sameKeyWithDifferentPayloadIsRejected() {
-        transferService.transferMoney(cmd("100", "k-dup"));
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("200", "k-dup")))
+        transferService.transferMoney(cmd("100", "k-dup")).response();
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("200", "k-dup")).response())
                 .isInstanceOf(IdempotencyConflictException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.IDEMPOTENCY_KEY_REUSED);
     }
 
     @Test
     void insufficientFundsIsRejected() {
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("1000.0001", "k-poor")))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("1000.0001", "k-poor")).response())
                 .isInstanceOf(InsufficientFundsException.class);
     }
 
@@ -134,21 +134,21 @@ class TransferServiceTest {
     void selfTransferIsRejected() {
         TransferCommand self = new TransferCommand(alice.getId(), alice.getPhone(),
                 new BigDecimal("1"), null, null, "k-self");
-        assertThatThrownBy(() -> transferService.transferMoney(self))
+        assertThatThrownBy(() -> transferService.transferMoney(self).response())
                 .isInstanceOf(InvalidTransferException.class).hasMessageContaining("yourself");
     }
 
     @Test
     void invalidInputIsRejectedBeforeTouchingTheDatabase() {
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("0", "k")))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("0", "k")).response())
                 .isInstanceOf(InvalidTransferException.class);
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("1.00001", "k")))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("1.00001", "k")).response())
                 .isInstanceOf(InvalidTransferException.class);
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("1", " ")))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("1", " ")).response())
                 .isInstanceOf(InvalidTransferException.class);
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("1", "x".repeat(129))))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("1", "x".repeat(129))).response())
                 .isInstanceOf(InvalidTransferException.class);
-        assertThatThrownBy(() -> transferService.transferMoney(cmd("1000000000000000", "k")))
+        assertThatThrownBy(() -> transferService.transferMoney(cmd("1000000000000000", "k")).response())
                 .isInstanceOf(InvalidTransferException.class).hasMessageContaining("too large");
     }
 

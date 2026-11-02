@@ -7,6 +7,7 @@ import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.exception.DuplicateUserException;
 import com.mockwallet.auth.repository.UserRepository;
+import com.mockwallet.infrastructure.common.PhoneNumbers;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ConstraintViolations;
 import com.mockwallet.infrastructure.exception.ErrorCode;

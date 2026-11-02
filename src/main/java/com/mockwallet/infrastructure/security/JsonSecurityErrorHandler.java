@@ -1,8 +1,8 @@
 package com.mockwallet.infrastructure.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.exception.ErrorCode;
+import com.mockwallet.infrastructure.exception.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** Writes 401/403 as the standard ApiResponse JSON instead of an HTML error page. */
+/** Writes 401/403 as application/problem+json (same shape as GlobalExceptionHandler), never an HTML page. */
 @Component
 @RequiredArgsConstructor
 public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
@@ -35,20 +35,21 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
         } else {
             code = ErrorCode.UNAUTHORIZED;
         }
-        write(response, code);
+        write(request, response, code);
     }
 
     /** 403: authenticated, but lacks the required role. */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException {
-        write(response, ErrorCode.ACCESS_DENIED);
+        write(request, response, ErrorCode.ACCESS_DENIED);
     }
 
-    private void write(HttpServletResponse response, ErrorCode code) throws IOException {
+    private void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code) throws IOException {
         response.setStatus(code.getHttpStatus().value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(code.name(), code.getDefaultMessage()));
+        objectMapper.writeValue(response.getOutputStream(),
+                Problems.of(code, code.getDefaultMessage(), request.getRequestURI()));
     }
 }

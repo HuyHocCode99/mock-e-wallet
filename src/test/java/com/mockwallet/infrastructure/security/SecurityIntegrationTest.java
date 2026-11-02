@@ -148,7 +148,7 @@ class SecurityIntegrationTest {
     void noTokenGives401Json() throws Exception {
         setPin(null, "482915")
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
@@ -190,7 +190,7 @@ class SecurityIntegrationTest {
     void userCallingAdminGets403Json() throws Exception {
         mvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + tokenFor(phone)))
                 .andExpect(status().isForbidden())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }
 

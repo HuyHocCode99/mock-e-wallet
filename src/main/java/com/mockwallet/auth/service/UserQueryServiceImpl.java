@@ -3,6 +3,7 @@ package com.mockwallet.auth.service;
 import com.mockwallet.auth.entity.User;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.repository.UserRepository;
+import com.mockwallet.infrastructure.common.PhoneNumbers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +18,7 @@ class UserQueryServiceImpl implements UserQueryService {
 
     @Override
     public Optional<UUID> findActiveUserIdByPhone(String phone) {
-        return userRepository.findByPhone(phone)
+        return userRepository.findByPhone(PhoneNumbers.normalize(phone))
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
                 .map(User::getId);
     }

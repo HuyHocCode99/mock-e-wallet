@@ -3,7 +3,7 @@ package com.mockwallet.auth.exception;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
 
-/** Suggested HTTP: 422 (wrong/missing current PIN) or 400 (weak PIN). Never echoes the PIN. */
+/** HTTP 403 (wrong or missing PIN, PIN not set) or 400 (weak PIN). Never echoes the PIN. */
 public class InvalidPinException extends BusinessException {
 
     private InvalidPinException(ErrorCode code, String message) {
@@ -16,6 +16,10 @@ public class InvalidPinException extends BusinessException {
 
     public static InvalidPinException currentRequired() {
         return new InvalidPinException(ErrorCode.INVALID_PIN, "Current PIN is required to change the PIN");
+    }
+
+    public static InvalidPinException notSet() {
+        return new InvalidPinException(ErrorCode.PIN_NOT_SET, ErrorCode.PIN_NOT_SET.getDefaultMessage());
     }
 
     public static InvalidPinException weak(String reason) {

@@ -99,10 +99,10 @@ class AuthRegistrationIntegrationTest {
                                  """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.data.phone").exists())
-                .andExpect(jsonPath("$.data.password").exists())
-                .andExpect(jsonPath("$.data.email").exists())
-                .andExpect(jsonPath("$.data.fullName").exists());
+                .andExpect(jsonPath("$.errors.phone").exists())
+                .andExpect(jsonPath("$.errors.password").exists())
+                .andExpect(jsonPath("$.errors.email").exists())
+                .andExpect(jsonPath("$.errors.fullName").exists());
     }
 
     @Test
@@ -110,7 +110,7 @@ class AuthRegistrationIntegrationTest {
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(body(randomPhone(), "onlyletters", "")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.data.password").exists());
+                .andExpect(jsonPath("$.errors.password").exists());
     }
 
     @Test

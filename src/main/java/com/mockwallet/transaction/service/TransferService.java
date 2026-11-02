@@ -1,8 +1,11 @@
 package com.mockwallet.transaction.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.auth.service.UserQueryService;
+import com.mockwallet.infrastructure.common.PhoneNumbers;
+import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.idempotency.IdempotencyService;
 import com.mockwallet.infrastructure.idempotency.RequestHasher;
 import com.mockwallet.infrastructure.idempotency.StoredResponse;
@@ -11,6 +14,7 @@ import com.mockwallet.ledger.service.LedgerLine;
 import com.mockwallet.ledger.service.LedgerService;
 import com.mockwallet.transaction.dto.TransferCommand;
 import com.mockwallet.transaction.dto.TransferResponse;
+import com.mockwallet.transaction.dto.TransferResult;
 import com.mockwallet.transaction.entity.Transaction;
 import com.mockwallet.transaction.entity.TransactionStatus;
 import com.mockwallet.transaction.entity.TransactionType;
@@ -49,7 +53,8 @@ public class TransferService {
     private static final int MAX_KEY_LENGTH = 128;              // idempotency_keys.idempotency_key
     private static final int MAX_DESCRIPTION_LENGTH = 255;      // transactions.description
     private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
-    private static final int RESPONSE_STATUS_OK = 200;
+    static final int RESPONSE_STATUS_CREATED = 201;
+    static final String SUCCESS_MESSAGE = "Transfer completed";
 
     private final IdempotencyService idempotencyService;
     private final UserQueryService userQueryService;
@@ -64,7 +69,7 @@ public class TransferService {
      * writers until we commit.
      */
     @Transactional(rollbackFor = Exception.class)
-    public TransferResponse transferMoney(TransferCommand cmd) {
+    public TransferResult transferMoney(TransferCommand cmd) {
         // 1. Validate input (no DB access)
         Objects.requireNonNull(cmd, "command");
         Objects.requireNonNull(cmd.senderUserId(), "senderUserId must come from the JWT");
@@ -147,18 +152,21 @@ public class TransferService {
                 new LedgerLine(sourceWalletId, currency, EntryDirection.DEBIT, amount, sourceBalanceAfter),
                 new LedgerLine(destinationWalletId, currency, EntryDirection.CREDIT, amount, destinationBalanceAfter)));
 
-        // 11. Store the response for retries, 12. return it
+        // 11. Store the exact HTTP status + body for retries, 12. return them
         TransferResponse response = new TransferResponse(
                 tx.getId(), TransactionStatus.COMPLETED.name(), amount, BigDecimal.ZERO.setScale(MONEY_SCALE),
                 currency, receiverPhone, sourceBalanceAfter, description, now);
-        idempotencyService.complete(senderId, key, tx.getId(), RESPONSE_STATUS_OK, response);
-        return response;
+        JsonNode body = objectMapper.valueToTree(ApiResponse.success(SUCCESS_MESSAGE, response));
+        idempotencyService.complete(senderId, key, tx.getId(), RESPONSE_STATUS_CREATED, body);
+        return new TransferResult(RESPONSE_STATUS_CREATED, body, false, response);
     }
 
-    private TransferResponse replay(StoredResponse stored) {
+    /** Same status and body as the first call; nothing is processed again. */
+    private TransferResult replay(StoredResponse stored) {
         try {
-            return objectMapper.treeToValue(stored.body(), TransferResponse.class);
-        } catch (JsonProcessingException e) {
+            TransferResponse response = objectMapper.treeToValue(stored.body().get("data"), TransferResponse.class);
+            return new TransferResult(stored.status(), stored.body(), true, response);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new IllegalStateException("Stored idempotent response is unreadable", e);
         }
     }
@@ -192,7 +200,7 @@ public class TransferService {
         if (phone == null || phone.isBlank()) {
             throw new InvalidTransferException("Receiver phone is required");
         }
-        return phone.trim();
+        return PhoneNumbers.normalize(phone); // +84... and 0... must hash and resolve the same
     }
 
     private static String validateKey(String key) {

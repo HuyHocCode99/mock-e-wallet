@@ -16,12 +16,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Sets or changes the 6-digit transaction PIN. The userId must come from the JWT
- * (controller wired in Task 6). Wrong-PIN attempts are rate limited in Task 7B.
+ * Sets, changes and verifies the 6-digit transaction PIN. userId always comes from the JWT.
+ * Wrong-PIN attempts are rate limited in Task 7B.
  */
 @Service
 @RequiredArgsConstructor
-public class PinService {
+public class PinService implements PinVerifier {
 
     private static final Pattern SIX_DIGITS = Pattern.compile("^\\d{6}$");
 
@@ -51,6 +51,28 @@ public class PinService {
         }
 
         user.setPinHash(passwordEncoder.encode(newPin));
+    }
+
+    /**
+     * NOT @Transactional: findById runs in its own short transaction, then BCrypt (~50 ms CPU)
+     * runs without holding a DB connection or any row lock.
+     */
+    @Override
+    public void verify(UUID userId, String pin) {
+        if (pin == null || !SIX_DIGITS.matcher(pin).matches()) {
+            throw InvalidPinException.incorrect();
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User", userId));
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVE);
+        }
+        if (user.getPinHash() == null) {
+            throw InvalidPinException.notSet();
+        }
+        if (!passwordEncoder.matches(pin, user.getPinHash())) {
+            throw InvalidPinException.incorrect();
+        }
     }
 
     /** 6 digits, and not trivially guessable (all same digit, or a straight sequence). */

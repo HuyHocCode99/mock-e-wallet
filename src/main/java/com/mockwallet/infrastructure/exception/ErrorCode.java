@@ -28,19 +28,20 @@ public enum ErrorCode {
     PHONE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Phone number is already registered"),
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "Email is already registered"),
     ACCOUNT_NOT_ACTIVE(HttpStatus.FORBIDDEN, "Account is not active"),
-    INVALID_PIN(HttpStatus.UNPROCESSABLE_ENTITY, "PIN is incorrect"),
+    INVALID_PIN(HttpStatus.FORBIDDEN, "PIN is incorrect"),        // 403, not 401: the token is still valid
+    PIN_NOT_SET(HttpStatus.FORBIDDEN, "Transaction PIN has not been set"),
     WEAK_PIN(HttpStatus.BAD_REQUEST, "PIN is too easy to guess"),
 
     // Wallet
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
-    WALLET_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "Wallet is not active"),
+    WALLET_NOT_ACTIVE(HttpStatus.CONFLICT, "Wallet is not active"),
     INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient funds"),
 
     // Transfer
     INVALID_TRANSFER(HttpStatus.BAD_REQUEST, "Invalid transfer request"),
 
     // Idempotency
-    IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY,
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT,
             "Idempotency key was already used with a different request"),
     IDEMPOTENCY_IN_PROGRESS(HttpStatus.CONFLICT,
             "A request with this idempotency key is still being processed");

@@ -60,8 +60,8 @@ class TransferConcurrencyTest {
 
         List<Callable<TransferResponse>> tasks = new ArrayList<>();
         for (int i = 0; i < perDirection; i++) {
-            tasks.add(() -> transferService.transferMoney(cmd(a, b, "1", UUID.randomUUID().toString())));
-            tasks.add(() -> transferService.transferMoney(cmd(b, a, "1", UUID.randomUUID().toString())));
+            tasks.add(() -> transferService.transferMoney(cmd(a, b, "1", UUID.randomUUID().toString())).response());
+            tasks.add(() -> transferService.transferMoney(cmd(b, a, "1", UUID.randomUUID().toString())).response());
         }
         Outcome o = runConcurrently(tasks);
 
@@ -80,7 +80,7 @@ class TransferConcurrencyTest {
 
         List<Callable<TransferResponse>> tasks = new ArrayList<>();
         for (int i = 0; i < 50; i++) {
-            tasks.add(() -> transferService.transferMoney(cmd(a, b, "10", UUID.randomUUID().toString())));
+            tasks.add(() -> transferService.transferMoney(cmd(a, b, "10", UUID.randomUUID().toString())).response());
         }
         Outcome o = runConcurrently(tasks);
 
@@ -100,7 +100,7 @@ class TransferConcurrencyTest {
 
         List<Callable<TransferResponse>> tasks = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            tasks.add(() -> transferService.transferMoney(cmd(a, b, "50", key)));
+            tasks.add(() -> transferService.transferMoney(cmd(a, b, "50", key)).response());
         }
         Outcome o = runConcurrently(tasks);
 

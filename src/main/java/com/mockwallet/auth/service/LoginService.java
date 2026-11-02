@@ -5,6 +5,7 @@ import com.mockwallet.auth.dto.LoginResponse;
 import com.mockwallet.auth.entity.User;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.repository.UserRepository;
+import com.mockwallet.infrastructure.common.PhoneNumbers;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.infrastructure.security.JwtService;
