@@ -30,6 +30,10 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
     Optional<UUID> findIdByUserIdAndCurrency(@Param("userId") UUID userId,
                                              @Param("currency") String currency);
 
+    /** Id of a SYSTEM wallet (e.g. SYSTEM_CASH) by its code, without loading the entity. */
+    @Query("select w.id from Wallet w where w.systemCode = :systemCode")
+    Optional<UUID> findIdBySystemCode(@Param("systemCode") String systemCode);
+
     /**
      * SELECT ... FOR UPDATE. Must be called inside @Transactional; the row stays locked
      * until commit/rollback. Lock wait is bounded by lock_timeout (5s), set per connection

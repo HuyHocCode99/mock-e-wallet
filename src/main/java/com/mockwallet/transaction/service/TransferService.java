@@ -9,9 +9,6 @@ import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.idempotency.IdempotencyService;
 import com.mockwallet.infrastructure.idempotency.RequestHasher;
 import com.mockwallet.infrastructure.idempotency.StoredResponse;
-import com.mockwallet.ledger.entity.EntryDirection;
-import com.mockwallet.ledger.service.LedgerLine;
-import com.mockwallet.ledger.service.LedgerService;
 import com.mockwallet.transaction.dto.TransferCommand;
 import com.mockwallet.transaction.dto.TransferResponse;
 import com.mockwallet.transaction.dto.TransferResult;
@@ -19,7 +16,6 @@ import com.mockwallet.transaction.entity.Transaction;
 import com.mockwallet.transaction.entity.TransactionStatus;
 import com.mockwallet.transaction.entity.TransactionType;
 import com.mockwallet.transaction.exception.InvalidTransferException;
-import com.mockwallet.transaction.repository.TransactionRepository;
 import com.mockwallet.wallet.exception.InsufficientFundsException;
 import com.mockwallet.wallet.exception.WalletNotActiveException;
 import com.mockwallet.wallet.service.WalletService;
@@ -59,8 +55,7 @@ public class TransferService {
     private final IdempotencyService idempotencyService;
     private final UserQueryService userQueryService;
     private final WalletService walletService;
-    private final LedgerService ledgerService;
-    private final TransactionRepository transactionRepository;
+    private final DoubleEntryBooker booker;
     private final ObjectMapper objectMapper;
 
     /*
@@ -127,30 +122,12 @@ public class TransferService {
             throw new InsufficientFundsException(source.id(), source.balance(), amount);
         }
 
-        // 8. Move the money on the locked entities
-        BigDecimal sourceBalanceAfter = walletService.debit(sourceWalletId, amount);
-        BigDecimal destinationBalanceAfter = walletService.credit(destinationWalletId, amount);
-
-        // 9. Transaction row. Flushed now: ledger_entries has an FK to transactions, and
-        //    Hibernate cannot see that dependency because the link is a plain UUID column.
-        Instant now = Instant.now();
-        Transaction tx = transactionRepository.saveAndFlush(Transaction.builder()
-                .type(TransactionType.TRANSFER)
-                .status(TransactionStatus.COMPLETED)
-                .amount(amount)
-                .feeAmount(BigDecimal.ZERO)
-                .currency(currency)
-                .sourceWalletId(sourceWalletId)
-                .destinationWalletId(destinationWalletId)
-                .initiatedBy(senderId)
-                .description(description)
-                .completedAt(now)
-                .build());
-
-        // 10. Double-entry lines
-        ledgerService.post(tx.getId(), List.of(
-                new LedgerLine(sourceWalletId, currency, EntryDirection.DEBIT, amount, sourceBalanceAfter),
-                new LedgerLine(destinationWalletId, currency, EntryDirection.CREDIT, amount, destinationBalanceAfter)));
+        // 8-10. Move the money, write the transaction row and the double-entry lines
+        DoubleEntryBooker.Booking booking = booker.book(TransactionType.TRANSFER, sourceWalletId,
+                destinationWalletId, amount, currency, senderId, description);
+        Transaction tx = booking.transaction();
+        BigDecimal sourceBalanceAfter = booking.debitBalanceAfter();
+        Instant now = tx.getCompletedAt();
 
         // 11. Store the exact HTTP status + body for retries, 12. return them
         TransferResponse response = new TransferResponse(

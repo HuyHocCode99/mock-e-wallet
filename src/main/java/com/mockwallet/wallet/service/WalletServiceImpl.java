@@ -4,6 +4,7 @@ import com.mockwallet.wallet.entity.Wallet;
 import com.mockwallet.wallet.entity.WalletType;
 import com.mockwallet.wallet.exception.WalletNotFoundException;
 import com.mockwallet.wallet.repository.WalletRepository;
+import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -31,6 +32,29 @@ class WalletServiceImpl implements WalletService {
 
     @PersistenceContext
     private EntityManager entityManager;
+
+    /** SYSTEM wallet ids by code, loaded once at startup (ids never change; balances do). */
+    private Map<String, UUID> systemWalletIds = Map.of();
+
+    /** Fail fast: without the seeded system wallets no cash operation can be booked. */
+    @PostConstruct
+    void loadSystemWalletIds() {
+        Map<String, UUID> ids = new HashMap<>();
+        for (String code : List.of(SYSTEM_CASH, SYSTEM_FEE)) {
+            ids.put(code, walletRepository.findIdBySystemCode(code)
+                    .orElseThrow(() -> new IllegalStateException("System wallet missing: " + code)));
+        }
+        systemWalletIds = Map.copyOf(ids);
+    }
+
+    @Override
+    public UUID getSystemWalletId(String systemCode) {
+        UUID id = systemWalletIds.get(systemCode);
+        if (id == null) {
+            throw new WalletNotFoundException("Unknown system wallet: " + systemCode);
+        }
+        return id;
+    }
 
     @Override
     public UUID createWallet(UUID userId, String currency) {

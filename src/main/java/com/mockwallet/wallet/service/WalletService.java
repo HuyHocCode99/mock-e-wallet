@@ -17,6 +17,15 @@ public interface WalletService {
      */
     UUID createWallet(UUID userId, String currency);
 
+    String SYSTEM_CASH = "SYSTEM_CASH";
+    String SYSTEM_FEE = "SYSTEM_FEE";
+
+    /**
+     * Id of a SYSTEM wallet, cached at startup. Only the id is cached, never the balance:
+     * the balance must always be read after locking via {@link #lockInOrder}.
+     */
+    UUID getSystemWalletId(String systemCode);
+
     /** Id of the user's wallet in this currency, without loading the entity. */
     UUID getWalletId(UUID userId, String currency);
 
