@@ -22,6 +22,8 @@ public enum ErrorCode {
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "Access denied"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error"),
     RESOURCE_BUSY(HttpStatus.CONFLICT, "Resource is busy, please retry"),
+    TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many failed attempts. Try again later."),
+    SECURITY_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Security check is temporarily unavailable. Try again later."),
     DATA_CONFLICT(HttpStatus.CONFLICT, "Data conflict"),
 
     // Auth

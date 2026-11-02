@@ -10,6 +10,7 @@ import com.mockwallet.auth.service.PinService;
 import com.mockwallet.auth.service.RegistrationService;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.security.AuthenticatedUser;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -36,8 +37,11 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(loginService.login(request)));
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request,
+                                                            HttpServletRequest httpRequest) {
+        // getRemoteAddr = TCP peer. Behind a trusted reverse proxy, configure
+        // server.forward-headers-strategy instead of reading X-Forwarded-For by hand.
+        return ResponseEntity.ok(ApiResponse.success(loginService.login(request, httpRequest.getRemoteAddr())));
     }
 
     /** userId comes from the verified JWT, never from the request body. */

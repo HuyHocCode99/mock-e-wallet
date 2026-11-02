@@ -32,7 +32,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Full filter chain + real DB (mock_ewallet_test). Each test rolls back. */
-@SpringBootTest
+// Rate limits raised here: these tests do many wrong logins on purpose (e.g. timing).
+// Rate limiting itself is covered by RateLimitIntegrationTest.
+@SpringBootTest(properties = {
+        "app.rate-limit.login.max-failures-per-phone-ip=1000",
+        "app.rate-limit.login.max-failures-per-phone=1000"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional

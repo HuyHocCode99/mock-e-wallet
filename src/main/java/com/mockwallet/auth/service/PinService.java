@@ -10,14 +10,17 @@ import com.mockwallet.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * Sets, changes and verifies the 6-digit transaction PIN. userId always comes from the JWT.
- * Wrong-PIN attempts are rate limited in Task 7B.
+ * <p>
+ * Nothing here is @Transactional at method level: Redis (attempt limits) and BCrypt (~50 ms)
+ * must not run while a DB connection is held. Only the final PIN hash write runs in a
+ * short transaction.
  */
 @Service
 @RequiredArgsConstructor
@@ -27,52 +30,59 @@ public class PinService implements PinVerifier {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PinAttemptGuard attemptGuard;
+    private final TransactionOperations transactionOperations;
 
-    @Transactional(rollbackFor = Exception.class)
     public void setPin(UUID userId, String currentPin, String newPin) {
         validateNewPin(newPin);
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User", userId));
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVE);
-        }
+        User user = loadActiveUser(userId);
 
         if (user.getPinHash() != null) {
             if (currentPin == null) {
                 throw InvalidPinException.currentRequired();
             }
-            if (!passwordEncoder.matches(currentPin, user.getPinHash())) {
-                throw InvalidPinException.incorrect();
-            }
+            // Same limiter as transfers: otherwise "change PIN" would be a free PIN-guessing oracle.
+            checkPin(user, currentPin);
             if (currentPin.equals(newPin)) {
                 throw InvalidPinException.weak("New PIN must be different from the current PIN");
             }
         }
 
-        user.setPinHash(passwordEncoder.encode(newPin));
+        String newHash = passwordEncoder.encode(newPin); // CPU work, outside any transaction
+        transactionOperations.executeWithoutResult(status ->
+                userRepository.findById(userId).ifPresent(u -> u.setPinHash(newHash)));
     }
 
-    /**
-     * NOT @Transactional: findById runs in its own short transaction, then BCrypt (~50 ms CPU)
-     * runs without holding a DB connection or any row lock.
-     */
+    /** Used before money moves (see TransferFacade). Not transactional, see class doc. */
     @Override
     public void verify(UUID userId, String pin) {
         if (pin == null || !SIX_DIGITS.matcher(pin).matches()) {
             throw InvalidPinException.incorrect();
         }
+        User user = loadActiveUser(userId);
+        if (user.getPinHash() == null) {
+            throw InvalidPinException.notSet();
+        }
+        checkPin(user, pin);
+    }
+
+    /** Limit check (429, or 503 if Redis is down) BEFORE BCrypt; count wrong PINs; reset on success. */
+    private void checkPin(User user, String pin) {
+        attemptGuard.checkAllowed(user.getId());
+        if (!passwordEncoder.matches(pin, user.getPinHash())) {
+            attemptGuard.recordFailure(user.getId());
+            throw InvalidPinException.incorrect();
+        }
+        attemptGuard.recordSuccess(user.getId());
+    }
+
+    private User loadActiveUser(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User", userId));
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVE);
         }
-        if (user.getPinHash() == null) {
-            throw InvalidPinException.notSet();
-        }
-        if (!passwordEncoder.matches(pin, user.getPinHash())) {
-            throw InvalidPinException.incorrect();
-        }
+        return user;
     }
 
     /** 6 digits, and not trivially guessable (all same digit, or a straight sequence). */

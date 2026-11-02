@@ -5,3 +5,6 @@ spring:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/mock_ewallet_test}
     hikari:
       maximum-pool-size: 30
+  data:
+    redis:
+      database: ${TEST_REDIS_DATABASE:1}   # tests FLUSHDB this database; never the dev one (0)

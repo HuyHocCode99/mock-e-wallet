@@ -34,6 +34,17 @@ spring:
         order_inserts: true
     show-sql: false
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 500ms          # fail fast so the fail-open/fail-closed policy kicks in quickly
+      connect-timeout: 500ms
+      repositories:
+        enabled: false        # Redis is only used through StringRedisTemplate
+
   jackson:
     generator:
       write-bigdecimal-as-plain: true   # never "1E+3" for money
@@ -47,6 +58,14 @@ app:
   jwt:
     secret: ${JWT_SECRET}                   # Base64, >= 256 bits (checked at startup)
     expiration-ms: ${JWT_EXPIRATION:900000} # 15 minutes: also bounds how long a locked user's token works
+  rate-limit:
+    login:
+      max-failures-per-phone-ip: 5   # main layer: no account lockout DoS from other IPs
+      max-failures-per-phone: 20     # all IPs combined: stops distributed guessing on one account
+      window: 15m
+    pin:
+      max-failures: 5
+      lock: 30m
 
 security:
   bcrypt:

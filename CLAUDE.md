@@ -36,6 +36,7 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - Tiền trong JSON là chuỗi (`@JsonFormat(shape = STRING)`), `write-bigdecimal-as-plain: true`.
 - Thao tác ghi cần PIN: `XxxFacade` (không `@Transactional`, có assert không có transaction) kiểm tra PIN qua `PinVerifier` rồi mới gọi service có transaction. Sai PIN là 403, không phải 401.
 - Replay idempotent trả đúng status + body đã lưu và header `X-Idempotency-Replayed: true`. JSONB đổi thứ tự key, nên so sánh body theo cây JSON.
+- Rate limit (Redis, chỉ chứa bộ đếm `rl:*`, key đã hash, KHÔNG BAO GIỜ chứa dữ liệu tiền): `FailureCounter` dùng Lua (INCR+PEXPIRE nguyên tử). Login: phone+IP 5/15p và phone 20/15p, fail-open. PIN: 5 lần sai khóa 30p, dùng chung cho chuyển tiền và đổi PIN, fail-closed (503). Vượt ngưỡng: 429 + `Retry-After`. Không gọi Redis bên trong `@Transactional`.
 - `lock_timeout = 5s` đặt cho mỗi kết nối (application.yml). Hết thời gian chờ → 409 `RESOURCE_BUSY`.
 - Lombok được override lên 1.18.42 vì máy dev chạy JDK 25 (mã vẫn biên dịch `release 17`).
 
@@ -43,4 +44,5 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - Biến môi trường trong `.env` (gitignored), mẫu ở `.env.example`.
 - App: `set -a && . ./.env && set +a && mvn spring-boot:run` (DB dev `mock_ewallet`).
 - Test: `set -a && . ./.env && set +a && mvn test`. Test dùng DB có `@ActiveProfiles("test")` → DB `mock_ewallet_test` (src/test/resources/application-test.yml). DB test tích lũy dữ liệu vì ledger là append-only. Không chạy test ghi dữ liệu lên DB dev.
-- Không có Docker và Testcontainers trên máy dev hiện tại.
+- Không có Docker và Testcontainers trên máy dev hiện tại. Redis cài bằng apt (`localhost:6379`, không password); test dùng Redis database 1 và FLUSHDB nó, dev dùng database 0.
+- JDK 25 trên máy dev: surefire có `-Dnet.bytebuddy.experimental=true` để Mockito mock được class.

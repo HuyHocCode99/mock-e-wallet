@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -37,7 +38,13 @@ public class GlobalExceptionHandler {
         log.warn("Business error [{}] on {}: {}", code, req.getRequestURI(), ex.getMessage());
         // InsufficientFunds carries balances in its message: log it, never return it.
         String detail = ex instanceof InsufficientFundsException ? code.getDefaultMessage() : ex.getMessage();
-        return respond(Problems.of(code, detail, req.getRequestURI()));
+        ProblemDetail problem = Problems.of(code, detail, req.getRequestURI());
+        if (ex instanceof RetryableBusinessException retryable) {
+            return ResponseEntity.status(problem.getStatus())
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryable.retryAfterSeconds()))
+                    .body(problem);
+        }
+        return respond(problem);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

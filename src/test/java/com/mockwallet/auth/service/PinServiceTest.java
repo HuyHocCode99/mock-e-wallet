@@ -12,6 +12,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
+import com.mockwallet.infrastructure.exception.RetryableBusinessException;
+import org.springframework.transaction.support.TransactionOperations;
+import java.time.Duration;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,12 +23,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PinServiceTest {
 
     @Mock UserRepository userRepository;
+    @Mock PinAttemptGuard attemptGuard;
     // Real BCrypt at the minimum cost (4) so hashing is actually exercised but fast.
     final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
@@ -34,7 +41,7 @@ class PinServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PinService(userRepository, encoder);
+        service = new PinService(userRepository, encoder, attemptGuard, TransactionOperations.withoutTransaction());
         user = User.builder().id(UUID.randomUUID()).phone("0912345678").fullName("A").passwordHash("x").build();
     }
 
@@ -70,6 +77,32 @@ class PinServiceTest {
                 .isInstanceOf(InvalidPinException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_PIN);
         assertThat(user.getPinHash()).isEqualTo(oldHash);
+        verify(attemptGuard).recordFailure(user.getId()); // change-PIN shares the PIN limiter
+    }
+
+    @Test
+    void correctPinClearsTheFailureCounter() {
+        user.setPinHash(encoder.encode("482915"));
+        userExists();
+        service.verify(user.getId(), "482915");
+        verify(attemptGuard).checkAllowed(user.getId());
+        verify(attemptGuard).recordSuccess(user.getId());
+        verify(attemptGuard, never()).recordFailure(any());
+    }
+
+    @Test
+    void lockedOutUserIsRejectedBeforeAnyBcryptWork() {
+        PasswordEncoder spyEncoder = org.mockito.Mockito.spy(encoder);
+        service = new PinService(userRepository, spyEncoder, attemptGuard, TransactionOperations.withoutTransaction());
+        user.setPinHash(encoder.encode("482915"));
+        userExists();
+        org.mockito.Mockito.doThrow(RetryableBusinessException.tooManyAttempts(Duration.ofMinutes(30)))
+                .when(attemptGuard).checkAllowed(user.getId());
+
+        assertThatThrownBy(() -> service.verify(user.getId(), "482915"))
+                .isInstanceOf(RetryableBusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.TOO_MANY_ATTEMPTS);
+        verify(spyEncoder, never()).matches(any(), any());
     }
 
     @Test

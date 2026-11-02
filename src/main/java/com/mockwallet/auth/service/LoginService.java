@@ -27,26 +27,34 @@ public class LoginService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptGuard attemptGuard;
     /** Hash of a random secret, same cost as real hashes: compared when the phone is unknown. */
     private final String dummyHash;
 
-    public LoginService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public LoginService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                        LoginAttemptGuard attemptGuard) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.attemptGuard = attemptGuard;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    public LoginResponse login(LoginRequest request) {
-        Optional<User> found = userRepository.findByPhone(PhoneNumbers.normalize(request.phone()));
+    /** @param clientIp the TCP peer address (never X-Forwarded-For, which clients can forge) */
+    public LoginResponse login(LoginRequest request, String clientIp) {
+        String phone = PhoneNumbers.normalize(request.phone());
+        attemptGuard.checkAllowed(phone, clientIp); // 429 before spending BCrypt time
+        Optional<User> found = userRepository.findByPhone(phone);
 
         // Always run exactly one BCrypt comparison, so "unknown phone" and "wrong password"
         // take the same time and return the same error: no account enumeration.
         String hash = found.map(User::getPasswordHash).orElse(dummyHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
         if (found.isEmpty() || !passwordMatches) {
+            attemptGuard.recordFailure(phone, clientIp); // unknown phones count too: no enumeration
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
+        attemptGuard.recordSuccess(phone, clientIp);
 
         // Status is revealed only to someone who already proved the password.
         User user = found.get();
