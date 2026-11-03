@@ -11,6 +11,7 @@ const CHECK_LABEL: Record<string, string> = {
   TRANSACTION_UNBALANCED: '(c) Giao dịch không cân',
   NEGATIVE_USER_BALANCE: '(d) Ví người dùng bị âm',
   LAST_BALANCE_AFTER_MISMATCH: '(e) balance_after dòng cuối ≠ số dư',
+  TRANSACTION_TOTAL_MISMATCH: '(f) Tổng DEBIT ≠ số tiền + phí',
 }
 
 export function ReconciliationPage() {

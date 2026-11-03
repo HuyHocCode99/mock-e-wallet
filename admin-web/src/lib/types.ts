@@ -143,6 +143,7 @@ export type ReconciliationCheck =
   | 'TRANSACTION_UNBALANCED'
   | 'NEGATIVE_USER_BALANCE'
   | 'LAST_BALANCE_AFTER_MISMATCH'
+  | 'TRANSACTION_TOTAL_MISMATCH'
 
 export interface ReconciliationIssue {
   check: ReconciliationCheck

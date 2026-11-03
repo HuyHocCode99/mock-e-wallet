@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format.dart';
 import '../../../core/money.dart';
 import '../../../domain/models/models.dart';
+import '../../state/debounced_fee_quote.dart';
 import '../../state/providers.dart';
 import '../../state/transfer_submitter.dart';
 import '../../widgets/common.dart';
@@ -18,7 +19,7 @@ class TransferScreen extends ConsumerStatefulWidget {
   ConsumerState<TransferScreen> createState() => _TransferScreenState();
 }
 
-class _TransferScreenState extends ConsumerState<TransferScreen> {
+class _TransferScreenState extends ConsumerState<TransferScreen> with DebouncedFeeQuote {
   final _phone = TextEditingController();
   final _amount = TextEditingController();
   final _note = TextEditingController();
@@ -43,6 +44,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     if (p == null) return;
     _phone.text = p.receiverPhone;
     _amount.text = p.amount?.groupedInteger() ?? '';
+    amountChanged(_money, immediate: true);
     _note.text = p.note ?? '';
   }
 
@@ -64,15 +66,19 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     return null;
   }
 
-  String? _amountError(Money? balance) {
+  /// [fee] null = not known yet (still quoting, or the quote failed): checked on the amount only.
+  String? _amountError(Money? balance, Money? fee) {
     final m = _money;
     if (_amount.text.isEmpty) return null;
     if (m == null || !m.isPositive) return 'Số tiền không hợp lệ';
     if (balance != null && m > balance) return 'Vượt quá số dư (${balance.format()})';
+    if (balance != null && fee != null && m + fee > balance) {
+      return 'Không đủ số dư cho cả phí: cần ${(m + fee).format()}';
+    }
     return null;
   }
 
-  Future<void> _continue() async {
+  Future<void> _continue(Money? fee) async {
     final result = await showModalBottomSheet<TransferResult>(
       context: context,
       isScrollControlled: true,
@@ -81,6 +87,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
         submitter: _submitter,
         receiverPhone: _receiver,
         amount: _money!,
+        fee: fee,
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
       ),
     );
@@ -99,8 +106,16 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final myPhone = auth is SignedIn ? auth.phone : '';
     final balance = ref.watch(walletProvider).value?.balance;
     final phoneError = _phoneError(myPhone);
-    final amountError = _amountError(balance);
-    final valid = _phone.text.isNotEmpty && phoneError == null && (_money?.isPositive ?? false) && amountError == null;
+    final quote = feeQuote('TRANSFER', _money);
+    final fee = quote?.value?.fee;
+    final amountError = _amountError(balance, fee);
+    // Wait for the fee: the user confirms knowing what it costs.
+    final valid =
+        _phone.text.isNotEmpty &&
+        phoneError == null &&
+        (_money?.isPositive ?? false) &&
+        amountError == null &&
+        !(quote?.isLoading ?? true);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Chuyển tiền')),
@@ -139,9 +154,19 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                           : Text('Số dư: ${balance.format()}', style: Theme.of(context).textTheme.bodySmall),
                     ),
                     const SizedBox(height: 12),
-                    AmountField(controller: _amount, onChanged: (_) => setState(() {}), errorText: amountError),
+                    AmountField(
+                      controller: _amount,
+                      onChanged: (_) => setState(() => amountChanged(_money)),
+                      errorText: amountError,
+                    ),
+                    if (quote != null) ...[const SizedBox(height: 10), FeeSummary(quote: quote)],
                     const SizedBox(height: 12),
-                    QuickAmounts(onSelected: (m) => setState(() => _amount.text = m.groupedInteger())),
+                    QuickAmounts(
+                      onSelected: (m) => setState(() {
+                        _amount.text = m.groupedInteger();
+                        amountChanged(m, immediate: true);
+                      }),
+                    ),
                     const SizedBox(height: 22),
                     TextField(
                       controller: _note,
@@ -156,14 +181,24 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            PrimaryButton(label: 'Tiếp tục', icon: Icons.arrow_forward_rounded, onPressed: valid ? _continue : null),
+            PrimaryButton(
+              label: 'Tiếp tục',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: valid ? () => _continue(fee) : null,
+            ),
             const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.verified_user_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
-                Text('Bảo vệ bằng mã PIN · OTP cho giao dịch lớn', style: Theme.of(context).textTheme.bodySmall),
+                Flexible(
+                  child: Text(
+                    'Bảo vệ bằng mã PIN · OTP cho giao dịch lớn',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               ],
             ),
           ],

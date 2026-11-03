@@ -18,6 +18,8 @@ public record ReconciliationIssue(Check check, UUID subjectId, String expected, 
         /** (d) a USER wallet below zero */
         NEGATIVE_USER_BALANCE,
         /** (e) balance_after of the wallet's latest ledger line != wallets.balance */
-        LAST_BALANCE_AFTER_MISMATCH
+        LAST_BALANCE_AFTER_MISMATCH,
+        /** (f) a COMPLETED/REVERSED transaction whose DEBIT total != amount + fee_amount */
+        TRANSACTION_TOTAL_MISMATCH
     }
 }

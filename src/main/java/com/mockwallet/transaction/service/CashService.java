@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,6 +61,8 @@ public class CashService {
     private final UserQueryService userQueryService;
     private final WalletService walletService;
     private final DoubleEntryBooker booker;
+    private final FeeService feeService;
+    private final LimitService limitService;
     private final TransactionEvents events;
     private final ObjectMapper objectMapper;
 
@@ -99,8 +102,17 @@ public class CashService {
         UUID userWalletId = walletService.getWalletId(userId, currency);
         UUID cashWalletId = walletService.getSystemWalletId(WalletService.SYSTEM_CASH);
 
-        // 5. Lock BOTH rows, SYSTEM_CASH included, in the one global UUID order
-        Map<UUID, WalletSnapshot> locked = walletService.lockInOrder(List.of(userWalletId, cashWalletId));
+        // 4b. Fee, if a fee_rules row matches (pure; decides whether SYSTEM_FEE must be locked too)
+        FeeCalculator.Quote quote = feeService.quote(type, currency, amount);
+        BigDecimal fee = quote.fee();
+        UUID feeWalletId = quote.hasFee() ? walletService.getSystemWalletId(WalletService.SYSTEM_FEE) : null;
+
+        // 5. Lock every row that moves, SYSTEM_CASH (and SYSTEM_FEE) included, in the one global UUID order
+        List<UUID> toLock = new ArrayList<>(List.of(userWalletId, cashWalletId));
+        if (feeWalletId != null) {
+            toLock.add(feeWalletId);
+        }
+        Map<UUID, WalletSnapshot> locked = walletService.lockInOrder(toLock);
         WalletSnapshot userWallet = locked.get(userWalletId);
         WalletSnapshot cashWallet = locked.get(cashWalletId);
 
@@ -117,8 +129,17 @@ public class CashService {
         if (!currency.equals(userWallet.currency()) || !currency.equals(cashWallet.currency())) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Currency " + currency + " is not supported");
         }
-        if (type == TransactionType.CASH_OUT && userWallet.balance().compareTo(amount) < 0) {
-            throw new InsufficientFundsException(userWallet.id(), userWallet.balance(), amount);
+        if (feeWalletId != null && !locked.get(feeWalletId).isActive()) {
+            throw new WalletNotActiveException(feeWalletId);
+        }
+
+        // 6b. Limits after the user's wallet lock (serializes this user's operations)
+        limitService.check(userId, type, currency, amount);
+
+        // 6c. The debited side pays amount + fee: the user on CASH_OUT (checked here), SYSTEM_CASH
+        //     (the outside world, may go negative) on CASH_IN.
+        if (type == TransactionType.CASH_OUT && userWallet.balance().compareTo(amount.add(fee)) < 0) {
+            throw new InsufficientFundsException(userWallet.id(), userWallet.balance(), amount.add(fee));
         }
 
         // 7-9. Move the money, write the transaction row and the double-entry lines.
@@ -126,7 +147,7 @@ public class CashService {
         UUID debitWalletId = type == TransactionType.CASH_IN ? cashWalletId : userWalletId;
         UUID creditWalletId = type == TransactionType.CASH_IN ? userWalletId : cashWalletId;
         DoubleEntryBooker.Booking booking = booker.book(type, debitWalletId, creditWalletId, amount,
-                currency, userId, description);
+                fee, feeWalletId, currency, userId, description);
         Transaction tx = booking.transaction();
         Instant now = tx.getCompletedAt();
         BigDecimal userBalanceAfter = type == TransactionType.CASH_IN
@@ -138,7 +159,7 @@ public class CashService {
 
         // 10. Store exact status + body for retries
         CashResponse response = new CashResponse(tx.getId(), type.name(), TransactionStatus.COMPLETED.name(),
-                amount, currency, userBalanceAfter, description, now);
+                amount, fee, currency, userBalanceAfter, description, now);
         String message = type == TransactionType.CASH_IN ? "Cash-in completed" : "Cash-out completed";
         JsonNode body = objectMapper.valueToTree(ApiResponse.success(message, response));
         idempotencyService.complete(userId, key, tx.getId(), RESPONSE_STATUS_CREATED, body);

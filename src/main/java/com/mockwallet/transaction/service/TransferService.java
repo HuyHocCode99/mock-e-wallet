@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,6 +58,8 @@ public class TransferService {
     private final UserQueryService userQueryService;
     private final WalletService walletService;
     private final DoubleEntryBooker booker;
+    private final FeeService feeService;
+    private final LimitService limitService;
     private final TransactionEvents events;
     private final ObjectMapper objectMapper;
 
@@ -101,9 +104,20 @@ public class TransferService {
         UUID sourceWalletId = walletService.getWalletId(senderId, currency);
         UUID destinationWalletId = walletService.getWalletId(receiverId, currency);
 
-        // 6. Lock both wallets in global UUID order (deadlock-free for A->B vs B->A)
-        Map<UUID, WalletSnapshot> locked =
-                walletService.lockInOrder(List.of(sourceWalletId, destinationWalletId));
+        // 5b. Fee (pure: amount, type, rules, time; nothing the wallet locks protect). It must be
+        //     known BEFORE locking: SYSTEM_FEE joins the lock set only when fee > 0, and it can
+        //     only be locked together with the others in the ONE global UUID order.
+        FeeCalculator.Quote quote = feeService.quote(TransactionType.TRANSFER, currency, amount);
+        BigDecimal fee = quote.fee();
+        UUID feeWalletId = quote.hasFee() ? walletService.getSystemWalletId(WalletService.SYSTEM_FEE) : null;
+
+        // 6. Lock every wallet that moves, in global UUID order (deadlock-free for A->B vs B->A).
+        //    SYSTEM_FEE, like SYSTEM_CASH, is a hot row: every paid transfer serializes on it.
+        List<UUID> toLock = new ArrayList<>(List.of(sourceWalletId, destinationWalletId));
+        if (feeWalletId != null) {
+            toLock.add(feeWalletId);
+        }
+        Map<UUID, WalletSnapshot> locked = walletService.lockInOrder(toLock);
         WalletSnapshot source = locked.get(sourceWalletId);
         WalletSnapshot destination = locked.get(destinationWalletId);
 
@@ -120,13 +134,23 @@ public class TransferService {
         if (!currency.equals(source.currency()) || !currency.equals(destination.currency())) {
             throw new InvalidTransferException("Currency mismatch");
         }
-        if (source.balance().compareTo(amount) < 0) {
-            throw new InsufficientFundsException(source.id(), source.balance(), amount);
+        if (feeWalletId != null && !locked.get(feeWalletId).isActive()) {
+            throw new WalletNotActiveException(feeWalletId);
         }
 
-        // 8-10. Move the money, write the transaction row and the double-entry lines
+        // 7b. Limits AFTER the sender's lock: parallel transfers of this user are serialized by it,
+        //     so each one's usage query already sees the ones committed before it.
+        limitService.check(senderId, TransactionType.TRANSFER, currency, amount);
+
+        // 7c. The sender pays the fee on top of the amount.
+        BigDecimal total = amount.add(fee);
+        if (source.balance().compareTo(total) < 0) {
+            throw new InsufficientFundsException(source.id(), source.balance(), total);
+        }
+
+        // 8-10. Move the money, write the transaction row (fee_amount) and 2 or 3 ledger lines
         DoubleEntryBooker.Booking booking = booker.book(TransactionType.TRANSFER, sourceWalletId,
-                destinationWalletId, amount, currency, senderId, description);
+                destinationWalletId, amount, fee, feeWalletId, currency, senderId, description);
         Transaction tx = booking.transaction();
         BigDecimal sourceBalanceAfter = booking.debitBalanceAfter();
         Instant now = tx.getCompletedAt();
@@ -138,7 +162,7 @@ public class TransferService {
 
         // 11. Store the exact HTTP status + body for retries, 12. return them
         TransferResponse response = new TransferResponse(
-                tx.getId(), TransactionStatus.COMPLETED.name(), amount, BigDecimal.ZERO.setScale(MONEY_SCALE),
+                tx.getId(), TransactionStatus.COMPLETED.name(), amount, fee,
                 currency, receiverPhone, sourceBalanceAfter, description, now);
         JsonNode body = objectMapper.valueToTree(ApiResponse.success(SUCCESS_MESSAGE, response));
         idempotencyService.complete(senderId, key, tx.getId(), RESPONSE_STATUS_CREATED, body);

@@ -6,6 +6,7 @@ import '../../../core/money.dart';
 import '../../../data/api/api_error.dart';
 import '../../../domain/models/models.dart';
 import '../../state/intent_key.dart';
+import '../../state/debounced_fee_quote.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pin_confirm_sheet.dart';
@@ -22,7 +23,7 @@ class CashScreen extends ConsumerStatefulWidget {
   ConsumerState<CashScreen> createState() => _CashScreenState();
 }
 
-class _CashScreenState extends ConsumerState<CashScreen> {
+class _CashScreenState extends ConsumerState<CashScreen> with DebouncedFeeQuote {
   late CashMode _mode = _parse(widget.initialMode) ?? CashMode.cashIn;
   final _amount = TextEditingController();
   final _note = TextEditingController();
@@ -59,8 +60,11 @@ class _CashScreenState extends ConsumerState<CashScreen> {
 
   String _fingerprint(Money amount) => '${_mode.name}|${amount.toApi()}|${_note.text.trim()}';
 
+  String get _type => _mode == CashMode.cashIn ? 'CASH_IN' : 'CASH_OUT';
+
   Future<void> _submit() async {
     final amount = _money!;
+    final fee = ref.read(feeQuoteProvider((type: _type, amount: amount))).value?.fee;
     final payments = ref.read(paymentRepositoryProvider);
     final key = _intent.keyFor(_fingerprint(amount));
     CashResult? result;
@@ -86,7 +90,14 @@ class _CashScreenState extends ConsumerState<CashScreen> {
         useSafeArea: true,
         builder: (_) => PinConfirmSheet<CashResult>(
           title: 'Xác nhận rút tiền',
-          summary: SummaryBox(headline: amount.format(), rows: const [('Về', 'Ngân hàng liên kết'), ('Phí', '0 ₫')]),
+          summary: SummaryBox(
+            headline: amount.format(),
+            rows: [
+              ('Về', 'Ngân hàng liên kết'),
+              ('Phí', fee == null ? 'Tính khi xác nhận' : (fee.isZero ? 'Miễn phí' : fee.format())),
+              if (fee != null && fee.isPositive) ('Tổng trừ', (amount + fee).format()),
+            ],
+          ),
           action: (pin) => payments.cashOut(idempotencyKey: key, amount: amount, pin: pin),
         ),
       );
@@ -112,12 +123,16 @@ class _CashScreenState extends ConsumerState<CashScreen> {
     final balance = wallet?.balance;
     final money = _money;
     final isIn = _mode == CashMode.cashIn;
+    final quote = feeQuote(_type, money);
+    final fee = quote?.value?.fee;
     String? amountError;
     if (_amount.text.isNotEmpty && (money == null || !money.isPositive)) amountError = 'Số tiền không hợp lệ';
     if (!isIn && money != null && balance != null && money > balance) {
       amountError = 'Vượt quá số dư (${balance.format()})';
+    } else if (!isIn && money != null && balance != null && fee != null && money + fee > balance) {
+      amountError = 'Không đủ số dư cho cả phí: cần ${(money + fee).format()}';
     }
-    final valid = money != null && money.isPositive && amountError == null;
+    final valid = money != null && money.isPositive && amountError == null && !(quote?.isLoading ?? true);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Nạp / Rút tiền')),
@@ -154,10 +169,22 @@ class _CashScreenState extends ConsumerState<CashScreen> {
                       controller: _amount,
                       enabled: !_busy,
                       errorText: amountError,
-                      onChanged: (_) => setState(() => _error = null),
+                      onChanged: (_) => setState(() {
+                        _error = null;
+                        amountChanged(_money);
+                      }),
                     ),
                     const SizedBox(height: 12),
-                    QuickAmounts(onSelected: (m) => setState(() => _amount.text = m.groupedInteger())),
+                    QuickAmounts(
+                      onSelected: (m) => setState(() {
+                        _amount.text = m.groupedInteger();
+                        amountChanged(m, immediate: true);
+                      }),
+                    ),
+                    if (quote != null) ...[
+                      const SizedBox(height: 12),
+                      FeeSummary(quote: quote, totalLabel: isIn ? 'Tổng thanh toán' : 'Tổng trừ'),
+                    ],
                     if (isIn) ...[
                       const SizedBox(height: 18),
                       TextField(
@@ -270,6 +297,10 @@ class _DoneSheet extends StatelessWidget {
             style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.primary),
           ),
           const SizedBox(height: 6),
+          if (result.fee.isPositive) ...[
+            Text('Phí: ${result.fee.format()}', style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 2),
+          ],
           Text('Số dư mới: ${result.balanceAfter.format()}', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 20),
           SizedBox(

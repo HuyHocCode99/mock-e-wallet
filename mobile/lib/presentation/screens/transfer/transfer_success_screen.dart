@@ -59,6 +59,9 @@ class TransferSuccessScreen extends StatelessWidget {
                         children: [
                           _line(context, 'Người nhận', formatPhone(result.receiverPhone)),
                           if (result.description != null) _line(context, 'Lời nhắn', result.description!),
+                          _line(context, 'Phí', result.fee.isZero ? 'Miễn phí' : result.fee.format()),
+                          if (result.fee.isPositive)
+                            _line(context, 'Tổng đã trừ', (result.amount + result.fee).format()),
                           _line(context, 'Thời gian', formatDateTime(result.completedAt)),
                           _line(context, 'Mã giao dịch', result.transactionId.substring(0, 8).toUpperCase()),
                           _line(context, 'Số dư còn lại', result.balanceAfter.format()),

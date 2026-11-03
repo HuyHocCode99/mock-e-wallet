@@ -92,6 +92,13 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 - App giữ nguyên PIN/OTP và key, rồi hiện nút "Thử lại". Gửi lại thì server trả về kết quả đã lưu (replay), không trừ tiền lần hai.
 - Lỗi 4xx thì kết quả đã rõ, nên app không tự retry.
 
+**Phí (Task 18):**
+- Màn chuyển tiền và nạp/rút lấy phí dự kiến từ `GET /api/v1/fees/quote`, nhưng chỉ khi người dùng ngừng gõ 300 ms (mixin `DebouncedFeeQuote`), nên mỗi số tiền chỉ gọi 1 request.
+- Hiển thị "Phí … · Tổng trừ …" hoặc "Miễn phí giao dịch".
+- Kiểm số dư với **số tiền + phí**. Nút Tiếp tục bị khóa cho tới khi biết phí.
+- Sheet xác nhận và màn thành công hiện phí; phí thật lấy từ response (`feeAmount`).
+- Lỗi `LIMIT_EXCEEDED` có thông báo riêng cho hạn mức mỗi giao dịch, ngày, tháng.
+
 **Chống bấm hai lần:**
 - `PrimaryButton` bị khóa trong lúc chờ.
 - Bàn phím PIN bị tắt trong lúc gửi.

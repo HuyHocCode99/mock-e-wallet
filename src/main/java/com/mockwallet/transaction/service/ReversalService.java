@@ -95,7 +95,8 @@ public class ReversalService {
             throw new BusinessException(ErrorCode.TRANSACTION_NOT_REVERSIBLE, "Only COMPLETED transactions can be reversed");
         }
 
-        // 2. Mirror every original ledger line with the opposite direction.
+        // 2. Mirror every original ledger line with the opposite direction: 2 lines, or 3 when a
+        //    fee was charged (DEBIT SYSTEM_FEE refunds it). SYSTEM_FEE is then locked with the rest.
         List<LedgerLine> originalLines = ledgerService.linesOf(originalId);
         if (originalLines.size() < 2) {
             throw new IllegalStateException("Transaction " + originalId + " has no complete ledger posting");
@@ -147,7 +148,7 @@ public class ReversalService {
                 .type(TransactionType.REVERSAL)
                 .status(TransactionStatus.COMPLETED)
                 .amount(original.getAmount())
-                .feeAmount(BigDecimal.ZERO)
+                .feeAmount(original.getFeeAmount())   // the fee is refunded too (mirrored SYSTEM_FEE line)
                 .currency(original.getCurrency())
                 .sourceWalletId(original.getDestinationWalletId())
                 .destinationWalletId(original.getSourceWalletId())

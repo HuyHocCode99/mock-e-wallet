@@ -119,6 +119,8 @@ app:
       fixed-delay: PT1H
       retention: P7D           # PUBLISHED rows older than this are deleted (FAILED rows are kept)
       batch-size: 1000
+  limits:
+    zone: Asia/Ho_Chi_Minh   # "day" and "month" of DAILY/MONTHLY limits (same business day as admin stats)
   webhook:
     encryption-key: ${WEBHOOK_ENC_KEY}  # Base64, exactly 256 bits: AES-256-GCM key of webhook_endpoints.secret_encrypted
     allow-http: false                    # https only; application-dev.yml allows http for local testing

@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Checks the double-entry invariants over the whole database.
+ * Checks the double-entry invariants over the whole database (checks a-f).
  * <p>
- * REPEATABLE READ: in PostgreSQL this is snapshot isolation, so all five queries see the
+ * REPEATABLE READ: in PostgreSQL this is snapshot isolation, so all six queries see the
  * database as of ONE instant. Under READ COMMITTED each query gets a fresh snapshot, and a
  * transfer committing between two queries would show up as a false mismatch.
  * Read-only RR transactions take no locks and never fail with serialization errors, so live
@@ -72,6 +72,17 @@ public class ReconciliationService {
              WHERE last.balance_after <> w.balance
             """;
 
+    /** The debited side pays amount + fee, so a transaction's DEBIT lines must add up to exactly that. */
+    private static final String TOTAL_VS_AMOUNT_PLUS_FEE = """
+            SELECT t.id AS id, t.amount + t.fee_amount AS expected,
+                   COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'DEBIT'), 0) AS debit
+              FROM transactions t
+              JOIN ledger_entries le ON le.transaction_id = t.id
+             WHERE t.status IN ('COMPLETED', 'REVERSED')
+             GROUP BY t.id, t.amount, t.fee_amount
+            HAVING t.amount + t.fee_amount <> COALESCE(SUM(le.amount) FILTER (WHERE le.direction = 'DEBIT'), 0)
+            """;
+
     @PersistenceContext
     private EntityManager em;
 
@@ -112,6 +123,13 @@ public class ReconciliationService {
             issues.add(new ReconciliationIssue(Check.LAST_BALANCE_AFTER_MISMATCH, r.get("id", UUID.class),
                     plain(r.get("balance_after")), plain(r.get("balance")),
                     "balance_after of the latest ledger line differs from wallets.balance"));
+        }
+
+        // (f) fees: DEBIT total = amount + fee_amount
+        for (Tuple r : rows(TOTAL_VS_AMOUNT_PLUS_FEE)) {
+            issues.add(new ReconciliationIssue(Check.TRANSACTION_TOTAL_MISMATCH, r.get("id", UUID.class),
+                    plain(r.get("expected")), plain(r.get("debit")),
+                    "DEBIT total of the ledger lines differs from amount + fee_amount"));
         }
 
         Tuple meta = rows("""

@@ -93,6 +93,8 @@ class ApiError implements Exception {
         return 'Mã OTP đã được dùng. Gửi lại mã mới.';
       case 'INSUFFICIENT_FUNDS':
         return 'Số dư không đủ để thực hiện giao dịch.';
+      case 'LIMIT_EXCEEDED':
+        return _limitMessage();
       case 'WALLET_NOT_ACTIVE':
         return 'Ví đang bị đóng băng hoặc đã đóng.';
       case 'WALLET_NOT_FOUND':
@@ -114,6 +116,15 @@ class ApiError implements Exception {
       default:
         return status >= 500 ? 'Có lỗi phía máy chủ. Thử lại sau.' : detail;
     }
+  }
+
+  /// The backend detail names the limit ("per-transaction", "daily", "monthly"); never a balance.
+  String _limitMessage() {
+    final d = detail.toLowerCase();
+    if (d.contains('per-transaction')) return 'Số tiền vượt hạn mức cho một giao dịch. Hãy chia nhỏ số tiền.';
+    if (d.contains('daily')) return 'Bạn đã chạm hạn mức giao dịch trong ngày. Thử lại vào ngày mai.';
+    if (d.contains('monthly')) return 'Bạn đã chạm hạn mức giao dịch trong tháng.';
+    return 'Giao dịch vượt hạn mức cho phép.';
   }
 
   String _wait() {

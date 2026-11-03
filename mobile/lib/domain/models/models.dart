@@ -74,18 +74,22 @@ class HistoryPage {
 }
 
 class TransferResult {
-  const TransferResult({
+  TransferResult({
     required this.transactionId,
     required this.amount,
     required this.receiverPhone,
     required this.balanceAfter,
     required this.description,
     required this.completedAt,
+    Money? fee,
     this.replayed = false,
-  });
+  }) : fee = fee ?? Money.zero;
 
   final String transactionId;
   final Money amount;
+
+  /// Paid by the sender ON TOP of [amount]; credited to the wallet's fee account.
+  final Money fee;
   final String receiverPhone;
   final Money balanceAfter;
   final String? description;
@@ -99,15 +103,46 @@ class TransferResult {
     balanceAfter: Money.parse(j['senderBalanceAfter'] as String),
     description: j['description'] as String?,
     completedAt: j['completedAt'] as String,
+    fee: _optionalMoney(j['feeAmount']),
+  );
+}
+
+/// Older stored responses (idempotent replays) may not have the field.
+Money _optionalMoney(Object? value) => value is String ? Money.parse(value) : Money.zero;
+
+/// GET /api/v1/fees/quote: what a transaction would cost now. Only an estimate: the server
+/// computes the fee again when the transaction is booked.
+class FeeQuote {
+  const FeeQuote({required this.amount, required this.fee, required this.total});
+
+  final Money amount;
+  final Money fee;
+
+  /// amount + fee: what leaves the payer.
+  final Money total;
+
+  bool get isFree => fee.isZero;
+
+  factory FeeQuote.fromJson(Map<String, dynamic> j) => FeeQuote(
+    amount: Money.parse(j['amount'] as String),
+    fee: Money.parse(j['fee'] as String),
+    total: Money.parse(j['total'] as String),
   );
 }
 
 class CashResult {
-  const CashResult({required this.transactionId, required this.type, required this.amount, required this.balanceAfter});
+  CashResult({
+    required this.transactionId,
+    required this.type,
+    required this.amount,
+    required this.balanceAfter,
+    Money? fee,
+  }) : fee = fee ?? Money.zero;
 
   final String transactionId;
   final String type;
   final Money amount;
+  final Money fee;
   final Money balanceAfter;
 
   factory CashResult.fromJson(Map<String, dynamic> j) => CashResult(
@@ -115,6 +150,7 @@ class CashResult {
     type: j['type'] as String,
     amount: Money.parse(j['amount'] as String),
     balanceAfter: Money.parse(j['balanceAfter'] as String),
+    fee: _optionalMoney(j['feeAmount']),
   );
 }
 

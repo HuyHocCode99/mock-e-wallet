@@ -21,12 +21,16 @@ class TransferConfirmSheet extends StatefulWidget {
     required this.submitter,
     required this.receiverPhone,
     required this.amount,
+    this.fee,
     this.note,
   });
 
   final TransferSubmitter submitter;
   final String receiverPhone;
   final Money amount;
+
+  /// Quoted fee; null if the quote failed (the server still computes and charges it).
+  final Money? fee;
   final String? note;
 
   @override
@@ -172,7 +176,13 @@ class _TransferConfirmSheetState extends State<TransferConfirmSheet> {
                   const SizedBox(height: 10),
                   _row(context, 'Người nhận', formatPhone(widget.receiverPhone)),
                   if (widget.note != null) _row(context, 'Lời nhắn', widget.note!),
-                  _row(context, 'Phí', Money.zero.format()),
+                  _row(context, 'Phí', switch (widget.fee) {
+                    null => 'Tính khi xác nhận',
+                    final f when f.isZero => 'Miễn phí',
+                    final f => f.format(),
+                  }),
+                  if (widget.fee != null && widget.fee!.isPositive)
+                    _row(context, 'Tổng trừ', (widget.amount + widget.fee!).format()),
                 ],
               ),
             ),

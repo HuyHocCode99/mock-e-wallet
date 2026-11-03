@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../domain/models/models.dart';
 
 /// Main call-to-action. While [loading] it is DISABLED (onPressed null) and shows a spinner:
 /// a double tap cannot send the same request twice.
@@ -192,4 +194,47 @@ void showAppSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? scheme.error : null));
+}
+
+/// Fee line under an amount field: "Đang tính phí…", "Miễn phí", or "Phí … · Tổng …".
+/// [quote] is null when there is no valid amount yet.
+class FeeSummary extends StatelessWidget {
+  const FeeSummary({super.key, required this.quote, this.totalLabel = 'Tổng trừ'});
+
+  final AsyncValue<FeeQuote>? quote;
+  final String totalLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = quote;
+    if (q == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    Widget line(IconData icon, Color color, String text, {TextStyle? style}) => Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, style: style ?? muted)),
+      ],
+    );
+    return switch (q) {
+      AsyncData(:final value) when value.isFree => line(
+        Icons.check_circle_rounded,
+        AppColors.income,
+        'Miễn phí giao dịch',
+      ),
+      AsyncData(:final value) => line(
+        Icons.receipt_long_rounded,
+        theme.colorScheme.primary,
+        'Phí ${value.fee.format()} · $totalLabel ${value.total.format()}',
+        style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      AsyncError() => line(
+        Icons.info_outline_rounded,
+        theme.colorScheme.onSurfaceVariant,
+        'Chưa tính được phí: phí thực tế hiện ở bước xác nhận',
+      ),
+      _ => line(Icons.hourglass_top_rounded, theme.colorScheme.onSurfaceVariant, 'Đang tính phí…'),
+    };
+  }
 }

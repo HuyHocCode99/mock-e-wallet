@@ -76,6 +76,13 @@ class PaymentRepository {
     parse: (d) => TransferResult.fromJson(_map(d)),
   );
 
+  /// Read-only estimate (no lock, nothing reserved). [type]: TRANSFER, CASH_IN or CASH_OUT.
+  Future<FeeQuote> quoteFee({required String type, required Money amount}) => _api.get(
+    '/api/v1/fees/quote',
+    query: {'type': type, 'amount': amount.toApi()},
+    parse: (d) => FeeQuote.fromJson(_map(d)),
+  );
+
   Future<OtpChallenge> requestTransferOtp({required String receiverPhone, required Money amount}) => _api.post(
     '/api/v1/otp/request',
     body: {'purpose': 'TRANSFER', 'receiverPhone': receiverPhone, 'amount': amount.toApi()},

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/config.dart';
 import '../../core/jwt.dart';
+import '../../core/money.dart';
 import '../../data/api/api_client.dart';
 import '../../data/repositories/repositories.dart';
 import '../../data/storage/token_storage.dart';
@@ -181,3 +182,15 @@ void refreshWallet(WidgetRef ref) {
   ref.invalidate(walletProvider);
   ref.invalidate(historyProvider);
 }
+
+// ---------------------------------------------------------------- fees
+
+typedef FeeQuoteKey = ({String type, Money amount});
+
+/// Fee estimate for one amount (read-only on the server). Screens ask only for amounts the user
+/// stopped typing for 300 ms (see DebouncedFeeQuote), not for every keystroke.
+final feeQuoteProvider = FutureProvider.autoDispose.family<FeeQuote, FeeQuoteKey>((ref, key) {
+  final auth = ref.watch(authControllerProvider);
+  if (auth is! SignedIn) throw StateError('Not signed in');
+  return ref.watch(paymentRepositoryProvider).quoteFee(type: key.type, amount: key.amount);
+});

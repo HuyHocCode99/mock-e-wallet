@@ -12,6 +12,7 @@ public record CashResponse(
         String type,
         String status,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount,
+        @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal feeAmount,
         String currency,
         @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal balanceAfter,
         String description,

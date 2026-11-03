@@ -48,6 +48,20 @@ class FakePayments implements PaymentRepository {
     return transferResult(amount);
   }
 
+  final List<String> quotedTypes = [];
+
+  /// Same shape as the backend default (V3): TRANSFER 0.1% from 10M, min 10,000, max 30,000.
+  @override
+  Future<FeeQuote> quoteFee({required String type, required Money amount}) async {
+    quotedTypes.add(type);
+    var fee = Money.zero;
+    if (type == 'TRANSFER' && !(amount < Money.dong(10000000))) {
+      final dong = int.parse(amount.groupedInteger().replaceAll('.', ''));
+      fee = Money.dong((dong ~/ 1000).clamp(10000, 30000));
+    }
+    return FeeQuote(amount: amount, fee: fee, total: amount + fee);
+  }
+
   @override
   Future<OtpChallenge> requestTransferOtp({required String receiverPhone, required Money amount}) async =>
       const OtpChallenge(expiresInSeconds: 300, sentTo: '091****678');
@@ -71,11 +85,14 @@ HistoryItem historyItem(int i) => HistoryItem(
 
 /// Two pages of history: 20 items + cursor "c1", then 5 items and no more.
 class FakeWallet implements WalletRepository {
+  FakeWallet({this.balance = '1250000.0000'});
+
+  final String balance;
   final List<String?> cursors = [];
 
   @override
   Future<Wallet> myWallet() async =>
-      Wallet(walletId: 'w1', currency: 'VND', balance: Money.parse('1250000.0000'), status: 'ACTIVE');
+      Wallet(walletId: 'w1', currency: 'VND', balance: Money.parse(balance), status: 'ACTIVE');
 
   @override
   Future<HistoryPage> history({String? cursor, int limit = 20}) async {
