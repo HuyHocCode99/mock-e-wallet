@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "admin-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "admin-web", "run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "backend-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "set -a && . ./.env && set +a && exec java -jar target/mock-e-wallet-0.0.1-SNAPSHOT.jar"],
+      "port": 8080
+    },
+    {
+      "name": "backend-testdb",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "set -a && . ./.env && set +a && DB_URL=jdbc:postgresql://localhost:5432/mock_ewallet_test exec java -jar target/mock-e-wallet-0.0.1-SNAPSHOT.jar"],
+      "port": 8080
+    }
+  ]
+}

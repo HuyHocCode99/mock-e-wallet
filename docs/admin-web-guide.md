@@ -1,5 +1,8 @@
 # admin-web: hướng dẫn tự làm bước 1–3
 
+> **Cập nhật:** theo yêu cầu, toàn bộ `admin-web/` đã được AI dựng sẵn. Cách chạy xem [admin-web/README.md](../admin-web/README.md).
+> Tài liệu này vẫn có giá trị để đối chiếu từng bước. Khác biệt so với lúc viết: template mới dùng Vite 8, React 19.3, TypeScript 7, `react-router` 8, và **oxlint** thay cho ESLint.
+
 Ba bước này **bạn tự viết**. Xong mỗi bước, chạy phần "Tự kiểm tra", rồi nhắn tôi review. Sau bước 3, tôi làm Dashboard, Users, Transactions (danh sách, chi tiết, Reversal), Reconciliation, rồi chạy `npm run build` và `npm run lint`.
 
 Đã thống nhất: Vite `react-ts` (kèm ESLint), `react-router`, `@tanstack/react-query`, Tailwind v4. HTTP dùng `fetch` có sẵn, tiền dùng `BigInt`, UUID dùng `crypto.randomUUID()`. Token lưu trong `sessionStorage`. Gọi API qua CORS thật.
