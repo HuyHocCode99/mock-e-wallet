@@ -1,0 +1,183 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/config.dart';
+import '../../core/jwt.dart';
+import '../../data/api/api_client.dart';
+import '../../data/repositories/repositories.dart';
+import '../../data/storage/token_storage.dart';
+import '../../domain/models/models.dart';
+
+// ---------------------------------------------------------------- infrastructure
+
+final tokenStorageProvider = Provider<TokenStorage>((ref) => SecureTokenStorage());
+
+final apiClientProvider = Provider<ApiClient>(
+  (ref) => ApiClient(
+    baseUrl: AppConfig.apiBaseUrl,
+    storage: ref.watch(tokenStorageProvider),
+    // 401 anywhere: the session is over, go back to login.
+    onUnauthorized: () => ref.read(authControllerProvider.notifier).sessionExpired(),
+  ),
+);
+
+final authRepositoryProvider = Provider((ref) => AuthRepository(ref.watch(apiClientProvider)));
+final walletRepositoryProvider = Provider((ref) => WalletRepository(ref.watch(apiClientProvider)));
+final paymentRepositoryProvider = Provider((ref) => PaymentRepository(ref.watch(apiClientProvider)));
+
+// ---------------------------------------------------------------- auth
+
+sealed class AuthState {
+  const AuthState();
+}
+
+/// Still reading secure storage at startup.
+class AuthLoading extends AuthState {
+  const AuthLoading();
+}
+
+class SignedOut extends AuthState {
+  const SignedOut({this.sessionExpired = false});
+  final bool sessionExpired;
+}
+
+class SignedIn extends AuthState {
+  const SignedIn({required this.userId, required this.phone, this.needsPin = false});
+  final String userId;
+  final String phone;
+
+  /// Just registered: the router sends the user to "set PIN" before anything else.
+  final bool needsPin;
+}
+
+class AuthController extends Notifier<AuthState> {
+  @override
+  AuthState build() {
+    _restore();
+    return const AuthLoading();
+  }
+
+  TokenStorage get _storage => ref.read(tokenStorageProvider);
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
+
+  Future<void> _restore() async {
+    final session = await _storage.read();
+    final claims = session == null ? null : JwtClaims.decode(session.token);
+    if (session == null || claims == null || claims.isExpired) {
+      await _storage.clear();
+      state = const SignedOut();
+      return;
+    }
+    state = SignedIn(userId: claims.subject, phone: session.phone);
+  }
+
+  /// Throws ApiError (e.g. INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS); the screen shows it.
+  Future<void> login(String phone, String password, {bool needsPin = false}) async {
+    final token = await _repo.login(phone: phone, password: password);
+    final claims = JwtClaims.decode(token);
+    if (claims == null) throw StateError('Malformed token from server');
+    await _storage.save(StoredSession(token: token, phone: phone));
+    state = SignedIn(userId: claims.subject, phone: phone, needsPin: needsPin);
+  }
+
+  Future<void> register({
+    required String phone,
+    required String password,
+    required String fullName,
+    String? email,
+  }) async {
+    await _repo.register(phone: phone, password: password, fullName: fullName, email: email);
+    await login(phone, password, needsPin: true);
+  }
+
+  void pinConfigured() {
+    final s = state;
+    if (s is SignedIn) state = SignedIn(userId: s.userId, phone: s.phone);
+  }
+
+  Future<void> logout() async {
+    await _storage.clear();
+    state = const SignedOut();
+  }
+
+  void sessionExpired() {
+    if (state is SignedIn) state = const SignedOut(sessionExpired: true);
+  }
+}
+
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
+
+// ---------------------------------------------------------------- wallet & history
+
+/// Rebuilt whenever the signed-in user changes, so no data leaks between accounts.
+final walletProvider = FutureProvider<Wallet>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  if (auth is! SignedIn) throw StateError('Not signed in');
+  return ref.watch(walletRepositoryProvider).myWallet();
+});
+
+class HistoryState {
+  const HistoryState({
+    required this.items,
+    required this.nextCursor,
+    required this.hasMore,
+    this.loadingMore = false,
+    this.loadMoreError,
+  });
+
+  final List<HistoryItem> items;
+  final String? nextCursor;
+  final bool hasMore;
+  final bool loadingMore;
+  final Object? loadMoreError;
+
+  HistoryState copyWith({
+    List<HistoryItem>? items,
+    String? nextCursor,
+    bool? hasMore,
+    bool? loadingMore,
+    Object? loadMoreError,
+  }) => HistoryState(
+    items: items ?? this.items,
+    nextCursor: nextCursor,
+    hasMore: hasMore ?? this.hasMore,
+    loadingMore: loadingMore ?? this.loadingMore,
+    loadMoreError: loadMoreError,
+  );
+}
+
+/// Infinite scroll over the cursor API: build() loads page 1, loadMore() appends the next page.
+class HistoryController extends AsyncNotifier<HistoryState> {
+  static const pageSize = 20;
+
+  @override
+  Future<HistoryState> build() async {
+    final auth = ref.watch(authControllerProvider);
+    if (auth is! SignedIn) throw StateError('Not signed in');
+    final page = await ref.read(walletRepositoryProvider).history(limit: pageSize);
+    return HistoryState(items: page.items, nextCursor: page.nextCursor, hasMore: page.hasMore);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || !current.hasMore || current.loadingMore) return; // one request at a time
+    state = AsyncData(current.copyWith(loadingMore: true, nextCursor: current.nextCursor));
+    try {
+      final page = await ref.read(walletRepositoryProvider).history(cursor: current.nextCursor, limit: pageSize);
+      if (!ref.mounted) return;
+      state = AsyncData(
+        HistoryState(items: [...current.items, ...page.items], nextCursor: page.nextCursor, hasMore: page.hasMore),
+      );
+    } catch (e) {
+      if (!ref.mounted) return;
+      state = AsyncData(current.copyWith(loadingMore: false, loadMoreError: e, nextCursor: current.nextCursor));
+    }
+  }
+}
+
+final historyProvider = AsyncNotifierProvider<HistoryController, HistoryState>(HistoryController.new);
+
+/// After any money movement: balance and history must be fetched again.
+void refreshWallet(WidgetRef ref) {
+  ref.invalidate(walletProvider);
+  ref.invalidate(historyProvider);
+}

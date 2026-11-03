@@ -1,0 +1,245 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/format.dart';
+import '../../../data/api/api_error.dart';
+import '../../state/providers.dart';
+import '../../widgets/balance_card.dart';
+import '../../widgets/common.dart';
+import '../../widgets/transaction_tile.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Infinite scroll: ask for the next cursor page when the user nears the bottom.
+    _scroll.addListener(() {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 320) {
+        ref.read(historyProvider.notifier).loadMore();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  String _message(Object e) => e is ApiError ? e.message : 'Có lỗi xảy ra';
+
+  Future<void> _refresh() async {
+    refreshWallet(ref);
+    await ref.read(historyProvider.future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
+    final wallet = ref.watch(walletProvider);
+    final history = ref.watch(historyProvider);
+    final text = Theme.of(context).textTheme;
+    final phone = auth is SignedIn ? auth.phone : '';
+
+    return Scaffold(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                        child: Icon(Icons.person_rounded, color: Theme.of(context).colorScheme.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Xin chào 👋',
+                              style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            ),
+                            Text(formatPhone(phone), style: text.titleMedium),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Tài khoản',
+                        icon: const Icon(Icons.more_vert_rounded),
+                        onSelected: (v) {
+                          if (v == 'pin') context.push('/pin?mode=change');
+                          if (v == 'setpin') context.push('/pin');
+                          if (v == 'logout') ref.read(authControllerProvider.notifier).logout();
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'pin',
+                            child: ListTile(leading: Icon(Icons.password_rounded), title: Text('Đổi mã PIN')),
+                          ),
+                          PopupMenuItem(
+                            value: 'setpin',
+                            child: ListTile(leading: Icon(Icons.pin_rounded), title: Text('Tạo mã PIN')),
+                          ),
+                          PopupMenuItem(
+                            value: 'logout',
+                            child: ListTile(leading: Icon(Icons.logout_rounded), title: Text('Đăng xuất')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: BalanceCard(
+                    balance: wallet.value?.balance,
+                    status: wallet.value?.status,
+                    loading: wallet.isLoading,
+                    actions: [
+                      QuickAction(Icons.send_rounded, 'Chuyển', () => context.go('/transfer')),
+                      QuickAction(Icons.qr_code_scanner_rounded, 'Quét QR', () => context.push('/scan')),
+                      QuickAction(Icons.add_card_rounded, 'Nạp tiền', () => context.go('/cash?mode=in')),
+                      QuickAction(Icons.account_balance_rounded, 'Rút tiền', () => context.go('/cash?mode=out')),
+                    ],
+                  ),
+                ),
+              ),
+              if (wallet.hasError)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  sliver: SliverToBoxAdapter(
+                    child: ErrorBanner(message: _message(wallet.error!), onRetry: () => ref.invalidate(walletProvider)),
+                  ),
+                ),
+              const SliverPadding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
+                sliver: SliverToBoxAdapter(child: SectionTitle('Lịch sử giao dịch')),
+              ),
+              ...history.when(
+                loading: () => [SliverList.builder(itemCount: 6, itemBuilder: (_, _) => const _SkeletonTile())],
+                error: (e, _) => [
+                  SliverPadding(
+                    padding: const EdgeInsets.all(16),
+                    sliver: SliverToBoxAdapter(
+                      child: ErrorBanner(message: _message(e), onRetry: () => ref.invalidate(historyProvider)),
+                    ),
+                  ),
+                ],
+                data: (h) => [
+                  if (h.items.isEmpty)
+                    const SliverToBoxAdapter(child: _EmptyHistory())
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList.separated(
+                        itemCount: h.items.length,
+                        itemBuilder: (_, i) => TransactionTile(item: h.items[i]),
+                        separatorBuilder: (_, _) => Divider(
+                          height: 1,
+                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                      child: Center(
+                        child: h.loadingMore
+                            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4))
+                            : h.loadMoreError != null
+                            ? ErrorBanner(
+                                message: _message(h.loadMoreError!),
+                                onRetry: () => ref.read(historyProvider.notifier).loadMore(),
+                              )
+                            : h.hasMore
+                            ? TextButton(
+                                onPressed: () => ref.read(historyProvider.notifier).loadMore(),
+                                child: const Text('Tải thêm'),
+                              )
+                            : h.items.isEmpty
+                            ? const SizedBox.shrink()
+                            : Text('Bạn đã xem hết lịch sử', style: text.bodySmall),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkeletonTile extends StatelessWidget {
+  const _SkeletonTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Row(
+        children: [
+          bar(46, 46),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [bar(160, 14), const SizedBox(height: 8), bar(110, 10)],
+            ),
+          ),
+          bar(80, 14),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyHistory extends StatelessWidget {
+  const _EmptyHistory();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        children: [
+          Icon(Icons.receipt_long_rounded, size: 64, color: scheme.outline),
+          const SizedBox(height: 12),
+          Text('Chưa có giao dịch nào', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text('Nạp tiền hoặc nhận chuyển khoản để bắt đầu', style: TextStyle(color: scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
