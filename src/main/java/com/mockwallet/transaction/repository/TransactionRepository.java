@@ -21,4 +21,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Transaction t where t.id = :id")
     Optional<Transaction> findByIdForUpdate(@Param("id") UUID id);
+
+    /** The REVERSAL transaction of an original, if it was reversed (uses idx_tx_reversal_of). */
+    Optional<Transaction> findFirstByReversalOfId(UUID reversalOfId);
 }

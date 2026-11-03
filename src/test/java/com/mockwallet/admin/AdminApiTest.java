@@ -191,6 +191,25 @@ class AdminApiTest {
     }
 
     @Test
+    void transactionDetailShowsLedgerLinesAndTheReversal() throws Exception {
+        UUID t = transfer(alice, bob, "12");
+        adminGet("/api/v1/admin/transactions/" + t)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.transaction.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.ledger.length()").value(2))
+                .andExpect(jsonPath("$.data.ledger[?(@.direction=='DEBIT')].walletId").value(alice.walletId().toString()))
+                .andExpect(jsonPath("$.data.ledger[?(@.direction=='CREDIT')].amount").value("12.0000"))
+                .andExpect(jsonPath("$.data.reversedByTransactionId").doesNotExist());
+
+        String reversal = json.readTree(reverse(t).andReturn().getResponse().getContentAsString())
+                .at("/data/reversalTransactionId").asText();
+        adminGet("/api/v1/admin/transactions/" + t)
+                .andExpect(jsonPath("$.data.transaction.status").value("REVERSED"))
+                .andExpect(jsonPath("$.data.reversedByTransactionId").value(reversal));
+        adminGet("/api/v1/admin/transactions/" + UUID.randomUUID()).andExpect(status().isNotFound());
+    }
+
+    @Test
     void statsAreAggregatesConsistentWithTheDatabase() throws Exception {
         transfer(alice, bob, "30");
         em.flush();

@@ -5,6 +5,7 @@ import com.mockwallet.infrastructure.security.AuthenticatedUser;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.common.response.PageResponse;
 import com.mockwallet.transaction.dto.AdminStats;
+import com.mockwallet.transaction.dto.AdminTransactionDetail;
 import com.mockwallet.transaction.dto.AdminTransactionView;
 import com.mockwallet.transaction.dto.ReversalResult;
 import com.mockwallet.transaction.dto.TransactionSearchCriteria;
@@ -57,6 +58,13 @@ public class AdminTransactionController {
         var criteria = new TransactionSearchCriteria(from, to, type, status, walletId, minAmount, maxAmount);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(queryService.search(criteria, page, size)));
+    }
+
+    /** One transaction with its ledger lines and, if reversed, the REVERSAL id. */
+    @GetMapping("/{id}")
+    @PreAuthorize(AdminOnly.EXPRESSION)
+    public ResponseEntity<ApiResponse<AdminTransactionDetail>> detail(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(queryService.detail(id)));
     }
 
     /** Aggregates for the admin dashboard; days are local business days (app.admin.stats-zone). */

@@ -4,7 +4,10 @@ import com.mockwallet.infrastructure.common.Paging;
 import com.mockwallet.infrastructure.common.response.PageResponse;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
+import com.mockwallet.infrastructure.exception.NotFoundException;
+import com.mockwallet.ledger.service.LedgerService;
 import com.mockwallet.transaction.dto.AdminStats;
+import com.mockwallet.transaction.dto.AdminTransactionDetail;
 import com.mockwallet.transaction.dto.AdminTransactionView;
 import com.mockwallet.transaction.dto.TransactionSearchCriteria;
 import com.mockwallet.transaction.entity.Transaction;
@@ -26,6 +29,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Admin read side: transaction search (JPA Specification, every value a bound parameter, never
@@ -37,14 +41,16 @@ public class AdminTransactionQueryService {
     static final int MAX_STATS_DAYS = 366;
 
     private final TransactionRepository transactionRepository;
+    private final LedgerService ledgerService;
     private final ZoneId zone;
 
     @PersistenceContext
     private EntityManager em;
 
-    public AdminTransactionQueryService(TransactionRepository transactionRepository,
+    public AdminTransactionQueryService(TransactionRepository transactionRepository, LedgerService ledgerService,
                                         @Value("${app.admin.stats-zone:Asia/Ho_Chi_Minh}") String zone) {
         this.transactionRepository = transactionRepository;
+        this.ledgerService = ledgerService;
         this.zone = ZoneId.of(zone);
     }
 
@@ -68,9 +74,25 @@ public class AdminTransactionQueryService {
         if (c.maxAmount() != null) spec = spec.and((r, q, cb) -> cb.lessThanOrEqualTo(r.get("amount"), c.maxAmount()));
 
         return PageResponse.of(transactionRepository.findAll(spec, Paging.newestFirst(page, size, "createdAt")),
-                t -> new AdminTransactionView(t.getId(), t.getType().name(), t.getStatus().name(), t.getAmount(),
-                        t.getFeeAmount(), t.getCurrency(), t.getSourceWalletId(), t.getDestinationWalletId(),
-                        t.getInitiatedBy(), t.getReversalOfId(), t.getDescription(), t.getCreatedAt(), t.getCompletedAt()));
+                AdminTransactionQueryService::view);
+    }
+
+    /** Any transaction, for admins (the user-facing /transactions/{id} only serves the two parties). */
+    @Transactional(readOnly = true)
+    public AdminTransactionDetail detail(UUID transactionId) {
+        Transaction t = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new NotFoundException("Transaction not found"));
+        List<AdminTransactionDetail.Line> lines = ledgerService.linesOf(transactionId).stream()
+                .map(l -> new AdminTransactionDetail.Line(l.walletId(), l.direction().name(), l.amount(), l.balanceAfter()))
+                .toList();
+        UUID reversedBy = transactionRepository.findFirstByReversalOfId(transactionId).map(Transaction::getId).orElse(null);
+        return new AdminTransactionDetail(view(t), lines, reversedBy);
+    }
+
+    private static AdminTransactionView view(Transaction t) {
+        return new AdminTransactionView(t.getId(), t.getType().name(), t.getStatus().name(), t.getAmount(),
+                t.getFeeAmount(), t.getCurrency(), t.getSourceWalletId(), t.getDestinationWalletId(),
+                t.getInitiatedBy(), t.getReversalOfId(), t.getDescription(), t.getCreatedAt(), t.getCompletedAt());
     }
 
     /**

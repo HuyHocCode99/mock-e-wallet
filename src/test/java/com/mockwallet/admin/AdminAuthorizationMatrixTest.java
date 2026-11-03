@@ -61,6 +61,7 @@ class AdminAuthorizationMatrixTest {
                 () -> post("/api/v1/admin/wallets/" + w + "/unfreeze"),
                 () -> get("/api/v1/admin/transactions"),
                 () -> get("/api/v1/admin/transactions/stats"),
+                () -> get("/api/v1/admin/transactions/" + tx),
                 () -> post("/api/v1/admin/transactions/" + tx + "/reverse").content("{\"reason\":\"x\"}"),
                 () -> get("/api/v1/admin/reconciliation"));
     }
