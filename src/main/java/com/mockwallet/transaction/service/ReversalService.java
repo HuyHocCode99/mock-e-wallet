@@ -20,6 +20,8 @@ import com.mockwallet.transaction.entity.Transaction;
 import com.mockwallet.transaction.entity.TransactionStatus;
 import com.mockwallet.transaction.entity.TransactionType;
 import com.mockwallet.transaction.repository.TransactionRepository;
+import com.mockwallet.wallet.entity.WalletStatus;
+import com.mockwallet.wallet.exception.WalletNotActiveException;
 import com.mockwallet.wallet.service.WalletService;
 import com.mockwallet.wallet.service.WalletSnapshot;
 import lombok.RequiredArgsConstructor;
@@ -101,6 +103,15 @@ public class ReversalService {
         // 3. Lock every wallet involved, in the global order.
         Map<UUID, WalletSnapshot> locked = walletService.lockInOrder(
                 originalLines.stream().map(LedgerLine::walletId).toList());
+
+        // 3b. Wallet status, checked on the LOCKED rows. CLOSED wallets never move money.
+        //     FROZEN is allowed on purpose: freezing a fraudster's wallet and then reversing the
+        //     fraudulent transfers out of it is the normal fraud workflow.
+        for (WalletSnapshot w : locked.values()) {
+            if (w.status() == WalletStatus.CLOSED) {
+                throw new WalletNotActiveException(w.id());
+            }
+        }
 
         // 4. Refuse (never go negative) if a USER wallet no longer holds what it received.
         Map<UUID, BigDecimal> netChange = new HashMap<>();

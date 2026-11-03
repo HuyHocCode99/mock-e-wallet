@@ -22,4 +22,12 @@ public interface IdempotencyService {
 
     /** Marks the claimed key COMPLETED and stores the response to replay. */
     void complete(UUID userId, String key, UUID transactionId, int responseStatus, Object responseBody);
+
+    /**
+     * Claim -> run -> store, or replay. For simple write APIs (admin actions): the action runs
+     * inside the caller's transaction and returns the full response body (e.g. ApiResponse).
+     * Key format (1..128 chars) is validated here.
+     */
+    IdempotentResponse execute(UUID userId, String key, String requestHash, int successStatus,
+                               java.util.function.Supplier<Object> action);
 }

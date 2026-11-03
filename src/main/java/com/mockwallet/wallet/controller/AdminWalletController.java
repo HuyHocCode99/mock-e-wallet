@@ -1,0 +1,44 @@
+package com.mockwallet.wallet.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.mockwallet.infrastructure.security.AdminOnly;
+import com.mockwallet.infrastructure.common.response.ApiResponse;
+import com.mockwallet.infrastructure.security.AuthenticatedUser;
+import com.mockwallet.wallet.dto.AdminWalletView;
+import com.mockwallet.wallet.entity.WalletStatus;
+import com.mockwallet.wallet.service.AdminWalletService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/** No endpoint changes a balance, by design (see AdminWalletService). */
+@RestController
+@RequestMapping("/api/v1/admin/wallets")
+@PreAuthorize(AdminOnly.EXPRESSION)
+@RequiredArgsConstructor
+public class AdminWalletController {
+
+    private final AdminWalletService adminWalletService;
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<AdminWalletView>> get(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(adminWalletService.get(id)));
+    }
+
+    @PostMapping("/{id}/freeze")
+    public ResponseEntity<JsonNode> freeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
+                                           @RequestHeader("X-Idempotency-Key") String key) {
+        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.FROZEN, key).toResponseEntity();
+    }
+
+    @PostMapping("/{id}/unfreeze")
+    public ResponseEntity<JsonNode> unfreeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
+                                             @RequestHeader("X-Idempotency-Key") String key) {
+        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.ACTIVE, key).toResponseEntity();
+    }
+}

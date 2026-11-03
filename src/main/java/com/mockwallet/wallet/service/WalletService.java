@@ -34,6 +34,9 @@ public interface WalletService {
      */
     WalletView getWalletView(UUID userId, String currency);
 
+    /** Same as {@link #getWalletView} but empty instead of an exception (e.g. admin accounts without a wallet). */
+    java.util.Optional<WalletView> findWalletView(UUID userId, String currency);
+
     /** Id of the user's wallet in this currency, without loading the entity. */
     UUID getWalletId(UUID userId, String currency);
 

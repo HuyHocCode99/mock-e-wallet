@@ -199,12 +199,19 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void adminPassesSecurityOnAdminPaths() throws Exception {
-        String adminToken = jwtService.issue(UUID.randomUUID(), "ADMIN").token();
-        // No admin endpoints exist yet: getting past security means a 404, not 401/403.
+    void adminPassesAllSecurityLayersOnAdminPaths() throws Exception {
+        // Layer 3 checks the database: the token must belong to a real, ACTIVE admin.
+        User u = users.findByPhone(phone).orElseThrow();
+        u.setRole(com.mockwallet.auth.entity.UserRole.ADMIN);
+        users.flush();
+        String adminToken = jwtService.issue(u.getId(), "ADMIN").token();
         mvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+                .andExpect(status().isOk());
+
+        // An ADMIN token for an id that is not an admin in the database (e.g. demoted) is refused.
+        String strangerAdminToken = jwtService.issue(UUID.randomUUID(), "ADMIN").token();
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + strangerAdminToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test

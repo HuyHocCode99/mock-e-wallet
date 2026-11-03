@@ -12,6 +12,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.config.Customizer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableMethodSecurity // enables @PreAuthorize on controllers/services
@@ -26,6 +32,24 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder(strength);
     }
 
+    /**
+     * Bearer tokens, no cookies: allowCredentials(false). Browsers only; curl/Postman ignore CORS,
+     * so this is not an authentication layer.
+     */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(properties.origins());
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Idempotency-Key"));
+        config.setExposedHeaders(List.of("Retry-After", "X-Idempotency-Replayed"));
+        config.setAllowCredentials(false);
+        config.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
                                                    JsonSecurityErrorHandler errorHandler) throws Exception {
@@ -33,6 +57,7 @@ public class SecurityConfig {
                 // CSRF abuses credentials the BROWSER attaches automatically (cookies). We use no
                 // cookies or sessions; the token travels in the Authorization header, which a
                 // cross-site page cannot make the browser add. So CSRF protection is unnecessary.
+                .cors(Customizer.withDefaults())   // uses the corsConfigurationSource bean; preflights handled before auth
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -41,6 +66,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Layer 1 of 3 for admin APIs (by URL). Layers 2 and 3: @PreAuthorize(AdminAccess.EXPRESSION)
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

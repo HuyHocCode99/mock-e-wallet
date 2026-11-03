@@ -76,6 +76,13 @@ class WalletServiceImpl implements WalletService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<WalletView> findWalletView(UUID userId, String currency) {
+        return walletRepository.findByUserIdAndCurrency(userId, currency)
+                .map(w -> new WalletView(w.getId(), w.getCurrency(), w.getBalance(), w.getStatus().name(), w.getUpdatedAt()));
+    }
+
+    @Override
     public UUID getWalletId(UUID userId, String currency) {
         return walletRepository.findIdByUserIdAndCurrency(userId, currency)
                 .orElseThrow(() -> new WalletNotFoundException(

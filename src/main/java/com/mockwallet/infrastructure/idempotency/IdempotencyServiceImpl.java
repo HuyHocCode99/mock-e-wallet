@@ -61,4 +61,21 @@ class IdempotencyServiceImpl implements IdempotencyService {
             throw new IllegalStateException("Idempotency key %s was not IN_PROGRESS".formatted(key));
         }
     }
+
+    @Override
+    public IdempotentResponse execute(UUID userId, String key, String requestHash, int successStatus,
+                                      java.util.function.Supplier<Object> action) {
+        if (key == null || key.isBlank() || key.length() > 128) {
+            throw new com.mockwallet.infrastructure.exception.BusinessException(
+                    com.mockwallet.infrastructure.exception.ErrorCode.VALIDATION_ERROR,
+                    "X-Idempotency-Key must be 1-128 characters");
+        }
+        Optional<StoredResponse> stored = claim(userId, key, requestHash);
+        if (stored.isPresent()) {
+            return new IdempotentResponse(stored.get().status(), stored.get().body(), true);
+        }
+        com.fasterxml.jackson.databind.JsonNode body = objectMapper.valueToTree(action.get());
+        complete(userId, key, null, successStatus, body);
+        return new IdempotentResponse(successStatus, body, false);
+    }
 }

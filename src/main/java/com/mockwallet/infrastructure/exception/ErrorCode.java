@@ -35,6 +35,11 @@ public enum ErrorCode {
     PIN_NOT_SET(HttpStatus.FORBIDDEN, "Transaction PIN has not been set"),
     WEAK_PIN(HttpStatus.BAD_REQUEST, "PIN is too easy to guess"),
 
+    // Admin
+    CANNOT_LOCK_SELF(HttpStatus.UNPROCESSABLE_ENTITY, "Administrators cannot lock their own account"),
+    SYSTEM_WALLET_PROTECTED(HttpStatus.UNPROCESSABLE_ENTITY, "System wallets cannot be frozen or unfrozen"),
+    INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "This status change is not allowed"),
+
     // Wallet
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
     WALLET_NOT_ACTIVE(HttpStatus.CONFLICT, "Wallet is not active"),
