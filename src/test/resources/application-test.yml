@@ -22,6 +22,8 @@ app:
     ssrf-exempt-hosts: [127.0.0.1] # ...on loopback. "localhost", 10.x, 169.254.x etc. stay blocked
     dispatcher:
       enabled: false               # tests call WebhookDispatcher directly
+  schedule:
+    enabled: false   # tests call ScheduledTransferRunner directly
   notification:
     cleanup:
       enabled: false

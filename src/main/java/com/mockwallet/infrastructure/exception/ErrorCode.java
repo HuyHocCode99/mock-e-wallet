@@ -64,6 +64,9 @@ public enum ErrorCode {
     // Fees and limits
     LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Transaction limit exceeded"),
 
+    // Scheduled transfers
+    SCHEDULE_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Too many active scheduled transfers"),
+
     // Transfer
     INVALID_TRANSFER(HttpStatus.BAD_REQUEST, "Invalid transfer request"),
 

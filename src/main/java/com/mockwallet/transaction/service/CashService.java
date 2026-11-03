@@ -195,6 +195,10 @@ public class CashService {
         if (key == null || key.isBlank() || key.length() > MAX_KEY_LENGTH) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "X-Idempotency-Key must be 1-128 characters");
         }
+        if (key.startsWith(TransferService.SCHEDULED_KEY_PREFIX)) {
+            // Same (user, key) namespace as scheduled runs: a client key must not occupy one.
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "X-Idempotency-Key must not start with \"sched:\"");
+        }
         return key;
     }
 

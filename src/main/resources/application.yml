@@ -119,6 +119,14 @@ app:
       fixed-delay: PT1H
       retention: P7D           # PUBLISHED rows older than this are deleted (FAILED rows are kept)
       batch-size: 1000
+  schedule:
+    enabled: true
+    fixed-delay: PT15S             # poll for due scheduled transfers
+    batch-size: 20
+    min-interval: PT1H             # recurring cron may not fire more often (checked over its next 10 runs)
+    pause-after-failures: 3        # consecutive failed runs -> PAUSED
+    max-active-per-user: 10        # ACTIVE + PAUSED schedules per user
+    zone: Asia/Ho_Chi_Minh         # cron expressions are evaluated in this zone
   limits:
     zone: Asia/Ho_Chi_Minh   # "day" and "month" of DAILY/MONTHLY limits (same business day as admin stats)
   webhook:

@@ -45,6 +45,17 @@ class DoubleEntryBooker {
 
     Booking book(TransactionType type, UUID debitWalletId, UUID creditWalletId, BigDecimal amount,
                  BigDecimal fee, UUID feeWalletId, String currency, UUID initiatedBy, String description) {
+        return book(type, debitWalletId, creditWalletId, amount, fee, feeWalletId, currency, initiatedBy, description,
+                null, null);
+    }
+
+    /** scheduledTransferId/scheduledRunAt: set together for a scheduled run (uq_tx_sched_run, ck_tx_sched_pair). */
+    Booking book(TransactionType type, UUID debitWalletId, UUID creditWalletId, BigDecimal amount,
+                 BigDecimal fee, UUID feeWalletId, String currency, UUID initiatedBy, String description,
+                 UUID scheduledTransferId, Instant scheduledRunAt) {
+        if ((scheduledTransferId == null) != (scheduledRunAt == null)) {
+            throw new IllegalArgumentException("scheduledTransferId and scheduledRunAt go together");
+        }
         if (fee.signum() < 0 || (fee.signum() > 0 && feeWalletId == null)) {
             throw new IllegalArgumentException("A fee needs a non-negative amount and the SYSTEM_FEE wallet");
         }
@@ -64,6 +75,8 @@ class DoubleEntryBooker {
                 .destinationWalletId(creditWalletId)
                 .initiatedBy(initiatedBy)
                 .description(description)
+                .scheduledTransferId(scheduledTransferId)
+                .scheduledRunAt(scheduledRunAt)
                 .completedAt(Instant.now())
                 .build());
 
