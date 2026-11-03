@@ -3,6 +3,7 @@ package com.mockwallet.auth.service;
 import com.mockwallet.auth.dto.AdminUserDetail;
 import com.mockwallet.auth.dto.AdminUserView;
 import com.mockwallet.auth.entity.User;
+import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.repository.UserRepository;
 import com.mockwallet.infrastructure.common.Paging;
@@ -68,6 +69,27 @@ public class AdminUserService {
             }
             u.setStatus(newStatus);
             return ApiResponse.success(newStatus == UserStatus.LOCKED ? "User locked" : "User unlocked", view(u));
+        });
+    }
+
+    /**
+     * USER <-> MERCHANT. Admins are left alone (no self-demotion, no way to create admins here).
+     * The user's current JWT keeps its old role for at most 15 minutes; merchant APIs re-check
+     * the role in the database anyway (MerchantOnly.EXPRESSION).
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public IdempotentResponse setRole(UUID adminId, UUID targetId, UserRole newRole, String idempotencyKey) {
+        if (newRole != UserRole.USER && newRole != UserRole.MERCHANT) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Role must be USER or MERCHANT");
+        }
+        String hash = RequestHasher.sha256Hex(String.join("|", "USER_ROLE", targetId.toString(), newRole.name()));
+        return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
+            User u = userRepository.findById(targetId).orElseThrow(() -> new NotFoundException("User not found"));
+            if (u.getRole() == UserRole.ADMIN) {
+                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "The role of an administrator cannot be changed");
+            }
+            u.setRole(newRole);
+            return ApiResponse.success("Role changed", view(u));
         });
     }
 

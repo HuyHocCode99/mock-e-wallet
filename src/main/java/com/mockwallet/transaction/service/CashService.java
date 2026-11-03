@@ -60,6 +60,7 @@ public class CashService {
     private final UserQueryService userQueryService;
     private final WalletService walletService;
     private final DoubleEntryBooker booker;
+    private final TransactionEvents events;
     private final ObjectMapper objectMapper;
 
     @Transactional(rollbackFor = Exception.class)
@@ -130,6 +131,10 @@ public class CashService {
         Instant now = tx.getCompletedAt();
         BigDecimal userBalanceAfter = type == TransactionType.CASH_IN
                 ? booking.creditBalanceAfter() : booking.debitBalanceAfter();
+
+        // Outbox event in THIS transaction (SYSTEM_CASH has no user to notify).
+        events.completed(tx, List.of(new TransactionEvents.Recipient(userId,
+                type == TransactionType.CASH_IN ? TransactionEvents.Direction.IN : TransactionEvents.Direction.OUT)));
 
         // 10. Store exact status + body for retries
         CashResponse response = new CashResponse(tx.getId(), type.name(), TransactionStatus.COMPLETED.name(),

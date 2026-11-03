@@ -1,6 +1,11 @@
 # Profile "dev" (local development only, NEVER in production):
 # - DevLogOtpSender prints OTP codes to the log instead of sending an SMS ("mock SMS").
+# - Merchant webhooks may use plain http (local merchant servers). Private addresses stay blocked.
 spring:
   config:
     activate:
       on-profile: dev
+
+app:
+  webhook:
+    allow-http: true

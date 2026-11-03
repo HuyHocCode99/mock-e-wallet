@@ -31,6 +31,25 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
+  rabbitmq:
+    # "-management" = web UI on http://localhost:15672 (queues, DLQ, message rates)
+    image: rabbitmq:4.3.7-management-alpine
+    container_name: ewallet-rabbitmq
+    hostname: ewallet-rabbitmq   # data dir is per node name: a fixed hostname keeps queues across restarts
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "127.0.0.1:15672:15672"  # management UI only from this machine
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+
 volumes:
   pgdata:
   redisdata:
+  rabbitmqdata:

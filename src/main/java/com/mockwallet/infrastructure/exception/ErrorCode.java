@@ -40,6 +40,10 @@ public enum ErrorCode {
     SYSTEM_WALLET_PROTECTED(HttpStatus.UNPROCESSABLE_ENTITY, "System wallets cannot be frozen or unfrozen"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "This status change is not allowed"),
 
+    // Merchant webhooks
+    WEBHOOK_URL_REJECTED(HttpStatus.BAD_REQUEST, "This webhook URL is not allowed"),
+    WEBHOOK_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Maximum number of webhook endpoints reached"),
+
     // QR / OTP
     QR_INVALID(HttpStatus.BAD_REQUEST, "QR code is invalid or has been modified"),
     OTP_REQUIRED(HttpStatus.FORBIDDEN, "An OTP is required for this amount"),

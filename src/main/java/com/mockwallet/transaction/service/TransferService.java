@@ -38,7 +38,8 @@ import java.util.regex.Pattern;
 /**
  * P2P transfer. Everything below runs in ONE database transaction: the idempotency key,
  * both balance changes, the transaction row and the ledger lines commit or roll back together.
- * Nothing in here may call external systems (HTTP, mail, RabbitMQ): use the outbox (Phase 4).
+ * Nothing in here may call external systems (HTTP, mail, RabbitMQ): the notification event is
+ * written to the outbox in this same transaction and published by OutboxRelay after commit.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +57,7 @@ public class TransferService {
     private final UserQueryService userQueryService;
     private final WalletService walletService;
     private final DoubleEntryBooker booker;
+    private final TransactionEvents events;
     private final ObjectMapper objectMapper;
 
     /*
@@ -128,6 +130,11 @@ public class TransferService {
         Transaction tx = booking.transaction();
         BigDecimal sourceBalanceAfter = booking.debitBalanceAfter();
         Instant now = tx.getCompletedAt();
+
+        // 10b. Outbox event in THIS transaction: it exists if and only if the transfer commits.
+        events.completed(tx, List.of(
+                new TransactionEvents.Recipient(senderId, TransactionEvents.Direction.OUT),
+                new TransactionEvents.Recipient(receiverId, TransactionEvents.Direction.IN)));
 
         // 11. Store the exact HTTP status + body for retries, 12. return them
         TransferResponse response = new TransferResponse(

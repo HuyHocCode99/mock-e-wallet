@@ -39,6 +39,13 @@ class UserQueryServiceImpl implements UserQueryService {
     }
 
     @Override
+    public boolean isActiveMerchant(UUID userId) {
+        return userRepository.findById(userId)
+                .map(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() == UserRole.MERCHANT)
+                .orElse(false);
+    }
+
+    @Override
     public Optional<String> findPhone(UUID userId) {
         return userRepository.findById(userId).map(User::getPhone);
     }

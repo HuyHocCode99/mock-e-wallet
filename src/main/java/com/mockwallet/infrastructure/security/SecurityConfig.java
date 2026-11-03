@@ -68,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Layer 1 of 3 for admin APIs (by URL). Layers 2 and 3: @PreAuthorize(AdminAccess.EXPRESSION)
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // Same 3 layers for merchant APIs (MerchantOnly.EXPRESSION re-checks the DB)
+                        .requestMatchers("/api/v1/merchant/**").hasRole("MERCHANT")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(errorHandler)

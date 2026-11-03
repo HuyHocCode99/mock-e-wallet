@@ -55,6 +55,7 @@ public class ReversalService {
     private final UserQueryService userQueryService;
     private final WalletService walletService;
     private final LedgerService ledgerService;
+    private final TransactionEvents events;
     private final TransactionRepository transactionRepository;
     private final ObjectMapper objectMapper;
 
@@ -159,6 +160,17 @@ public class ReversalService {
 
         // 7. The only change ever made to the original: its status.
         original.setStatus(TransactionStatus.REVERSED);
+
+        // 8. Outbox event in THIS transaction: every USER whose wallet moved is notified.
+        List<TransactionEvents.Recipient> recipients = new ArrayList<>();
+        for (LedgerLine l : reversedLines) {
+            UUID owner = locked.get(l.walletId()).userId();   // null = SYSTEM wallet
+            if (owner != null) {
+                recipients.add(new TransactionEvents.Recipient(owner, l.direction() == EntryDirection.CREDIT
+                        ? TransactionEvents.Direction.IN : TransactionEvents.Direction.OUT));
+            }
+        }
+        events.completed(reversal, recipients);
 
         ReversalResponse response = new ReversalResponse(reversal.getId(), originalId,
                 TransactionStatus.REVERSED.name(), original.getAmount(), original.getCurrency(), cleanReason, adminId, now);

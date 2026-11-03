@@ -45,6 +45,28 @@ spring:
       repositories:
         enabled: false        # Redis is only used through StringRedisTemplate
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    connection-timeout: 5s
+    publisher-confirm-type: correlated   # broker acks every publish (outbox marks PUBLISHED only after it)
+    publisher-returns: true              # ...and returns messages no queue accepted
+    template:
+      mandatory: true                    # unroutable = failure, not silently dropped
+    listener:
+      simple:
+        acknowledge-mode: manual         # consumer acks only after it has handled the event
+        prefetch: 10
+        default-requeue-rejected: false  # rejected messages go to the DLQ, never loop
+
+  task:
+    scheduling:
+      pool:
+        size: 4   # outbox relay/recovery/cleanup + idempotency cleanup must not wait for each other
+
   jackson:
     generator:
       write-bigdecimal-as-plain: true   # never "1E+3" for money
@@ -81,6 +103,39 @@ app:
     lock: 15m                              # ...for this long (the pending OTP is discarded)
     max-requests: 3                        # OTP requests per user...
     request-window: 5m                     # ...per window (each real SMS costs money)
+  outbox:
+    relay:
+      enabled: true
+      fixed-delay: PT1S        # poll interval when the table is idle
+      batch-size: 50           # rows claimed per short transaction
+      max-attempts: 15         # then FAILED (kept for investigation, see docs/messaging-guide.md)
+      base-backoff: PT2S       # retry n waits base * 2^(n-1), +/- 20% jitter...
+      max-backoff: PT10M       # ...capped here
+      confirm-timeout: PT10S   # wait for broker confirms of one batch
+    recovery:
+      fixed-delay: PT30S
+      processing-timeout: PT2M # PROCESSING longer than this = the publishing instance died
+    cleanup:
+      fixed-delay: PT1H
+      retention: P7D           # PUBLISHED rows older than this are deleted (FAILED rows are kept)
+      batch-size: 1000
+  webhook:
+    encryption-key: ${WEBHOOK_ENC_KEY}  # Base64, exactly 256 bits: AES-256-GCM key of webhook_endpoints.secret_encrypted
+    allow-http: false                    # https only; application-dev.yml allows http for local testing
+    ssrf-exempt-hosts: []                # TESTS ONLY: literal hosts allowed to be private. Never set in production
+    max-endpoints-per-merchant: 5
+    disable-after-failures: 10           # consecutive failed deliveries -> is_active = false
+    dispatcher:
+      enabled: true
+      fixed-delay: PT2S
+      batch-size: 20                     # sent concurrently, so one batch takes ~ one request-timeout at most
+      max-attempts: 15                   # per event, then FAILED (admin can requeue: /api/v1/admin/outbox)
+      base-backoff: PT5S
+      max-backoff: PT30M
+      connect-timeout: PT3S
+      request-timeout: PT5S
+  notification:
+    processed-retention: P30D  # dedup markers of the notification consumer
   rate-limit:
     login:
       max-failures-per-phone-ip: 5   # main layer: no account lockout DoS from other IPs

@@ -3,12 +3,15 @@ package com.mockwallet.auth.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.auth.dto.AdminUserDetail;
 import com.mockwallet.auth.dto.AdminUserView;
+import com.mockwallet.auth.dto.ChangeRoleRequest;
+import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.infrastructure.security.AdminOnly;
 import com.mockwallet.auth.service.AdminUserService;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.common.response.PageResponse;
 import com.mockwallet.infrastructure.security.AuthenticatedUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +49,13 @@ public class AdminUserController {
     public ResponseEntity<JsonNode> lock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                          @RequestHeader("X-Idempotency-Key") String key) {
         return adminUserService.setStatus(admin.userId(), id, UserStatus.LOCKED, key).toResponseEntity();
+    }
+
+    @PostMapping("/{id}/role")
+    public ResponseEntity<JsonNode> changeRole(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
+                                               @RequestHeader("X-Idempotency-Key") String key,
+                                               @Valid @RequestBody ChangeRoleRequest request) {
+        return adminUserService.setRole(admin.userId(), id, UserRole.valueOf(request.role()), key).toResponseEntity();
     }
 
     @PostMapping("/{id}/unlock")

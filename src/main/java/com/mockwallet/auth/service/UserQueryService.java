@@ -17,4 +17,7 @@ public interface UserQueryService {
 
     /** True only if the user exists, is ACTIVE and has role ADMIN in the database (not just in the JWT). */
     boolean isActiveAdmin(UUID userId);
+
+    /** True only if the user exists, is ACTIVE and has role MERCHANT in the database. */
+    boolean isActiveMerchant(UUID userId);
 }
