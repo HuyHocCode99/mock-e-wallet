@@ -37,4 +37,9 @@ class UserQueryServiceImpl implements UserQueryService {
                 .map(u -> u.getStatus() == UserStatus.ACTIVE && u.getRole() == UserRole.ADMIN)
                 .orElse(false);
     }
+
+    @Override
+    public Optional<String> findPhone(UUID userId) {
+        return userRepository.findById(userId).map(User::getPhone);
+    }
 }

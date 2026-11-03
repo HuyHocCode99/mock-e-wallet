@@ -1,0 +1,302 @@
+package com.mockwallet.otp;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mockwallet.auth.dto.RegisterRequest;
+import com.mockwallet.auth.dto.RegisterResponse;
+import com.mockwallet.auth.otp.OtpPurpose;
+import com.mockwallet.auth.otp.OtpSender;
+import com.mockwallet.auth.service.PinService;
+import com.mockwallet.auth.service.RegistrationService;
+import com.mockwallet.infrastructure.exception.BusinessException;
+import com.mockwallet.infrastructure.security.JwtService;
+import com.mockwallet.transaction.dto.CashCommand;
+import com.mockwallet.transaction.dto.TransferCommand;
+import com.mockwallet.transaction.service.CashService;
+import com.mockwallet.transaction.service.TransferFacade;
+import com.mockwallet.wallet.repository.WalletRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.*;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * OTP + QR end to end: real Redis (db 1, flushed), real PostgreSQL (commits: the facade must run
+ * outside a transaction). Threshold 100 VND and TTL 3 s so expiry is testable.
+ */
+@SpringBootTest(properties = {
+        "app.otp.transfer-threshold=100",
+        "app.otp.ttl=3s",
+        "app.otp.max-failures=5",
+        "app.otp.lock=1m",
+        "app.otp.max-requests=3",
+        "app.otp.request-window=1m"})
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(OtpAndQrTest.CapturingSender.class)
+@EnabledIfEnvironmentVariable(named = "DB_USER", matches = ".+")
+class OtpAndQrTest {
+
+    static final String PIN = "482915";
+
+    /** Stands in for the SMS: the API never returns the code and Redis only holds its HMAC. */
+    @TestConfiguration
+    static class CapturingSender {
+        static final Map<String, String> LAST_CODE = new ConcurrentHashMap<>();
+
+        @Bean
+        @Primary
+        OtpSender capturingOtpSender() {
+            return (phone, code, purpose, ttl) -> LAST_CODE.put(phone, code);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired StringRedisTemplate redis;
+    @Autowired RegistrationService registrationService;
+    @Autowired PinService pinService;
+    @Autowired CashService cashService;
+    @Autowired TransferFacade transferFacade;
+    @Autowired WalletRepository wallets;
+    @Autowired JwtService jwt;
+
+    RegisterResponse alice, bob;
+    String bearer;
+
+    @BeforeEach
+    void setUp() {
+        Objects.requireNonNull(redis.getConnectionFactory()).getConnection().serverCommands().flushDb();
+        alice = register("Alice Otp");
+        bob = register("Bob Otp");
+        pinService.setPin(alice.userId(), null, PIN);
+        cashService.cashIn(new CashCommand(alice.userId(), new BigDecimal("10000"), null, "seed", key()));
+        bearer = "Bearer " + jwt.issue(alice.userId(), "USER").token();
+    }
+
+    // ------------------------------------------------------------------ OTP
+
+    @Test
+    void belowThresholdNoOtpIsNeeded() throws Exception {
+        transfer(key(), "100", PIN, null).andExpect(status().isCreated()); // = threshold, not above
+    }
+
+    @Test
+    void aboveThresholdWithoutOtpIs403OtpRequired() throws Exception {
+        transfer(key(), "150", PIN, null).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OTP_REQUIRED"));
+    }
+
+    @Test
+    void otpWorksExactlyOnceButAnIdempotentRetryStillReplays() throws Exception {
+        String body = requestOtp(bob.phone(), "150").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(3))
+                .andExpect(jsonPath("$.data.sentTo").value(masked(alice.phone())))
+                .andReturn().getResponse().getContentAsString();
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        assertThat(code).matches("\\d{6}");
+        assertThat(body).doesNotContain(code); // the API never returns the code
+
+        String k1 = key();
+        transfer(k1, "150", PIN, code).andExpect(status().isCreated());
+        // same code, new request -> refused
+        transfer(key(), "150", PIN, code).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OTP_ALREADY_USED"));
+        // the SAME request retried (network failure) -> replayed, not refused
+        transfer(k1, "150", PIN, code).andExpect(status().isCreated())
+                .andExpect(header().string("X-Idempotency-Replayed", "true"));
+        assertThat(balance(bob)).isEqualByComparingTo("150");
+    }
+
+    @Test
+    void otpIsBoundToReceiverAndAmount() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        transfer(key(), "151", PIN, code).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_INVALID"));
+        assertThat(balance(bob)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void expiredOtpIsRefused() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        Thread.sleep(3_300);
+        transfer(key(), "150", PIN, code).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_EXPIRED"));
+    }
+
+    @Test
+    void fiveWrongCodesLockOtpChecksEvenForTheRightCodeAndNewRequests() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        String wrong = code.equals("000001") ? "000002" : "000001";
+        for (int i = 0; i < 5; i++) {
+            transfer(key(), "150", PIN, wrong).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_INVALID"));
+        }
+        transfer(key(), "150", PIN, code).andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        requestOtp(bob.phone(), "150").andExpect(status().isTooManyRequests()); // cannot reset the lock by asking again
+        assertThat(redis.hasKey("otp:TRANSFER:" + alice.userId())).isFalse(); // pending code discarded
+        assertThat(balance(bob)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void wrongPinDoesNotBurnTheOtp() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        transfer(key(), "150", "730264", code).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_PIN"));
+        transfer(key(), "150", PIN, code).andExpect(status().isCreated());
+    }
+
+    @Test
+    void redisHoldsOnlyAnHmacOfTheCode() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        String stored = redis.opsForValue().get("otp:TRANSFER:" + alice.userId());
+        assertThat(stored).hasSize(43).doesNotContain(code);
+        assertThat(redis.getExpire("otp:TRANSFER:" + alice.userId())).isBetween(1L, 3L);
+    }
+
+    @Test
+    void otpRequestsAreRateLimited() throws Exception {
+        for (int i = 0; i < 3; i++) requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        requestOtp(bob.phone(), "150").andExpect(status().isTooManyRequests());
+    }
+
+    /** Two different requests race with the same code: exactly one wins (atomic compare-and-set). */
+    @Test
+    void concurrentUseOfOneCodeSucceedsOnce() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Future<?>> fs = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return transferFacade.transfer(new TransferCommand(alice.userId(), bob.phone(),
+                            new BigDecimal("150"), null, "race", key()), PIN, code);
+                }));
+            }
+            go.countDown();
+            int ok = 0;
+            for (Future<?> f : fs) {
+                try { f.get(30, TimeUnit.SECONDS); ok++; }
+                catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(BusinessException.class)
+                            .extracting("errorCode").hasToString("OTP_ALREADY_USED");
+                }
+            }
+            assertThat(ok).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(balance(bob)).isEqualByComparingTo("150");
+    }
+
+    // ------------------------------------------------------------------ QR
+
+    @Test
+    void qrRoundTripAndTamperingIsDetected() throws Exception {
+        String payload = json.readTree(mvc.perform(get("/api/v1/wallet/qr").header("Authorization", bearer)
+                        .param("amount", "150.5").param("note", "Cà phê & bánh"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.amount").value("150.5000"))
+                .andReturn().getResponse().getContentAsString()).at("/data/payload").asText();
+        assertThat(payload).startsWith("mockwallet:pay?v=1&to=" + alice.phone()).contains("&sig=");
+
+        verifyQr(payload).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.receiverPhone").value(alice.phone()))
+                .andExpect(jsonPath("$.data.receiverPhoneMasked").value(masked(alice.phone())))
+                .andExpect(jsonPath("$.data.amount").value("150.5000"))
+                .andExpect(jsonPath("$.data.note").value("Cà phê & bánh"))
+                .andExpect(jsonPath("$.data.receiverActive").value(true));
+
+        for (String forged : List.of(
+                payload.replace("amount=150.5000", "amount=1.0000"),       // changed amount
+                payload.replace("to=" + alice.phone(), "to=" + bob.phone()), // changed receiver
+                payload.replaceAll("&sig=[^&]*", ""),                        // signature removed
+                payload + "&amount=9.0000",                                  // duplicated field
+                "http://evil.example/pay?to=" + bob.phone())) {
+            verifyQr(forged).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QR_INVALID"));
+        }
+    }
+
+    @Test
+    void staticQrHasNoAmountAndTransfersNeverTrustTheQr() throws Exception {
+        String payload = json.readTree(mvc.perform(get("/api/v1/wallet/qr")
+                        .header("Authorization", "Bearer " + jwt.issue(bob.userId(), "USER").token()))
+                .andReturn().getResponse().getContentAsString()).at("/data/payload").asText();
+        verifyQr(payload).andExpect(jsonPath("$.data.amount").doesNotExist());
+        // whatever a QR says, the transfer uses only what is posted (and validates it)
+        transfer(key(), "20", PIN, null).andExpect(status().isCreated());
+        assertThat(balance(bob)).isEqualByComparingTo("20");
+    }
+
+    @Test
+    void weakQrKeyFailsFast() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        new com.mockwallet.transaction.service.PaymentQrService(null, "c2hvcnQ="))
+                .hasMessageContaining("at least 256 bits");
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private ResultActions requestOtp(String receiverPhone, String amount) throws Exception {
+        return mvc.perform(post("/api/v1/otp/request").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"purpose\":\"TRANSFER\",\"receiverPhone\":\"%s\",\"amount\":%s}".formatted(receiverPhone, amount)));
+    }
+
+    private ResultActions transfer(String key, String amount, String pin, String otp) throws Exception {
+        String otpField = otp == null ? "" : ",\"otp\":\"" + otp + "\"";
+        return mvc.perform(post("/api/v1/transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"receiverPhone\":\"%s\",\"amount\":%s,\"pin\":\"%s\"%s}".formatted(bob.phone(), amount, pin, otpField)));
+    }
+
+    private ResultActions verifyQr(String payload) throws Exception {
+        return mvc.perform(post("/api/v1/wallet/qr/verify").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("payload", payload))));
+    }
+
+    private RegisterResponse register(String name) {
+        String phone = "07" + String.format("%08d", ThreadLocalRandom.current().nextLong(100_000_000L));
+        return registrationService.register(new RegisterRequest(phone, "secret123", null, name));
+    }
+
+    private BigDecimal balance(RegisterResponse u) {
+        return wallets.findById(u.walletId()).orElseThrow().getBalance();
+    }
+
+    private static String masked(String phone) {
+        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 3);
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+}

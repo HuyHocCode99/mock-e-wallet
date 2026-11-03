@@ -46,7 +46,7 @@ public class TransferController {
 
         TransferCommand command = new TransferCommand(user.userId(), request.receiverPhone(), request.amount(),
                 request.currency(), request.description(), idempotencyKey);
-        TransferResult result = transferFacade.transfer(command, request.pin());
+        TransferResult result = transferFacade.transfer(command, request.pin(), request.otp());
 
         ResponseEntity.BodyBuilder response = ResponseEntity.status(result.httpStatus())
                 .contentType(MediaType.APPLICATION_JSON);

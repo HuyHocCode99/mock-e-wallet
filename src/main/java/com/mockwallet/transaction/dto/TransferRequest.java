@@ -29,12 +29,16 @@ public record TransferRequest(
 
         @NotNull
         @Pattern(regexp = "^\\d{6}$", message = "must be exactly 6 digits")
-        String pin) {
+        String pin,
+
+        /** Required only above app.otp.transfer-threshold (403 OTP_REQUIRED otherwise). */
+        @Pattern(regexp = "^\\d{6}$", message = "must be exactly 6 digits")
+        String otp) {
 
     /** Records print every field by default; the PIN must never reach a log line. */
     @Override
     public String toString() {
-        return "TransferRequest[receiverPhone=%s, amount=%s, currency=%s, pin=******]"
-                .formatted(receiverPhone, amount, currency);
+        return "TransferRequest[receiverPhone=%s, amount=%s, currency=%s, pin=******, otp=%s]"
+                .formatted(receiverPhone, amount, currency, otp == null ? "none" : "******");
     }
 }

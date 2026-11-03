@@ -12,6 +12,9 @@ public interface UserQueryService {
     /** False if the user does not exist or is LOCKED/CLOSED. */
     boolean isActive(UUID userId);
 
+    /** Phone of the user (0xxxxxxxxx), e.g. to build their payment QR. */
+    Optional<String> findPhone(UUID userId);
+
     /** True only if the user exists, is ACTIVE and has role ADMIN in the database (not just in the JWT). */
     boolean isActiveAdmin(UUID userId);
 }

@@ -40,6 +40,13 @@ public enum ErrorCode {
     SYSTEM_WALLET_PROTECTED(HttpStatus.UNPROCESSABLE_ENTITY, "System wallets cannot be frozen or unfrozen"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "This status change is not allowed"),
 
+    // QR / OTP
+    QR_INVALID(HttpStatus.BAD_REQUEST, "QR code is invalid or has been modified"),
+    OTP_REQUIRED(HttpStatus.FORBIDDEN, "An OTP is required for this amount"),
+    OTP_INVALID(HttpStatus.FORBIDDEN, "OTP is incorrect"),
+    OTP_EXPIRED(HttpStatus.FORBIDDEN, "No active OTP: request a new one"),
+    OTP_ALREADY_USED(HttpStatus.FORBIDDEN, "This OTP has already been used"),
+
     // Wallet
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
     WALLET_NOT_ACTIVE(HttpStatus.CONFLICT, "Wallet is not active"),

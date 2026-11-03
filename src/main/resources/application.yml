@@ -71,6 +71,16 @@ app:
       initial-delay: PT1M
       fixed-delay: PT10M      # wait 10 min after a run finishes before the next one
       batch-size: 1000        # rows per DELETE (one short transaction each)
+  qr:
+    signing-key: ${QR_SIGNING_KEY}         # Base64 >= 256 bits; signs payment QR payloads (HMAC-SHA256)
+  otp:
+    secret: ${OTP_SECRET}                  # Base64 >= 256 bits; OTPs are stored as HMAC(secret, ...), never raw
+    ttl: 5m
+    transfer-threshold: 5000000            # transfers ABOVE this amount (VND) need an OTP
+    max-failures: 5                        # wrong codes before OTP checks are locked...
+    lock: 15m                              # ...for this long (the pending OTP is discarded)
+    max-requests: 3                        # OTP requests per user...
+    request-window: 5m                     # ...per window (each real SMS costs money)
   rate-limit:
     login:
       max-failures-per-phone-ip: 5   # main layer: no account lockout DoS from other IPs
