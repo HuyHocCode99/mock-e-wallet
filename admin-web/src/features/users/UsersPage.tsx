@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, ConfirmDialog, ErrorBox, Pagination, Spinner } from '../../components/ui'
+import { Badge, ConfirmDialog, ErrorBox, Pagination, ReasonField, Spinner } from '../../components/ui'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { currentClaims } from '../../lib/auth'
 import { formatDateTime, label } from '../../lib/format'
@@ -18,6 +18,7 @@ export function UsersPage() {
   const users = useUsers(filters)
   const setUserStatus = useSetUserStatus()
   const [pending, setPending] = useState<Pending | null>(null)
+  const [reason, setReason] = useState('')
   const me = currentClaims()?.sub
 
   function search(e: FormEvent) {
@@ -27,8 +28,10 @@ export function UsersPage() {
 
   function open(user: AdminUserView, action: 'lock' | 'unlock') {
     setUserStatus.reset()
+    setReason('')
     setPending({ user, action, key: newIdempotencyKey() }) // one key per user action, reused if retried
   }
+
 
   return (
     <div className="space-y-4">
@@ -56,7 +59,7 @@ export function UsersPage() {
                   <td>{u.fullName}</td><td>{label(u.role)}</td><td><Badge value={u.status} /></td>
                   <td className="text-slate-500">{formatDateTime(u.createdAt)}</td>
                   <td className="text-right">
-                    {u.status === 'ACTIVE' && u.userId !== me && <button className="btn" onClick={() => open(u, 'lock')}>Khóa</button>}
+                    {u.status === 'ACTIVE' && u.userId !== me && u.role !== 'ADMIN' && <button className="btn" onClick={() => open(u, 'lock')}>Khóa</button>}
                     {u.status === 'LOCKED' && <button className="btn" onClick={() => open(u, 'unlock')}>Mở khóa</button>}
                   </td>
                 </tr>
@@ -78,11 +81,12 @@ export function UsersPage() {
         error={setUserStatus.error}
         onCancel={() => setPending(null)}
         onConfirm={() => pending && setUserStatus.mutate(
-          { userId: pending.user.userId, action: pending.action, idempotencyKey: pending.key },
+          { userId: pending.user.userId, action: pending.action, reason, idempotencyKey: pending.key },
           { onSuccess: () => setPending(null) })}>
         {pending && (pending.action === 'lock'
           ? <p>Khóa <b>{pending.user.phone}</b> ({pending.user.fullName})? Người này không đăng nhập được nữa; mọi giao dịch ghi bị từ chối ngay (token cũ chỉ còn xem được tối đa 15 phút).</p>
           : <p>Mở khóa <b>{pending.user.phone}</b> ({pending.user.fullName})?</p>)}
+        <ReasonField value={reason} onChange={setReason} locked={setUserStatus.isPending || setUserStatus.isError} />
       </ConfirmDialog>
     </div>
   )

@@ -7,7 +7,10 @@ const NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/users', label: 'Người dùng' },
   { to: '/transactions', label: 'Giao dịch' },
+  { to: '/schedules', label: 'Lịch chuyển' },
+  { to: '/rules', label: 'Phí & hạn mức' },
   { to: '/reconciliation', label: 'Đối soát' },
+  { to: '/audit', label: 'Nhật ký' },
 ]
 
 export function Layout() {

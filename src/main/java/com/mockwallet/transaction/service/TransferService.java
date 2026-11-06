@@ -74,7 +74,8 @@ public class TransferService {
      */
     private record Plan(UUID senderId, UUID receiverId, String receiverPhone, UUID sourceWalletId,
                         UUID destinationWalletId, BigDecimal amount, String currency, String description,
-                        String idempotencyKey, UUID scheduledTransferId, Instant scheduledRunAt) {
+                        String idempotencyKey, UUID scheduledTransferId, Instant scheduledRunAt,
+                        BigDecimal expectedFee) {
     }
 
     /*
@@ -120,7 +121,7 @@ public class TransferService {
         UUID destinationWalletId = walletService.getWalletId(receiverId, currency);
 
         return execute(new Plan(senderId, receiverId, receiverPhone, sourceWalletId, destinationWalletId,
-                amount, currency, description, key, null, null));
+                amount, currency, description, key, null, null, cmd.expectedFee()));
     }
 
     /**
@@ -154,8 +155,9 @@ public class TransferService {
         if (cmd.sourceWalletId().equals(cmd.destinationWalletId())) {
             throw new InvalidTransferException("Cannot transfer to yourself");
         }
+        // No expectedFee: standing authorization, the fee in force at run time applies (like a bank's standing order).
         return execute(new Plan(senderId, null, null, cmd.sourceWalletId(), cmd.destinationWalletId(),
-                amount, currency, description, key, cmd.scheduleId(), cmd.runAt()));
+                amount, currency, description, key, cmd.scheduleId(), cmd.runAt(), null));
     }
 
     /** "sched:{scheduleId}:{epochSecond}": the same run always maps to the same key. */
@@ -174,6 +176,7 @@ public class TransferService {
         //     only be locked together with the others in the ONE global UUID order.
         FeeCalculator.Quote quote = feeService.quote(TransactionType.TRANSFER, currency, amount);
         BigDecimal fee = quote.fee();
+        FeeService.requireExpected(p.expectedFee(), fee);   // before any lock: nothing to undo
         UUID feeWalletId = quote.hasFee() ? walletService.getSystemWalletId(WalletService.SYSTEM_FEE) : null;
 
         // 6. Lock every wallet that moves, in global UUID order (deadlock-free for A->B vs B->A).

@@ -91,7 +91,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> with DebouncedF
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    ref.invalidate(feeQuoteProvider); // the sheet may have learnt a new fee (FEE_CHANGED)
+    if (result == null) return;
     refreshWallet(ref);
     _phone.clear();
     _amount.clear();
@@ -118,7 +120,16 @@ class _TransferScreenState extends ConsumerState<TransferScreen> with DebouncedF
         !(quote?.isLoading ?? true);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chuyển tiền')),
+      appBar: AppBar(
+        title: const Text('Chuyển tiền'),
+        actions: [
+          IconButton(
+            tooltip: 'Lịch chuyển tiền',
+            icon: const Icon(Icons.event_repeat_rounded),
+            onPressed: () => context.push('/schedules'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

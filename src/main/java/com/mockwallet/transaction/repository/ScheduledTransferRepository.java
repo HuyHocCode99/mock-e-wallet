@@ -4,6 +4,7 @@ import com.mockwallet.transaction.entity.ScheduleStatus;
 import com.mockwallet.transaction.entity.ScheduledTransfer;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,7 +16,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface ScheduledTransferRepository extends JpaRepository<ScheduledTransfer, UUID> {
+public interface ScheduledTransferRepository extends JpaRepository<ScheduledTransfer, UUID>,
+        JpaSpecificationExecutor<ScheduledTransfer> {
 
     /** (id, run time) of a due schedule, as seen when it was claimed. */
     interface Due {
@@ -83,4 +85,28 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
     List<Row> receiverPhones(@Param("userId") UUID userId);
 
     List<ScheduledTransfer> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    /** Admin read model: owner and receiver phones of one page of schedules, in one query. */
+    interface AdminRow {
+        UUID getId();
+
+        String getOwnerPhone();
+
+        String getReceiverPhone();
+    }
+
+    @Query(value = """
+            SELECT s.id AS "id", ou.phone AS "ownerPhone", ru.phone AS "receiverPhone"
+              FROM scheduled_transfers s
+              JOIN users ou ON ou.id = s.user_id
+              JOIN wallets w ON w.id = s.destination_wallet_id
+              LEFT JOIN users ru ON ru.id = w.user_id
+             WHERE s.id IN (:ids)
+            """, nativeQuery = true)
+    List<AdminRow> adminPhones(@Param("ids") Collection<UUID> ids);
+
+    /** Admin cancel: same lock as the owner's actions (waits for a run in progress). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM ScheduledTransfer s WHERE s.id = :id")
+    Optional<ScheduledTransfer> findByIdForUpdate(@Param("id") UUID id);
 }

@@ -7,6 +7,8 @@
 | POST | `/api/v1/scheduled-transfers` | Body: `receiverPhone`, `amount`, `scheduleType` (`ONCE` hoặc `RECURRING`), `runAt` (ONCE), `cron` (RECURRING), `endAt?`, `maxRuns?`, `description?`, `pin`, `otp?`. Cần OTP nếu số tiền > ngưỡng OTP |
 | GET | `/api/v1/scheduled-transfers`, `/{id}` | Chỉ lệnh của chính mình; id của người khác trả 404 |
 | POST | `/{id}/pause`, `/{id}/resume`, `/{id}/cancel` | Chuyển trạng thái: ACTIVE ⇄ PAUSED, rồi CANCELLED. Sai trạng thái trả 409 |
+| GET | `/api/v1/admin/scheduled-transfers?userId=&status=&page=&size=` | ADMIN: mọi lịch, kèm SĐT chủ lệnh và người nhận (2 câu SQL mỗi trang, không N+1) |
+| POST | `/api/v1/admin/scheduled-transfers/{id}/cancel` | ADMIN hủy lệnh (ví dụ nghi gian lận), body `{reason?}`, ghi vào `admin_audit_log`. Tạm dừng/chạy lại vẫn là quyền của chủ lệnh |
 
 **Cron** theo định dạng Spring, 6 trường `giây phút giờ ngày tháng thứ`, tính theo giờ `Asia/Ho_Chi_Minh`:
 
@@ -67,7 +69,9 @@ ScheduledTransferJob (@Scheduled, mỗi 15s)
 | Thành công | COMPLETED | `run_count+1`; `next_run_at` = mốc cron kế tiếp **sau thời điểm hiện tại**. Đạt `max_runs`, hoặc mốc kế tiếp quá `end_at`, thì COMPLETED |
 | Lỗi nghiệp vụ (không đủ tiền, ví đóng băng, vượt hạn mức, người nhận bị khóa) | FAILED, có `last_error` | Bỏ qua kỳ này, nhảy sang kỳ kế; `consecutive_failures+1`; đủ 3 lần thì PAUSED |
 | Bận (lock timeout, hết connection) | không ghi gì, lần poll sau thử lại | như ONCE |
-| App tắt qua nhiều kỳ (misfire) | chạy 1 lần (trễ) | chạy **1 lần** cho kỳ đến hạn cũ nhất rồi nhảy tới mốc tương lai gần nhất, không chạy bù |
+| App tắt qua nhiều kỳ (misfire) | trễ ≤ `once-max-lateness` (6 giờ): chạy 1 lần (trễ). Trễ hơn: **FAILED** với `MISSED`, không trừ tiền | chạy **1 lần** cho kỳ đến hạn cũ nhất rồi nhảy tới mốc tương lai gần nhất, không chạy bù |
+
+**Vì sao ONCE có giới hạn trễ còn RECURRING thì không:** lệnh hẹn giờ một lần thường gắn với một việc cụ thể (trả tiền hàng lúc 9 giờ). Trễ cả ngày thì người dùng có thể đã tự chuyển tay, và trừ tiền lúc họ không chọn là bất ngờ. Lệnh định kỳ (tiền nhà hằng tháng) thì trễ vài giờ vẫn đúng ý người dùng hơn là bỏ kỳ đó.
 
 `last_error` có dạng `MÃ_LỖI: thông báo`. Không bao giờ chứa số dư: với INSUFFICIENT_FUNDS chỉ lưu thông báo mặc định.
 
@@ -84,3 +88,9 @@ ScheduledTransferJob (@Scheduled, mỗi 15s)
 | `pause-after-failures` | 3 | Số lần lỗi liên tiếp trước khi PAUSED |
 | `max-active-per-user` | 10 | Số lệnh ACTIVE/PAUSED tối đa mỗi user |
 | `zone` | `Asia/Ho_Chi_Minh` | Múi giờ tính cron |
+| `once-max-lateness` | 6 giờ | Lệnh ONCE trễ hơn mức này thì FAILED (`MISSED`) thay vì chạy |
+
+## Giao diện
+
+- **Mobile** (`/schedules`, mở từ menu tài khoản hoặc nút lịch ở màn Chuyển tiền): danh sách lệnh, tạm dừng / chạy lại / hủy. Màn `/schedules/new`: một lần (chọn ngày, giờ) hoặc định kỳ (hằng ngày, thứ 2–6, hằng tuần, hằng tháng ngày 1–28, kèm số lần tối đa). App tự dựng cron (`core/schedule_cron.dart`), người dùng không phải gõ cron. PIN, và OTP nếu số tiền lớn, nhập một lần trong sheet xác nhận dùng chung.
+- **Admin-web** (`/schedules`): xem mọi lịch, lọc theo user/trạng thái, hủy lệnh kèm lý do.

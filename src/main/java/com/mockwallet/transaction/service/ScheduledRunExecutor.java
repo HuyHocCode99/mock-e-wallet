@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Optional;
@@ -43,8 +44,13 @@ public class ScheduledRunExecutor {
         /** This run had already happened (idempotency replay); only the bookkeeping was done. */
         REPLAYED,
         /** Not due any more or being run by another instance: nothing done. */
-        SKIPPED
+        SKIPPED,
+        /** ONCE schedule found later than once-max-lateness (app was down): FAILED, no money moved. */
+        MISSED
     }
+
+    /** last_error of a ONCE schedule that was too late to run. */
+    static final String MISSED_ERROR = "MISSED: not executed, more than %d minutes after the scheduled time";
 
     private final ScheduledTransferRepository repository;
     private final TransferService transferService;
@@ -58,6 +64,16 @@ public class ScheduledRunExecutor {
             return Outcome.SKIPPED;
         }
         ScheduledTransfer due = locked.get();
+        // A one-off payment hours late is probably not wanted any more (it may have been paid by
+        // hand meanwhile): fail it instead of moving money at a time the user did not choose.
+        // Recurring schedules keep the misfire rule (run once, then jump ahead), see advance().
+        Instant now = clock.instant();
+        if (due.getScheduleType() == ScheduleType.ONCE
+                && Duration.between(runAt, now).compareTo(properties.onceMaxLateness()) > 0) {
+            due.setStatus(ScheduleStatus.FAILED);
+            due.setLastError(String.format(MISSED_ERROR, properties.onceMaxLateness().toMinutes()));
+            return Outcome.MISSED;
+        }
         // Joins THIS transaction (REQUIRED): the transfer and the bookkeeping below commit together.
         TransferResult result = transferService.transferScheduled(new ScheduledTransferCommand(due.getId(), runAt,
                 due.getUserId(), due.getSourceWalletId(), due.getDestinationWalletId(), due.getAmount(),
@@ -66,7 +82,7 @@ public class ScheduledRunExecutor {
         // (idempotency complete() is @Modifying(clearAutomatically = true)), so `due` is detached now and
         // changes made to it would silently never be written.
         ScheduledTransfer s = repository.findById(scheduleId).orElseThrow();
-        Instant now = clock.instant();
+        now = clock.instant();
         s.setRunCount(s.getRunCount() + 1);
         s.setLastRunAt(now);
         s.setLastError(null);

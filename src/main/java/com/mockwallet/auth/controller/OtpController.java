@@ -28,7 +28,7 @@ public class OtpController {
     @PostMapping("/api/v1/otp/request")
     public ResponseEntity<ApiResponse<OtpRequestResponse>> request(@AuthenticationPrincipal AuthenticatedUser user,
                                                                    @Valid @RequestBody OtpRequest request) {
-        String context = OtpVerifier.transferContext(request.receiverPhone(), request.amount());
+        String context = OtpVerifier.context(request.purpose(), request.receiverPhone(), request.amount());
         OtpService.Issued issued = otpService.request(user.userId(), request.purpose(), context);
         return ResponseEntity.ok(ApiResponse.success("OTP sent",
                 new OtpRequestResponse(issued.purpose().name(), issued.expiresInSeconds(), issued.sentTo())));

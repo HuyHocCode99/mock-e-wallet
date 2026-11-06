@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,12 +26,12 @@ class IdempotencyServiceImplTest {
     void keyDeletedByCleanupBetweenInsertAndSelectIsClaimedAsNew() {
         UUID user = UUID.randomUUID();
         String hash = "b".repeat(64);
-        when(repository.insertIfAbsent(user, "k", hash)).thenReturn(0, 1);
+        when(repository.insertIfAbsent(user, "k", hash, 86_400L)).thenReturn(0, 1);
         when(repository.findByUserIdAndIdempotencyKey(user, "k")).thenReturn(Optional.empty());
 
-        Optional<StoredResponse> result = new IdempotencyServiceImpl(repository, new ObjectMapper()).claim(user, "k", hash);
+        Optional<StoredResponse> result = new IdempotencyServiceImpl(repository, new ObjectMapper(), Duration.ofHours(24)).claim(user, "k", hash);
 
         assertThat(result).isEmpty(); // proceed as a fresh request
-        verify(repository, times(2)).insertIfAbsent(user, "k", hash);
+        verify(repository, times(2)).insertIfAbsent(user, "k", hash, 86_400L);
     }
 }

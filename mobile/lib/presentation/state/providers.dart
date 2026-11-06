@@ -24,6 +24,7 @@ final apiClientProvider = Provider<ApiClient>(
 final authRepositoryProvider = Provider((ref) => AuthRepository(ref.watch(apiClientProvider)));
 final walletRepositoryProvider = Provider((ref) => WalletRepository(ref.watch(apiClientProvider)));
 final paymentRepositoryProvider = Provider((ref) => PaymentRepository(ref.watch(apiClientProvider)));
+final scheduleRepositoryProvider = Provider((ref) => ScheduleRepository(ref.watch(apiClientProvider)));
 
 // ---------------------------------------------------------------- auth
 
@@ -193,4 +194,13 @@ final feeQuoteProvider = FutureProvider.autoDispose.family<FeeQuote, FeeQuoteKey
   final auth = ref.watch(authControllerProvider);
   if (auth is! SignedIn) throw StateError('Not signed in');
   return ref.watch(paymentRepositoryProvider).quoteFee(type: key.type, amount: key.amount);
+});
+
+// ---------------------------------------------------------------- scheduled transfers
+
+/// The user's schedules, newest first. Invalidated after create / pause / resume / cancel.
+final schedulesProvider = FutureProvider.autoDispose<List<ScheduledTransfer>>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  if (auth is! SignedIn) throw StateError('Not signed in');
+  return ref.watch(scheduleRepositoryProvider).list();
 });

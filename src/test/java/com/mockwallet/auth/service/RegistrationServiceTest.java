@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.sql.SQLException;
 import java.util.UUID;
@@ -33,12 +34,13 @@ class RegistrationServiceTest {
     @Mock UserRepository userRepository;
     @Mock WalletService walletService;
     @Mock PasswordEncoder passwordEncoder;
+    @Mock PlatformTransactionManager transactionManager;   // TransactionTemplate runs the callback directly
 
     RegistrationService service;
 
     @BeforeEach
     void setUp() {
-        service = new RegistrationService(userRepository, walletService, passwordEncoder);
+        service = new RegistrationService(userRepository, walletService, passwordEncoder, transactionManager);
     }
 
     private static RegisterRequest req(String phone, String email) {

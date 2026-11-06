@@ -86,11 +86,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         tooltip: 'Tài khoản',
                         icon: const Icon(Icons.more_vert_rounded),
                         onSelected: (v) {
+                          if (v == 'schedules') context.push('/schedules');
                           if (v == 'pin') context.push('/pin?mode=change');
                           if (v == 'setpin') context.push('/pin');
                           if (v == 'logout') ref.read(authControllerProvider.notifier).logout();
                         },
                         itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'schedules',
+                            child: ListTile(leading: Icon(Icons.event_repeat_rounded), title: Text('Lịch chuyển tiền')),
+                          ),
                           PopupMenuItem(
                             value: 'pin',
                             child: ListTile(leading: Icon(Icons.password_rounded), title: Text('Đổi mã PIN')),

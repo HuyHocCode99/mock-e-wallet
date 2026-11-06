@@ -38,6 +38,16 @@ public class WebhookEndpoint {
     @Column(name = "secret_encrypted", nullable = false, columnDefinition = "text")
     private String secretEncrypted;
 
+    /**
+     * The secret replaced by the last rotation, same encryption (AAD = id), kept until
+     * previousSecretExpiresAt so deliveries also carry X-Signature-Previous. Both null when no grace period.
+     */
+    @Column(name = "previous_secret_encrypted", columnDefinition = "text")
+    private String previousSecretEncrypted;
+
+    @Column(name = "previous_secret_expires_at")
+    private Instant previousSecretExpiresAt;
+
     @Column(name = "is_active", nullable = false)
     private boolean active;
 

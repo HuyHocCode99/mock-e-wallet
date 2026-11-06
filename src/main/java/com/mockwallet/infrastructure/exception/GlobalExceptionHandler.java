@@ -104,9 +104,11 @@ public class GlobalExceptionHandler {
     // Logs only the constraint name: the DB message would contain the offending values.
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest req) {
-        log.warn("Data integrity violation on {}: constraint={}", req.getRequestURI(),
-                ConstraintViolations.constraintName(ex).orElse("unknown"));
-        return respond(Problems.of(ErrorCode.DATA_CONFLICT, ErrorCode.DATA_CONFLICT.getDefaultMessage(), req.getRequestURI()));
+        String constraint = ConstraintViolations.constraintName(ex).orElse("unknown");
+        log.warn("Data integrity violation on {}: constraint={}", req.getRequestURI(), constraint);
+        // Backstop of the row lock in ReversalService: the database refuses a second REVERSAL row.
+        ErrorCode code = "uq_tx_reversal_of".equals(constraint) ? ErrorCode.TRANSACTION_ALREADY_REVERSED : ErrorCode.DATA_CONFLICT;
+        return respond(Problems.of(code, code.getDefaultMessage(), req.getRequestURI()));
     }
 
     // Unknown URL (Spring 6.1+). Without this it would fall into the catch-all and become 500.

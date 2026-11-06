@@ -165,18 +165,22 @@ class OtpChallenge {
 }
 
 class QrPayload {
-  const QrPayload({required this.payload, required this.receiverPhone, this.amount, this.note});
+  const QrPayload({required this.payload, required this.receiverPhone, this.amount, this.note, this.expiresAt});
 
   final String payload;
   final String receiverPhone;
   final Money? amount;
   final String? note;
 
+  /// Only a QR WITH an amount expires (signed by the server); a static QR never does.
+  final String? expiresAt;
+
   factory QrPayload.fromJson(Map<String, dynamic> j) => QrPayload(
     payload: j['payload'] as String,
     receiverPhone: j['receiverPhone'] as String,
     amount: j['amount'] == null ? null : Money.parse(j['amount'] as String),
     note: j['note'] as String?,
+    expiresAt: j['expiresAt'] as String?,
   );
 }
 
@@ -189,6 +193,7 @@ class QrVerification {
     required this.receiverActive,
     this.amount,
     this.note,
+    this.expiresAt,
   });
 
   final String receiverPhone;
@@ -196,6 +201,7 @@ class QrVerification {
   final bool receiverActive;
   final Money? amount;
   final String? note;
+  final String? expiresAt;
 
   factory QrVerification.fromJson(Map<String, dynamic> j) => QrVerification(
     receiverPhone: j['receiverPhone'] as String,
@@ -203,6 +209,7 @@ class QrVerification {
     receiverActive: j['receiverActive'] as bool,
     amount: j['amount'] == null ? null : Money.parse(j['amount'] as String),
     note: j['note'] as String?,
+    expiresAt: j['expiresAt'] as String?,
   );
 }
 
@@ -213,4 +220,88 @@ class TransferPrefill {
   final String receiverPhone;
   final Money? amount;
   final String? note;
+}
+
+/// A scheduled (ONCE) or recurring transfer of the signed-in user (Task 19).
+class ScheduledTransfer {
+  const ScheduledTransfer({
+    required this.id,
+    required this.scheduleType,
+    required this.status,
+    required this.receiverPhone,
+    required this.amount,
+    required this.nextRunAt,
+    required this.runCount,
+    required this.consecutiveFailures,
+    this.cron,
+    this.lastRunAt,
+    this.endAt,
+    this.maxRuns,
+    this.lastError,
+    this.description,
+  });
+
+  final String id;
+  final String scheduleType; // ONCE / RECURRING
+  final String status; // ACTIVE / PAUSED / COMPLETED / CANCELLED / FAILED
+  final String? receiverPhone;
+  final Money amount;
+  final String? cron;
+  final String nextRunAt;
+  final String? lastRunAt;
+  final String? endAt;
+  final int runCount;
+  final int? maxRuns;
+  final int consecutiveFailures;
+  final String? lastError;
+  final String? description;
+
+  bool get isRecurring => scheduleType == 'RECURRING';
+  bool get isOpen => status == 'ACTIVE' || status == 'PAUSED';
+
+  factory ScheduledTransfer.fromJson(Map<String, dynamic> j) => ScheduledTransfer(
+    id: j['id'] as String,
+    scheduleType: j['scheduleType'] as String,
+    status: j['status'] as String,
+    receiverPhone: j['receiverPhone'] as String?,
+    amount: Money.parse(j['amount'] as String),
+    cron: j['cron'] as String?,
+    nextRunAt: j['nextRunAt'] as String,
+    lastRunAt: j['lastRunAt'] as String?,
+    endAt: j['endAt'] as String?,
+    runCount: (j['runCount'] as num).toInt(),
+    maxRuns: (j['maxRuns'] as num?)?.toInt(),
+    consecutiveFailures: (j['consecutiveFailures'] as num?)?.toInt() ?? 0,
+    lastError: j['lastError'] as String?,
+    description: j['description'] as String?,
+  );
+}
+
+/// What the user asks for when creating a schedule (PIN/OTP are added by the confirm sheet).
+class ScheduleDraft {
+  const ScheduleDraft({
+    required this.receiverPhone,
+    required this.amount,
+    required this.recurring,
+    this.runAt,
+    this.cron,
+    this.maxRuns,
+    this.description,
+  });
+
+  final String receiverPhone;
+  final Money amount;
+  final bool recurring;
+
+  /// ONCE: UTC instant, whole seconds.
+  final DateTime? runAt;
+
+  /// RECURRING: Spring 6-field cron, evaluated by the server in Asia/Ho_Chi_Minh.
+  final String? cron;
+  final int? maxRuns;
+  final String? description;
+
+  /// Same draft => same idempotency key (retries, OTP round trip).
+  String get fingerprint =>
+      '$receiverPhone|${amount.toApi()}|$recurring|${runAt?.toIso8601String()}|$cron|$maxRuns|${description ?? ''}';
 }

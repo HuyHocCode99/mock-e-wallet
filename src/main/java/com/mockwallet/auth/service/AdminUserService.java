@@ -6,6 +6,8 @@ import com.mockwallet.auth.entity.User;
 import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
 import com.mockwallet.auth.repository.UserRepository;
+import com.mockwallet.infrastructure.audit.AdminAuditService;
+import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.Paging;
 import com.mockwallet.infrastructure.common.PhoneNumbers;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
@@ -22,6 +24,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -31,6 +35,7 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final WalletService walletService;
     private final IdempotencyService idempotencyService;
+    private final AdminAuditService audit;
 
     /** phone: prefix match (0... or +84...), LIKE wildcards in the input are escaped. All values are bound parameters. */
     @Transactional(readOnly = true)
@@ -55,19 +60,30 @@ public class AdminUserService {
     /**
      * LOCKED blocks login immediately; an already issued token keeps working for reads for
      * at most 15 minutes, while every write (transfer, cash, PIN) re-checks the status in the DB.
+     * Administrator accounts cannot be locked here (neither one's own nor another admin's): a
+     * compromised admin could otherwise lock every other admin out. They are handled by operations,
+     * like their creation (ADMIN_BOOTSTRAP_*). Every change is written to admin_audit_log.
      */
     @Transactional(rollbackFor = Exception.class)
-    public IdempotentResponse setStatus(UUID adminId, UUID targetId, UserStatus newStatus, String idempotencyKey) {
+    public IdempotentResponse setStatus(UUID adminId, UUID targetId, UserStatus newStatus, String reason,
+                                        String idempotencyKey) {
         if (newStatus == UserStatus.LOCKED && adminId.equals(targetId)) {
             throw new BusinessException(ErrorCode.CANNOT_LOCK_SELF); // would lock the last admin out
         }
-        String hash = RequestHasher.sha256Hex(String.join("|", "USER_STATUS", targetId.toString(), newStatus.name()));
+        String hash = RequestHasher.sha256Hex(String.join("|", "USER_STATUS", targetId.toString(), newStatus.name(),
+                Objects.toString(reason, "")));
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
             User u = userRepository.findById(targetId).orElseThrow(() -> new NotFoundException("User not found"));
             if (u.getStatus() == UserStatus.CLOSED) {
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Closed accounts cannot be locked or unlocked");
             }
+            if (newStatus == UserStatus.LOCKED && u.getRole() == UserRole.ADMIN) {
+                throw new BusinessException(ErrorCode.CANNOT_LOCK_ADMIN);
+            }
+            UserStatus old = u.getStatus();
             u.setStatus(newStatus);
+            audit.record(adminId, newStatus == UserStatus.LOCKED ? AuditActions.USER_LOCK : AuditActions.USER_UNLOCK,
+                    AuditActions.TARGET_USER, targetId, reason, Map.of("from", old.name(), "to", newStatus.name()));
             return ApiResponse.success(newStatus == UserStatus.LOCKED ? "User locked" : "User unlocked", view(u));
         });
     }
@@ -78,17 +94,23 @@ public class AdminUserService {
      * the role in the database anyway (MerchantOnly.EXPRESSION).
      */
     @Transactional(rollbackFor = Exception.class)
-    public IdempotentResponse setRole(UUID adminId, UUID targetId, UserRole newRole, String idempotencyKey) {
+    public IdempotentResponse setRole(UUID adminId, UUID targetId, UserRole newRole, String reason, String idempotencyKey) {
         if (newRole != UserRole.USER && newRole != UserRole.MERCHANT) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Role must be USER or MERCHANT");
         }
-        String hash = RequestHasher.sha256Hex(String.join("|", "USER_ROLE", targetId.toString(), newRole.name()));
+        String hash = RequestHasher.sha256Hex(String.join("|", "USER_ROLE", targetId.toString(), newRole.name(),
+                Objects.toString(reason, "")));
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
             User u = userRepository.findById(targetId).orElseThrow(() -> new NotFoundException("User not found"));
             if (u.getRole() == UserRole.ADMIN) {
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "The role of an administrator cannot be changed");
             }
+            UserRole old = u.getRole();
             u.setRole(newRole);
+            // MERCHANT -> USER: the webhook module stops delivering to this user's endpoints (it
+            // re-checks MERCHANT + ACTIVE when queuing and before sending); they resume if promoted again.
+            audit.record(adminId, AuditActions.USER_ROLE_CHANGE, AuditActions.TARGET_USER, targetId, reason,
+                    Map.of("from", old.name(), "to", newRole.name()));
             return ApiResponse.success("Role changed", view(u));
         });
     }

@@ -5,8 +5,11 @@ import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { Layout } from './app/Layout'
 import { RequireAdmin } from './app/RequireAdmin'
 import { LoginPage } from './features/auth/LoginPage'
+import { AuditLogPage } from './features/audit/AuditLogPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { ReconciliationPage } from './features/reconciliation/ReconciliationPage'
+import { RulesPage } from './features/rules/RulesPage'
+import { SchedulesPage } from './features/schedules/SchedulesPage'
 import { TransactionDetailPage } from './features/transactions/TransactionDetailPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
@@ -39,6 +42,9 @@ const router = createBrowserRouter([
       { path: 'transactions', element: <TransactionsPage /> },
       { path: 'transactions/:id', element: <TransactionDetailPage /> },
       { path: 'reconciliation', element: <ReconciliationPage /> },
+      { path: 'rules', element: <RulesPage /> },
+      { path: 'schedules', element: <SchedulesPage /> },
+      { path: 'audit', element: <AuditLogPage /> },
       { path: '*', element: <p className="text-slate-600">Không tìm thấy trang. <Link className="text-indigo-600 underline" to="/">Về Dashboard</Link></p> },
     ],
   },

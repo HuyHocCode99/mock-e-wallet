@@ -105,6 +105,7 @@ public class CashService {
         // 4b. Fee, if a fee_rules row matches (pure; decides whether SYSTEM_FEE must be locked too)
         FeeCalculator.Quote quote = feeService.quote(type, currency, amount);
         BigDecimal fee = quote.fee();
+        FeeService.requireExpected(cmd.expectedFee(), fee);   // before any lock: nothing to undo
         UUID feeWalletId = quote.hasFee() ? walletService.getSystemWalletId(WalletService.SYSTEM_FEE) : null;
 
         // 5. Lock every row that moves, SYSTEM_CASH (and SYSTEM_FEE) included, in the one global UUID order

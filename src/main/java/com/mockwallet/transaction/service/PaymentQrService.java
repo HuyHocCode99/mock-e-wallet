@@ -17,19 +17,25 @@ import java.math.RoundingMode;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Payment QR: "mockwallet:pay?v=1&to=<phone>[&amount=<a>][&note=<n>]&sig=<HMAC>".
+ * Payment QR: "mockwallet:pay?v=1&to=<phone>[&amount=<a>&exp=<epochSeconds>][&note=<n>]&sig=<HMAC>".
  * <p>
  * The signature (HMAC-SHA256, key QR_SIGNING_KEY) proves the payload was issued by this server
  * and not modified. It does NOT make the content trusted for payments: POST /transfers never
  * receives the QR; amount/note are UI pre-fill only and the transfer is validated from scratch.
  * It also does not prove the receiver is who the payer thinks (anyone can get a valid QR for
  * their own account), so the app must show the receiver before confirming.
- * Static QRs (no amount) do not expire; dynamic ones have no expiry either (known limitation).
+ * Static QRs (no amount) never expire, so a printed one keeps working. Dynamic QRs (with an amount)
+ * carry a SIGNED expiry (app.qr.dynamic-ttl, default 15 min): an old QR for one sale cannot be
+ * paid again days later, and removing or changing exp breaks the signature.
  */
 @Service
 public class PaymentQrService {
@@ -37,13 +43,22 @@ public class PaymentQrService {
     static final String PREFIX = "mockwallet:pay?";
     static final int MAX_NOTE = 100;
     private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile(RegisterRequest.PHONE_REGEX);
+    private static final java.util.regex.Pattern EPOCH_SECONDS = java.util.regex.Pattern.compile("[1-9]\\d{0,11}");
 
     private final UserQueryService userQueryService;
     private final byte[] key;
+    private final Duration dynamicTtl;
+    private final Clock clock;
 
-    public PaymentQrService(UserQueryService userQueryService, @Value("${app.qr.signing-key:}") String signingKey) {
+    public PaymentQrService(UserQueryService userQueryService, @Value("${app.qr.signing-key:}") String signingKey,
+                            @Value("${app.qr.dynamic-ttl:PT15M}") Duration dynamicTtl, Clock clock) {
         this.userQueryService = userQueryService;
         this.key = SecretKeys.require(signingKey, "QR_SIGNING_KEY");
+        if (dynamicTtl.compareTo(Duration.ofMinutes(1)) < 0 || dynamicTtl.compareTo(Duration.ofDays(7)) > 0) {
+            throw new IllegalStateException("app.qr.dynamic-ttl must be between 1 minute and 7 days");
+        }
+        this.dynamicTtl = dynamicTtl;
+        this.clock = clock;
     }
 
     public QrPayloadResponse generate(UUID userId, BigDecimal amount, String note) {
@@ -53,11 +68,13 @@ public class PaymentQrService {
         if (n != null && n.length() > MAX_NOTE) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "note must be at most " + MAX_NOTE + " characters");
         }
+        Instant expiresAt = amt == null ? null : clock.instant().plus(dynamicTtl).truncatedTo(ChronoUnit.SECONDS);
+        String exp = expiresAt == null ? null : Long.toString(expiresAt.getEpochSecond());
         StringBuilder p = new StringBuilder(PREFIX).append("v=1&to=").append(enc(phone));
-        if (amt != null) p.append("&amount=").append(amt);
+        if (amt != null) p.append("&amount=").append(amt).append("&exp=").append(exp);
         if (n != null) p.append("&note=").append(enc(n));
-        p.append("&sig=").append(sign(phone, amt, n));
-        return new QrPayloadResponse(p.toString(), phone, amt, n);
+        p.append("&sig=").append(sign(phone, amt, exp, n));
+        return new QrPayloadResponse(p.toString(), phone, amt, n, expiresAt);
     }
 
     /** Throws QR_INVALID (400) unless the payload is well formed and its signature matches. */
@@ -81,9 +98,11 @@ public class PaymentQrService {
         String to = params.get("to");
         String amt = params.get("amount");
         String note = params.get("note");
+        String exp = params.get("exp");
         String sig = params.get("sig");
         if (!"1".equals(params.get("v")) || to == null || sig == null || !PHONE.matcher(to).matches()
-                || params.keySet().stream().anyMatch(k -> !java.util.Set.of("v", "to", "amount", "note", "sig").contains(k))) {
+                || params.keySet().stream().anyMatch(k -> !java.util.Set.of("v", "to", "amount", "exp", "note", "sig").contains(k))
+                || (exp != null && (amt == null || !EPOCH_SECONDS.matcher(exp).matches()))) {
             throw invalid();
         }
         if (amt != null) {
@@ -93,16 +112,26 @@ public class PaymentQrService {
                 throw invalid();
             }
         }
-        if (!SecretKeys.constantTimeEquals(sign(to, amt, note), sig)) {
+        if (!SecretKeys.constantTimeEquals(sign(to, amt, exp, note), sig)) {
             throw invalid();
         }
+        // Authentic, now check freshness. A dynamic QR without exp was issued before expiry existed.
+        Instant expiresAt = exp == null ? null : Instant.ofEpochSecond(Long.parseLong(exp));
+        if (amt != null && (expiresAt == null || !clock.instant().isBefore(expiresAt))) {
+            throw new BusinessException(ErrorCode.QR_EXPIRED);
+        }
         boolean active = userQueryService.findActiveUserIdByPhone(to).isPresent();
-        return new QrVerifyResponse(to, PhoneNumbers.mask(to), amt, note, active);
+        return new QrVerifyResponse(to, PhoneNumbers.mask(to), amt, note, active, expiresAt);
     }
 
-    /** Field order is fixed; note is last, so a "|" inside it cannot shift other fields. */
-    private String sign(String to, String amount, String note) {
-        String canonical = "v=1|to=" + to + "|amount=" + (amount == null ? "" : amount) + "|note=" + (note == null ? "" : note);
+    /**
+     * Field order is fixed; note is last, so a "|" inside it cannot shift other fields. Without exp the
+     * string is exactly the original v=1 form, so static QRs signed before expiry existed stay valid.
+     * No collision between the two forms: amount is a plain number, so it cannot contain "|exp=".
+     */
+    private String sign(String to, String amount, String exp, String note) {
+        String canonical = "v=1|to=" + to + "|amount=" + (amount == null ? "" : amount)
+                + (exp == null ? "" : "|exp=" + exp) + "|note=" + (note == null ? "" : note);
         return SecretKeys.hmacSha256(key, canonical);
     }
 

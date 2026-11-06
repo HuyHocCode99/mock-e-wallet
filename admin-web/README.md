@@ -25,11 +25,14 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 |---|---|
 | `/login` | Đăng nhập. Từ chối tài khoản không phải ADMIN; báo 429 kèm số giây chờ |
 | `/` | Dashboard: số user, ví, tổng số dư, "tổng mọi ví = 0", biểu đồ cột theo ngày (SVG), bảng theo loại/trạng thái |
-| `/users` | Tìm theo tiền tố số điện thoại và trạng thái (lưu trên URL), phân trang, khóa/mở khóa (không tự khóa chính mình) |
-| `/users/:id` | Chi tiết, ví, đóng băng/mở đóng băng, link tới giao dịch của ví |
+| `/users` | Tìm theo tiền tố số điện thoại và trạng thái (lưu trên URL), phân trang, khóa/mở khóa kèm lý do (không khóa được tài khoản ADMIN, kể cả chính mình) |
+| `/users/:id` | Chi tiết, ví, đóng băng/mở đóng băng kèm lý do, link tới giao dịch của ví, nhật ký admin và lịch chuyển tiền của người này |
 | `/transactions` | Lọc theo thời gian, loại, trạng thái, ví, khoảng tiền; phân trang theo trang (API admin trả tổng số) |
 | `/transactions/:id` | Chi tiết, bút toán ledger, liên kết hoàn tiền; nút **Reversal** có hộp thoại xác nhận và bắt buộc nhập lý do |
-| `/reconciliation` | Kết quả đối soát 5 kiểm tra trong một snapshot REPEATABLE READ |
+| `/schedules` | Lịch chuyển tiền của mọi người dùng (lọc theo user, trạng thái), cron hiển thị bằng chữ; **Hủy lệnh** kèm lý do |
+| `/rules` | Rule phí (tạo/sửa, tỉ lệ hiển thị dạng %, không bao giờ xóa: chỉ tắt) và hạn mức mặc định hoặc theo từng user |
+| `/reconciliation` | Kết quả đối soát 6 kiểm tra trong một snapshot REPEATABLE READ |
+| `/audit` | Nhật ký admin: ai, lúc nào, làm gì, với đối tượng nào, vì sao, chi tiết trước/sau. Lọc theo admin, đối tượng, hành động |
 
 ## Thiết kế (tóm tắt)
 - **Một API client** (`src/lib/apiClient.ts`):
@@ -41,8 +44,9 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
   - Production nên dùng cookie `HttpOnly` qua BFF.
   - Route guard ở client chỉ là UX; bảo mật thật nằm ở backend (3 lớp).
 - **Idempotency:**
-  - Mọi thao tác ghi (khóa/mở, đóng băng, hoàn tiền) gửi `X-Idempotency-Key = crypto.randomUUID()`.
+  - Mọi thao tác ghi (khóa/mở, đóng băng, hoàn tiền, rule, hủy lịch) gửi `X-Idempotency-Key = crypto.randomUUID()`.
   - Key được sinh **một lần khi mở hộp thoại**, nên bấm lại sau lỗi mạng sẽ dùng lại đúng key đó.
+  - Lý do và nội dung form nằm trong request hash, nên bị **khóa lại sau lần gửi đầu**: muốn sửa thì đóng hộp thoại rồi mở lại (key mới).
   - Mutation không tự retry.
 - **Tiền** (`src/lib/money.ts`):
   - Luôn là chuỗi; phép tính dùng `BigInt` theo đơn vị 1/10.000, không bao giờ dùng `Number`.

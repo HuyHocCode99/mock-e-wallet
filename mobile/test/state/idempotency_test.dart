@@ -61,6 +61,21 @@ void main() {
       expect(fake.keys[0], isNot(fake.keys[1]));
     });
 
+    test('FEE_CHANGED then the new fee: SAME key (the refused attempt changed nothing)', () async {
+      const feeChanged = ApiError(status: 409, code: 'FEE_CHANGED', detail: 'The fee is now 12000.0000');
+      final fake = FakePayments([feeChanged, 'ok']);
+      final s = TransferSubmitter(fake);
+
+      await expectLater(
+        s.submit(receiverPhone: '0912345678', amount: amount, pin: '135790', expectedFee: Money.dong(10000)),
+        throwsA(isA<ApiError>()),
+      );
+      await s.submit(receiverPhone: '0912345678', amount: amount, pin: '135790', expectedFee: Money.dong(12000));
+
+      expect(fake.keys[0], fake.keys[1]);
+      expect(fake.expectedFees, [Money.dong(10000), Money.dong(12000)]);
+    });
+
     test('editing the amount after a timeout starts a new intent', () async {
       final fake = FakePayments([timeout, 'ok']);
       final s = TransferSubmitter(fake);

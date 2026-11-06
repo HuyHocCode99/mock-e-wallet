@@ -17,5 +17,9 @@ public record CashInRequest(
         String currency,
 
         @Size(max = 255)
-        String description) {
+        String description,
+
+        /** Optional: the fee shown to the user (GET /fees/quote). Different actual fee: 409 FEE_CHANGED. */
+        @DecimalMin(value = "0") @Digits(integer = 15, fraction = 4)
+        BigDecimal expectedFee) {
 }

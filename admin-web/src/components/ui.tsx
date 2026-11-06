@@ -29,7 +29,8 @@ const BADGE: Record<string, string> = {
   ACTIVE: 'bg-emerald-100 text-emerald-800', COMPLETED: 'bg-emerald-100 text-emerald-800',
   LOCKED: 'bg-red-100 text-red-800', FROZEN: 'bg-sky-100 text-sky-800', FAILED: 'bg-red-100 text-red-800',
   REVERSED: 'bg-amber-100 text-amber-800', PENDING: 'bg-slate-100 text-slate-700', CLOSED: 'bg-slate-200 text-slate-700',
-  ADMIN: 'bg-violet-100 text-violet-800',
+  ADMIN: 'bg-violet-100 text-violet-800', ON: 'bg-emerald-100 text-emerald-800', OFF: 'bg-slate-200 text-slate-600',
+  PAUSED: 'bg-amber-100 text-amber-800', CANCELLED: 'bg-slate-200 text-slate-700',
 }
 
 export function Badge({ value }: { value: string }) {
@@ -78,6 +79,23 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger, pen
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Optional "why" of an admin action (max 255, stored in the audit log). The reason is part of the
+ * request hash, so it is frozen once the request was sent: a retry reuses the SAME idempotency key
+ * with the SAME reason. To change it, close the dialog and open it again (new key).
+ */
+export function ReasonField({ value, onChange, locked, id = 'reason' }: {
+  value: string; onChange: (v: string) => void; locked?: boolean; id?: string
+}) {
+  return (
+    <div className="mt-3">
+      <label className="field-label" htmlFor={id}>Lý do (không bắt buộc, lưu vào nhật ký admin)</label>
+      <textarea id={id} className="input disabled:bg-slate-100" rows={2} maxLength={255} value={value}
+        disabled={locked} onChange={e => onChange(e.target.value)} />
     </div>
   )
 }

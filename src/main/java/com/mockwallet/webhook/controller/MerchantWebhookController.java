@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -52,8 +53,16 @@ public class MerchantWebhookController {
 
     @PostMapping("/{id}/rotate-secret")
     public ResponseEntity<JsonNode> rotateSecret(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
-                                                 @RequestHeader("X-Idempotency-Key") String key) {
-        return noStore(service.rotateSecret(merchant.userId(), id, key));
+                                                 @RequestHeader("X-Idempotency-Key") String key,
+                                                 @RequestParam(defaultValue = "24") int graceHours) {
+        return noStore(service.rotateSecret(merchant.userId(), id, graceHours, key));
+    }
+
+    /** Re-enables an endpoint (e.g. after it switched itself off following repeated failures). */
+    @PostMapping("/{id}/enable")
+    public ResponseEntity<JsonNode> enable(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
+                                           @RequestHeader("X-Idempotency-Key") String key) {
+        return facade.enable(merchant.userId(), id, key).toResponseEntity();
     }
 
     @DeleteMapping("/{id}")

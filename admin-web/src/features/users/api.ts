@@ -21,13 +21,19 @@ export function useUser(id: string) {
   })
 }
 
+/** Optional "why", kept in the admin audit log. Empty -> no body. */
+function reasonBody(reason: string | undefined) {
+  const r = reason?.trim()
+  return r ? { reason: r } : undefined
+}
+
 /** lock / unlock. The idempotency key comes from the caller (created once when the dialog opens). */
 export function useSetUserStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (v: { userId: string; action: 'lock' | 'unlock'; idempotencyKey: string }) =>
+    mutationFn: (v: { userId: string; action: 'lock' | 'unlock'; reason?: string; idempotencyKey: string }) =>
       api<AdminUserView>(`/api/v1/admin/users/${encodeURIComponent(v.userId)}/${v.action}`, {
-        method: 'POST', idempotencyKey: v.idempotencyKey,
+        method: 'POST', body: reasonBody(v.reason), idempotencyKey: v.idempotencyKey,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
   })
@@ -36,9 +42,9 @@ export function useSetUserStatus() {
 export function useSetWalletStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (v: { walletId: string; action: 'freeze' | 'unfreeze'; idempotencyKey: string }) =>
+    mutationFn: (v: { walletId: string; action: 'freeze' | 'unfreeze'; reason?: string; idempotencyKey: string }) =>
       api<AdminWalletView>(`/api/v1/admin/wallets/${encodeURIComponent(v.walletId)}/${v.action}`, {
-        method: 'POST', idempotencyKey: v.idempotencyKey,
+        method: 'POST', body: reasonBody(v.reason), idempotencyKey: v.idempotencyKey,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
   })

@@ -59,4 +59,15 @@ public final class MerchantSignatureVerifier {
         // difference lets an attacker guess a valid signature byte by byte.
         return MessageDigest.isEqual(expected, given);
     }
+
+    /**
+     * During a secret rotation (grace period) each delivery carries X-Signature (new secret) AND
+     * X-Signature-Previous (old secret). Whatever secret this merchant has configured right now,
+     * one of the two matches, so deploying the new secret never rejects a webhook.
+     */
+    public static boolean verifyAny(String secret, String timestampHeader, String signatureHeader,
+                                    String previousSignatureHeader, byte[] rawBody, Instant now) {
+        return verify(secret, timestampHeader, signatureHeader, rawBody, now)
+                || (previousSignatureHeader != null && verify(secret, timestampHeader, previousSignatureHeader, rawBody, now));
+    }
 }

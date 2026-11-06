@@ -1,6 +1,6 @@
 # Mock E-Wallet: ứng dụng mobile (Flutter)
 
-App ví cho người dùng cuối: đăng ký/đăng nhập, xem số dư và lịch sử, chuyển tiền (PIN, OTP khi số tiền lớn), QR nhận tiền, quét QR, nạp/rút tiền.
+App ví cho người dùng cuối: đăng ký/đăng nhập, xem số dư và lịch sử, chuyển tiền (PIN, OTP khi số tiền lớn), QR nhận tiền, quét QR, nạp/rút tiền (rút lớn cần OTP), lịch chuyển tiền hẹn giờ/định kỳ.
 
 **Phiên bản:** Flutter 3.47.8, Dart 3.13.7.
 
@@ -33,14 +33,14 @@ set -a && . ./.env && set +a && SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 
 | Thiết bị | Lệnh | Ghi chú |
 |---|---|---|
-| **Linux desktop** | `flutter run -d linux` | Lần đầu cần `sudo apt install libsecret-1-dev libjsoncpp-dev`, vì `flutter_secure_storage` dùng libsecret. Cửa sổ mặc định 430×900 cho giống điện thoại. |
+| **Linux desktop** | `flutter run -d linux` | Cần `libsecret-1-dev libjsoncpp-dev` (máy dev đã cài; `flutter build linux` chạy được). Cửa sổ mặc định 430×900 cho giống điện thoại. |
 | **Web (Chrome)** | `flutter run -d chrome --web-port 5174` | Cần thêm origin vào CORS (xem trên). |
 | **Android emulator** | `flutter run -d emulator-5554` | App tự gọi `http://10.0.2.2:8080`. Từ emulator, địa chỉ này trỏ về máy host. |
 | **Điện thoại Android thật** | `adb reverse tcp:8080 tcp:8080`<br>`flutter run --dart-define=API_BASE_URL=http://localhost:8080` | |
 
 - Đổi địa chỉ API: `--dart-define=API_BASE_URL=http://...`. Giá trị được nhúng lúc build, xem `lib/app/config.dart`.
 - Chỉ bản **debug** Android được gọi HTTP thường (cleartext), và chỉ tới `10.0.2.2`, `localhost`, `127.0.0.1` (xem `android/app/src/debug/res/xml/network_security_config.xml`). Bản release chỉ cho HTTPS.
-- Máy dev hiện chưa có Android SDK đầy đủ. Muốn chạy Android: cài `cmdline-tools`, chạy `flutter doctor --android-licenses`, rồi tạo AVD trong Android Studio.
+- Máy dev đã có Android SDK (`flutter doctor` không còn lỗi) và `flutter build apk --debug` chạy được. File ra ở `build/app/outputs/flutter-apk/app-debug.apk`: cài lên điện thoại bằng `adb install -r <file>` (bật USB debugging), rồi chạy `adb reverse tcp:8080 tcp:8080`. Chưa có AVD; tạo trong Android Studio (Device Manager) nếu muốn dùng emulator.
 
 ### 3. Kiểm tra
 
@@ -64,9 +64,11 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 | `/pin` | Tạo mã PIN 6 số, bắt buộc ngay sau khi đăng ký (có nút "Để sau"). Đổi PIN: `/pin?mode=change`. |
 | `/home` | Thẻ số dư (có nút ẩn số dư) và lịch sử giao dịch **cuộn vô hạn theo cursor**. Kéo xuống để làm mới. |
 | `/transfer` | Nhập số điện thoại và số tiền, rồi mở sheet xác nhận: PIN → OTP (nếu server yêu cầu) → màn hình thành công. |
-| `/qr` | QR nhận tiền do server ký số. Có thể thêm số tiền và nội dung, hoặc sao chép chuỗi mã. |
+| `/qr` | QR nhận tiền do server ký số. Có thể thêm số tiền và nội dung, hoặc sao chép chuỗi mã. QR có số tiền **hết hạn sau 15 phút** (hạn nằm trong phần được ký); màn hình hiện giờ hết hạn và nút "Làm mới mã". |
 | `/scan` | Quét bằng camera (Android/iOS/macOS/web), hoặc dán chuỗi mã. Server kiểm tra chữ ký rồi điền sẵn form chuyển tiền. |
-| `/cash` | Nạp tiền (không cần PIN) và rút tiền (cần PIN), mô phỏng qua "ngân hàng liên kết". |
+| `/cash` | Nạp tiền (không cần PIN) và rút tiền (cần PIN, thêm OTP khi số tiền lớn hơn 5.000.000 ₫), mô phỏng qua "ngân hàng liên kết". |
+| `/schedules` | Lịch chuyển tiền của tôi: tạm dừng, chạy lại, hủy. Mở từ menu tài khoản, hoặc nút lịch ở màn Chuyển tiền. |
+| `/schedules/new` | Tạo lịch một lần (ngày + giờ) hoặc định kỳ (hằng ngày / thứ 2–6 / hằng tuần / hằng tháng). PIN (và OTP nếu số tiền lớn) chỉ nhập một lần lúc tạo. |
 
 ## Thiết kế
 
@@ -99,6 +101,12 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 - Sheet xác nhận và màn thành công hiện phí; phí thật lấy từ response (`feeAmount`).
 - Lỗi `LIMIT_EXCEEDED` có thông báo riêng cho hạn mức mỗi giao dịch, ngày, tháng.
 
+**Sheet xác nhận dùng chung (`widgets/secure_confirm_sheet.dart`):**
+- Chuyển tiền, rút tiền và tạo lịch đều đi qua một luồng: PIN, rồi OTP nếu server trả `OTP_REQUIRED`, rồi kết quả.
+- Mọi lần gửi trong một sheet (thử lại sau timeout, lần gửi kèm OTP, lần gửi lại sau `FEE_CHANGED`) dùng **cùng một idempotency key**.
+- Gửi phí đã báo giá làm `expectedFee`. Gặp `FEE_CHANGED` thì báo giá lại, hiện phí mới, xin nhập lại PIN; OTP đã nhập vẫn được giữ.
+- Có widget test cho cả hai luồng (`test/widgets/secure_confirm_sheet_test.dart`).
+
 **Chống bấm hai lần:**
 - `PrimaryButton` bị khóa trong lúc chờ.
 - Bàn phím PIN bị tắt trong lúc gửi.
@@ -122,4 +130,5 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 - **Linux desktop không có camera:** `mobile_scanner` không hỗ trợ Linux, nên dùng cách dán chuỗi mã.
 - **Web:** `flutter_secure_storage` mã hóa dữ liệu bằng WebCrypto rồi lưu vào localStorage, nên yếu hơn Keychain/Keystore (XSS vẫn đọc được). Bản web chỉ để demo.
 - **Không có refresh token:** token sống 15 phút, hết hạn thì phải đăng nhập lại (đúng thiết kế backend).
-- **Chưa kiểm thử trên Android/iOS thật**, vì máy dev chưa có SDK và emulator. Đã kiểm thử bằng `flutter test` và bản web với backend thật.
+- **Chưa chạy trên điện thoại/emulator thật**: APK debug build được nhưng chưa cài lên máy nào, nên quét QR bằng camera chưa được thử. Đã kiểm thử bằng `flutter test` và bản web với backend thật (chuyển tiền, rút tiền có OTP, tạo/tạm dừng/hủy lịch, QR có hạn).
+- **iOS** cần macOS + Xcode, máy dev là Linux nên không build được.

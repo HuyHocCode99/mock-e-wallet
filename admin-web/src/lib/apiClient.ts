@@ -29,7 +29,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT'
   body?: unknown
   /** Query parameters; empty values are skipped, values are URL-encoded ("+" becomes %2B). */
   query?: Record<string, string | number | null | undefined>

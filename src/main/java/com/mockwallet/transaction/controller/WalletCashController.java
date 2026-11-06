@@ -42,7 +42,7 @@ public class WalletCashController {
                                            @Valid @RequestBody CashInRequest request) {
         checkKey(idempotencyKey);
         return toResponse(cashFacade.cashIn(new CashCommand(user.userId(), request.amount(), request.currency(),
-                request.description(), idempotencyKey)));
+                request.description(), idempotencyKey, request.expectedFee())));
     }
 
     @PostMapping("/cash-out")
@@ -51,7 +51,7 @@ public class WalletCashController {
                                             @Valid @RequestBody CashOutRequest request) {
         checkKey(idempotencyKey);  // before the PIN, so a bad key never costs a BCrypt round
         return toResponse(cashFacade.cashOut(new CashCommand(user.userId(), request.amount(), request.currency(),
-                request.description(), idempotencyKey), request.pin()));
+                request.description(), idempotencyKey, request.expectedFee()), request.pin(), request.otp()));
     }
 
     private static void checkKey(String key) {

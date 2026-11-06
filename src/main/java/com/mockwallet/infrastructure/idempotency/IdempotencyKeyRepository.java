@@ -15,17 +15,19 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
      * Atomically claims the key. Returns 1 if this caller inserted the row (first request),
      * 0 if the key already exists. If another transaction holds an uncommitted row with the
      * same key, PostgreSQL waits for it to finish, so two callers can never both get 1.
-     * status and expires_at come from the column defaults (IN_PROGRESS, now() + 24h).
+     * status comes from the column default (IN_PROGRESS); expires_at = now() + ttlSeconds
+     * (app.idempotency.ttl). The database clock is used, like the cleanup job's "expires_at < now()".
      */
     @Modifying
     @Query(value = """
-            INSERT INTO idempotency_keys (user_id, idempotency_key, request_hash)
-            VALUES (:userId, :key, :requestHash)
+            INSERT INTO idempotency_keys (user_id, idempotency_key, request_hash, expires_at)
+            VALUES (:userId, :key, :requestHash, now() + make_interval(secs => :ttlSeconds))
             ON CONFLICT (user_id, idempotency_key) DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(@Param("userId") UUID userId,
                        @Param("key") String key,
-                       @Param("requestHash") String requestHash);
+                       @Param("requestHash") String requestHash,
+                       @Param("ttlSeconds") long ttlSeconds);
 
     Optional<IdempotencyKey> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 

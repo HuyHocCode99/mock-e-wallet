@@ -127,6 +127,22 @@ class ScheduledTransferTest {
         assertThat(balance(alice)).isEqualByComparingTo("1000");
     }
 
+    @Test
+    void onceScheduleFoundTooLateIsMissedNotPaid() {
+        // The app was down for longer than once-max-lateness (6 h): paying now would surprise the user.
+        Instant runAt = Instant.now().minus(properties.onceMaxLateness()).minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
+        ScheduledTransfer s = once("300", runAt);
+
+        assertThat(runner.runDueBatch(10)).isEqualTo(1);
+
+        ScheduledTransfer after = reload(s);
+        assertThat(after.getStatus()).isEqualTo(ScheduleStatus.FAILED);
+        assertThat(after.getLastError()).startsWith("MISSED");
+        assertThat(after.getRunCount()).isZero();
+        assertThat(transactionsOf(s)).isZero();
+        assertThat(balance(alice)).isEqualByComparingTo("1000");
+    }
+
     // ------------------------------------------------------------------ several instances
 
     @Test
@@ -320,6 +336,43 @@ class ScheduledTransferTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receiverPhone\":\"%s\",\"amount\":\"1\",\"pin\":\"135790\"}".formatted(bob.phone())))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void adminSeesEverySchedulesOwnerAndCanCancelOneWithAnAuditedReason() throws Exception {
+        RegisterResponse admin = register("Admin");
+        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin.userId());
+        String adminBearer = "Bearer " + jwtService.issue(admin.userId(), "ADMIN").token();
+        ScheduledTransfer s = recurring("0 0 8 * * *", "50", Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS), null);
+
+        mvc.perform(get("/api/v1/admin/scheduled-transfers").param("userId", alice.userId().toString())
+                        .header("Authorization", adminBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].ownerPhone").value(alice.phone()))
+                .andExpect(jsonPath("$.data.items[0].receiverPhone").value(bob.phone()))
+                .andExpect(jsonPath("$.data.items[0].amount").value("50.0000"));
+        // Not for users
+        mvc.perform(get("/api/v1/admin/scheduled-transfers")
+                        .header("Authorization", "Bearer " + jwtService.issue(alice.userId(), "USER").token()))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/admin/scheduled-transfers/{id}/cancel", s.getId()).header("Authorization", adminBearer)
+                        .header("X-Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"  Reported as fraud  \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(reload(s).getStatus()).isEqualTo(ScheduleStatus.CANCELLED);
+        mvc.perform(post("/api/v1/admin/scheduled-transfers/{id}/cancel", s.getId()).header("Authorization", adminBearer)
+                        .header("X-Idempotency-Key", key()))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/api/v1/admin/audit-log").param("targetId", s.getId().toString()).header("Authorization", adminBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].action").value("SCHEDULE_CANCEL"))
+                .andExpect(jsonPath("$.data.items[0].adminId").value(admin.userId().toString()))
+                .andExpect(jsonPath("$.data.items[0].reason").value("Reported as fraud"))
+                .andExpect(jsonPath("$.data.items[0].details.from").value("ACTIVE"));
     }
 
     // ------------------------------------------------------------------ helpers

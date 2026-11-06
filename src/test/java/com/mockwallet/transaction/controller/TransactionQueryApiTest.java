@@ -170,6 +170,41 @@ class TransactionQueryApiTest {
     }
 
     @Test
+    void historyCanBeFilteredByTypeDirectionAndTimeRange() throws Exception {
+        Instant t1 = Instant.parse("2026-01-10T03:00:00Z");
+        Instant t2 = Instant.parse("2026-02-10T03:00:00Z");
+        insertCashIns(alice, 2, t1);
+        insertCashIns(alice, 1, t2);
+        em.flush();
+        em.clear();   // the wallet entity cached by registration still has balance 0 (balance was changed in SQL)
+        transferService.transferMoney(new TransferCommand(alice.userId(), bob.phone(), new BigDecimal("1"), null, "x", key()));
+        em.flush();
+
+        get(alice, "/api/v1/wallet/transactions?type=CASH_IN")
+                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.items[*].type").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("CASH_IN"))));
+        get(alice, "/api/v1/wallet/transactions?direction=OUT")
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].type").value("TRANSFER"));
+        get(alice, "/api/v1/wallet/transactions?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z")
+                .andExpect(jsonPath("$.data.items.length()").value(2));
+        // Filters and the cursor work together: page 1 of 1, then page 2 of the same filter.
+        String page1 = get(alice, "/api/v1/wallet/transactions?type=CASH_IN&limit=2")
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.hasMore").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String cursor = json.readTree(page1).at("/data/nextCursor").asText();
+        get(alice, "/api/v1/wallet/transactions?type=CASH_IN&limit=2&cursor=" + cursor)
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.hasMore").value(false));
+
+        get(alice, "/api/v1/wallet/transactions?direction=SIDEWAYS").andExpect(status().isBadRequest());
+        get(alice, "/api/v1/wallet/transactions?type=GIFT").andExpect(status().isBadRequest());
+        get(alice, "/api/v1/wallet/transactions?from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void badLimitOrCursorIs400() throws Exception {
         get(alice, "/api/v1/wallet/transactions?limit=101").andExpect(status().isBadRequest());
         get(alice, "/api/v1/wallet/transactions?limit=0").andExpect(status().isBadRequest());

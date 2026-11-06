@@ -1,5 +1,6 @@
 package com.mockwallet.webhook.service;
 
+import com.mockwallet.auth.service.UserQueryService;
 import com.mockwallet.infrastructure.outbox.ClaimedEvent;
 import com.mockwallet.infrastructure.outbox.OutboxDeliveries;
 import com.mockwallet.infrastructure.outbox.OutboxDestination;
@@ -22,6 +23,7 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +57,7 @@ public class WebhookDispatcher {
 
     private final OutboxDeliveries deliveries;
     private final WebhookEndpointRepository endpoints;
+    private final UserQueryService userQueryService;
     private final WebhookSecretCipher cipher;
     private final WebhookUrlGuard urlGuard;
     private final WebhookProperties properties;
@@ -63,17 +66,20 @@ public class WebhookDispatcher {
     private final Clock clock;
 
     @Autowired
-    public WebhookDispatcher(OutboxDeliveries deliveries, WebhookEndpointRepository endpoints, WebhookSecretCipher cipher,
+    public WebhookDispatcher(OutboxDeliveries deliveries, WebhookEndpointRepository endpoints,
+                             UserQueryService userQueryService, WebhookSecretCipher cipher,
                              WebhookUrlGuard urlGuard, WebhookProperties properties,
                              PlatformTransactionManager transactionManager) {
-        this(deliveries, endpoints, cipher, urlGuard, properties, transactionManager, Clock.systemUTC());
+        this(deliveries, endpoints, userQueryService, cipher, urlGuard, properties, transactionManager, Clock.systemUTC());
     }
 
-    WebhookDispatcher(OutboxDeliveries deliveries, WebhookEndpointRepository endpoints, WebhookSecretCipher cipher,
+    WebhookDispatcher(OutboxDeliveries deliveries, WebhookEndpointRepository endpoints,
+                      UserQueryService userQueryService, WebhookSecretCipher cipher,
                       WebhookUrlGuard urlGuard, WebhookProperties properties,
                       PlatformTransactionManager transactionManager, Clock clock) {
         this.deliveries = deliveries;
         this.endpoints = endpoints;
+        this.userQueryService = userQueryService;
         this.cipher = cipher;
         this.urlGuard = urlGuard;
         this.properties = properties;
@@ -86,9 +92,16 @@ public class WebhookDispatcher {
                 .build();
     }
 
-    private record Target(UUID id, String url, String secretEncrypted, boolean active) {
-        static Target of(WebhookEndpoint e) {
-            return new Target(e.getId(), e.getUrl(), e.getSecretEncrypted(), e.isActive());
+    /**
+     * Snapshot of an endpoint taken in the claim transaction. active = the endpoint is on AND its
+     * owner is still an ACTIVE MERCHANT (a merchant demoted to USER, or locked, gets nothing more;
+     * the endpoints resume if the role comes back).
+     */
+    private record Target(UUID id, String url, String secretEncrypted, String previousSecretEncrypted,
+                          Instant previousSecretExpiresAt, boolean active) {
+        static Target of(WebhookEndpoint e, boolean ownerIsActiveMerchant) {
+            return new Target(e.getId(), e.getUrl(), e.getSecretEncrypted(), e.getPreviousSecretEncrypted(),
+                    e.getPreviousSecretExpiresAt(), e.isActive() && ownerIsActiveMerchant);
         }
     }
 
@@ -117,7 +130,8 @@ public class WebhookDispatcher {
         }
         List<UUID> endpointIds = claimed.stream().map(ClaimedEvent::webhookEndpointId).distinct().toList();
         Map<UUID, Target> targets = tx.execute(s -> endpoints.findAllById(endpointIds).stream()
-                .map(Target::of).collect(Collectors.toMap(Target::id, Function.identity())));
+                .map(e -> Target.of(e, userQueryService.isActiveMerchant(e.getUserId())))
+                .collect(Collectors.toMap(Target::id, Function.identity())));
 
         // 2. Send, no transaction open
         List<Outcome> outcomes = new ArrayList<>();
@@ -125,20 +139,28 @@ public class WebhookDispatcher {
         for (ClaimedEvent event : claimed) {
             Target target = targets.get(event.webhookEndpointId());
             if (target == null || !target.active()) {
-                outcomes.add(new Outcome(event, Kind.DROPPED, "Endpoint disabled or deleted"));
+                outcomes.add(new Outcome(event, Kind.DROPPED, "Endpoint disabled or deleted, or owner no longer a merchant"));
                 continue;
             }
             try {
                 URI uri = urlGuard.validateBeforeSend(target.url());   // DNS again: rebinding
                 String secret = cipher.decrypt(target.secretEncrypted(), target.id());
-                long timestamp = clock.instant().getEpochSecond();
-                HttpRequest request = HttpRequest.newBuilder(uri)
+                Instant now = clock.instant();
+                long timestamp = now.getEpochSecond();
+                HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                         .timeout(cfg.requestTimeout())
                         .header("Content-Type", "application/json")
                         .header("User-Agent", USER_AGENT)
                         .header(WebhookSigner.EVENT_ID_HEADER, event.id().toString())
                         .header(WebhookSigner.TIMESTAMP_HEADER, Long.toString(timestamp))
-                        .header(WebhookSigner.SIGNATURE_HEADER, WebhookSigner.sign(secret, timestamp, event.payload()))
+                        .header(WebhookSigner.SIGNATURE_HEADER, WebhookSigner.sign(secret, timestamp, event.payload()));
+                if (target.previousSecretEncrypted() != null && now.isBefore(target.previousSecretExpiresAt())) {
+                    // Grace period after a rotation: also sign with the old secret.
+                    String previous = cipher.decrypt(target.previousSecretEncrypted(), target.id());
+                    builder.header(WebhookSigner.PREVIOUS_SIGNATURE_HEADER,
+                            WebhookSigner.sign(previous, timestamp, event.payload()));
+                }
+                HttpRequest request = builder
                         .POST(HttpRequest.BodyPublishers.ofString(event.payload(), StandardCharsets.UTF_8))
                         .build();
                 inFlight.add(new InFlight(event, http.sendAsync(request, HttpResponse.BodyHandlers.discarding())));

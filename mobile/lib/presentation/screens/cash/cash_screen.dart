@@ -9,7 +9,7 @@ import '../../state/intent_key.dart';
 import '../../state/debounced_fee_quote.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
-import '../../widgets/pin_confirm_sheet.dart';
+import '../../widgets/secure_confirm_sheet.dart';
 
 enum CashMode { cashIn, cashOut }
 
@@ -76,8 +76,15 @@ class _CashScreenState extends ConsumerState<CashScreen> with DebouncedFeeQuote 
       });
       try {
         final note = _note.text.trim();
-        result = await payments.cashIn(idempotencyKey: key, amount: amount, description: note.isEmpty ? null : note);
+        result = await payments.cashIn(
+          idempotencyKey: key,
+          amount: amount,
+          description: note.isEmpty ? null : note,
+          expectedFee: fee,
+        );
       } on ApiError catch (e) {
+        // FEE_CHANGED: nothing was charged; the new quote is shown and the user taps again (same key).
+        if (e.code == 'FEE_CHANGED') ref.invalidate(feeQuoteProvider);
         if (mounted) setState(() => _error = e); // same key on retry: outcomeUnknown is safe to resend
       } finally {
         if (mounted) setState(() => _busy = false);
@@ -88,19 +95,23 @@ class _CashScreenState extends ConsumerState<CashScreen> with DebouncedFeeQuote 
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (_) => PinConfirmSheet<CashResult>(
+        builder: (_) => SecureConfirmSheet<CashResult>(
           title: 'Xác nhận rút tiền',
-          summary: SummaryBox(
-            headline: amount.format(),
-            rows: [
-              ('Về', 'Ngân hàng liên kết'),
-              ('Phí', fee == null ? 'Tính khi xác nhận' : (fee.isZero ? 'Miễn phí' : fee.format())),
-              if (fee != null && fee.isPositive) ('Tổng trừ', (amount + fee).format()),
-            ],
-          ),
-          action: (pin) => payments.cashOut(idempotencyKey: key, amount: amount, pin: pin),
+          headline: amount.format(),
+          initialFee: fee,
+          rows: (f) => [
+            ('Về', 'Ngân hàng liên kết'),
+            ('Phí', feeLabel(f)),
+            if (f != null && f.isPositive) ('Tổng trừ', (amount + f).format()),
+          ],
+          // Same key for every call of this sheet: retry, OTP round trip, new attempt after FEE_CHANGED.
+          submit: (pin, otp, expectedFee) =>
+              payments.cashOut(idempotencyKey: key, amount: amount, pin: pin, otp: otp, expectedFee: expectedFee),
+          requestOtp: () => payments.requestCashOutOtp(amount: amount),
+          requote: () async => (await payments.quoteFee(type: 'CASH_OUT', amount: amount)).fee,
         ),
       );
+      if (mounted) ref.invalidate(feeQuoteProvider);
     }
 
     if (result == null || !mounted) return;

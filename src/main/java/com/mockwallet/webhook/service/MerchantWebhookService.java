@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +37,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class MerchantWebhookService {
 
+    static final int MAX_GRACE_HOURS = 72;
     private static final String SHOWN_ONCE = "Store this secret now: it is shown only once.";
     private static final String NOT_REPLAYED =
             "The secret was returned only in the first response to this request. Rotate it if it was lost.";
@@ -46,6 +49,7 @@ public class MerchantWebhookService {
     private final IdempotencyService idempotencyService;
     private final OutboxDeliveries outboxDeliveries;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(readOnly = true)
@@ -83,22 +87,67 @@ public class MerchantWebhookService {
     }
 
     /**
-     * New secret immediately; the old one stops working at once (one secret column). Deliveries
-     * still pending are signed at send time, so they will carry the new secret.
+     * New secret at once. With graceHours > 0 the replaced secret is kept (still encrypted, same AAD)
+     * until now + graceHours: deliveries then carry X-Signature (new) AND X-Signature-Previous (old),
+     * so the merchant can deploy the new secret without rejecting anything. graceHours = 0 cuts the
+     * old secret off immediately (use it when the old one leaked). Rotating again during a grace
+     * period replaces the previous secret: only the last two are ever valid.
+     * Deliveries still pending are signed at send time, so they use the secrets valid then.
      */
     @Transactional(rollbackFor = Exception.class)
-    public IdempotentResponse rotateSecret(UUID merchantId, UUID endpointId, String idempotencyKey) {
+    public IdempotentResponse rotateSecret(UUID merchantId, UUID endpointId, int graceHours, String idempotencyKey) {
         requireKey(idempotencyKey);
-        String hash = RequestHasher.sha256Hex(String.join("|", "WEBHOOK_ROTATE", endpointId.toString()));
+        if (graceHours < 0 || graceHours > MAX_GRACE_HOURS) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "graceHours must be between 0 and " + MAX_GRACE_HOURS);
+        }
+        String hash = RequestHasher.sha256Hex(String.join("|", "WEBHOOK_ROTATE", endpointId.toString(),
+                Integer.toString(graceHours)));
         Optional<StoredResponse> stored = idempotencyService.claim(merchantId, idempotencyKey, hash);
         if (stored.isPresent()) {
             return new IdempotentResponse(stored.get().status(), stored.get().body(), true);
         }
-        WebhookEndpoint endpoint = repository.findByIdAndUserId(endpointId, merchantId)
+        // FOR UPDATE: two concurrent rotations must not both keep "the current secret" as previous.
+        WebhookEndpoint endpoint = repository.findOwnedForUpdate(endpointId, merchantId)
                 .orElseThrow(() -> new NotFoundException("Webhook endpoint not found"));   // others' ids: 404 too
+        if (graceHours > 0) {
+            endpoint.setPreviousSecretEncrypted(endpoint.getSecretEncrypted());   // same id = same AAD: no re-encryption
+            endpoint.setPreviousSecretExpiresAt(clock.instant().plus(Duration.ofHours(graceHours)));
+        } else {
+            endpoint.setPreviousSecretEncrypted(null);
+            endpoint.setPreviousSecretExpiresAt(null);
+        }
         String secret = WebhookSigner.newSecret(random);
         endpoint.setSecretEncrypted(cipher.encrypt(secret, endpointId));
         return secretResponse(merchantId, idempotencyKey, 200, "Webhook secret rotated", endpoint, secret);
+    }
+
+    /** URL of one of the merchant's endpoints, for MerchantWebhookFacade to re-validate before enabling. */
+    @Transactional(readOnly = true)
+    public String ownedUrl(UUID merchantId, UUID endpointId) {
+        return repository.findByIdAndUserId(endpointId, merchantId)
+                .orElseThrow(() -> new NotFoundException("Webhook endpoint not found"))
+                .getUrl();
+    }
+
+    /**
+     * Switches an endpoint (back) on, typically after it disabled itself (disable-after-failures),
+     * and resets consecutive_failures. The URL was re-validated by the facade just before (DNS,
+     * outside this transaction); if it changed meanwhile, the request is refused.
+     * Deliveries dropped while it was off stay FAILED (an admin can requeue them).
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public IdempotentResponse enable(UUID merchantId, UUID endpointId, URI validatedUrl, String idempotencyKey) {
+        String hash = RequestHasher.sha256Hex(String.join("|", "WEBHOOK_ENABLE", endpointId.toString()));
+        return idempotencyService.execute(merchantId, idempotencyKey, hash, 200, () -> {
+            WebhookEndpoint endpoint = repository.findOwnedForUpdate(endpointId, merchantId)
+                    .orElseThrow(() -> new NotFoundException("Webhook endpoint not found"));
+            if (!endpoint.getUrl().equals(validatedUrl.toString())) {
+                throw new BusinessException(ErrorCode.DATA_CONFLICT, "The endpoint changed meanwhile, please retry");
+            }
+            endpoint.setActive(true);
+            endpoint.setConsecutiveFailures(0);
+            return ApiResponse.success("Webhook endpoint enabled", WebhookEndpointView.of(endpoint));
+        });
     }
 
     /** Deletes the endpoint and every delivery of it still in the outbox (FK). */

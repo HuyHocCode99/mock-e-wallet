@@ -33,12 +33,16 @@ public record TransferRequest(
 
         /** Required only above app.otp.transfer-threshold (403 OTP_REQUIRED otherwise). */
         @Pattern(regexp = "^\\d{6}$", message = "must be exactly 6 digits")
-        String otp) {
+        String otp,
+
+        /** Optional: the fee shown to the user (GET /fees/quote). Different actual fee: 409 FEE_CHANGED. */
+        @DecimalMin(value = "0") @Digits(integer = 15, fraction = 4)
+        BigDecimal expectedFee) {
 
     /** Records print every field by default; the PIN must never reach a log line. */
     @Override
     public String toString() {
-        return "TransferRequest[receiverPhone=%s, amount=%s, currency=%s, pin=******, otp=%s]"
-                .formatted(receiverPhone, amount, currency, otp == null ? "none" : "******");
+        return "TransferRequest[receiverPhone=%s, amount=%s, currency=%s, expectedFee=%s, pin=******, otp=%s]"
+                .formatted(receiverPhone, amount, currency, expectedFee, otp == null ? "none" : "******");
     }
 }

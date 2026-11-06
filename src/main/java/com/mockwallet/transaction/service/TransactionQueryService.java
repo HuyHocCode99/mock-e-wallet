@@ -7,6 +7,7 @@ import com.mockwallet.infrastructure.exception.NotFoundException;
 import com.mockwallet.transaction.dto.HistoryItem;
 import com.mockwallet.transaction.dto.HistoryPage;
 import com.mockwallet.transaction.dto.TransactionDetail;
+import com.mockwallet.transaction.entity.TransactionType;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
@@ -101,20 +102,54 @@ public class TransactionQueryService {
     @PersistenceContext
     private EntityManager em;
 
+    /**
+     * Optional filters of the history (Task 9 follow-up). All are bound parameters; the SQL text only
+     * gains fixed fragments. from/to bound the same index scan as the cursor ([from, to)); type and
+     * direction filter rows while walking it, so a rare type may scan more of the wallet's history.
+     * The cursor is only a position, so it stays valid if the client changes filters.
+     */
+    public record HistoryFilter(TransactionType type, String direction, Instant from, Instant to) {
+
+        public static final HistoryFilter NONE = new HistoryFilter(null, null, null, null);
+
+        public HistoryFilter {
+            if (direction != null && !direction.equals("IN") && !direction.equals("OUT")) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "direction must be IN or OUT");
+            }
+            if (from != null && to != null && !from.isBefore(to)) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "from must be before to");
+            }
+        }
+    }
+
     public HistoryPage history(UUID userId, int limit, String cursor) {
+        return history(userId, limit, cursor, HistoryFilter.NONE);
+    }
+
+    public HistoryPage history(UUID userId, int limit, String cursor, HistoryFilter filter) {
         if (limit < 1 || limit > MAX_LIMIT) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "limit must be between 1 and " + MAX_LIMIT);
         }
         HistoryCursor after = cursor == null || cursor.isBlank() ? null : HistoryCursor.decode(cursor);
 
-        String sql = HISTORY_SELECT + (after != null ? AFTER_CURSOR : "") + HISTORY_ORDER;
-        Query query = em.createNativeQuery(sql, Tuple.class)
+        StringBuilder sql = new StringBuilder(HISTORY_SELECT);
+        if (after != null) sql.append(AFTER_CURSOR);
+        if (filter.from() != null) sql.append("   AND le.created_at >= :from\n");
+        if (filter.to() != null) sql.append("   AND le.created_at < :to\n");
+        if (filter.type() != null) sql.append("   AND t.type = :type\n");
+        if (filter.direction() != null) sql.append("   AND le.direction = :direction\n");
+        sql.append(HISTORY_ORDER);
+        Query query = em.createNativeQuery(sql.toString(), Tuple.class)
                 .setParameter("userId", userId)
                 .setParameter("currency", DEFAULT_CURRENCY)
                 .setParameter("limit", limit + 1); // one extra row tells us whether there is a next page
         if (after != null) {
             query.setParameter("ts", after.createdAt()).setParameter("id", after.id());
         }
+        if (filter.from() != null) query.setParameter("from", filter.from());
+        if (filter.to() != null) query.setParameter("to", filter.to());
+        if (filter.type() != null) query.setParameter("type", filter.type().name());
+        if (filter.direction() != null) query.setParameter("direction", "OUT".equals(filter.direction()) ? "DEBIT" : "CREDIT");
         @SuppressWarnings("unchecked")
         List<Tuple> rows = query.getResultList();
 

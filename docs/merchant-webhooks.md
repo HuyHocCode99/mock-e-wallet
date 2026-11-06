@@ -14,6 +14,11 @@ curl -X POST http://localhost:8080/api/v1/admin/users/<userId>/role \
 
 Token cũ vẫn mang role cũ, nên merchant phải **đăng nhập lại** để có token role MERCHANT. API merchant cũng kiểm tra lại role trong DB ở mỗi request.
 
+**Hạ MERCHANT → USER (hoặc khóa tài khoản):** endpoint vẫn được giữ, nhưng ví ngừng gửi webhook cho người này:
+- Lúc ghi outbox (`WebhookEventService.enqueue`), endpoint của chủ không còn là MERCHANT đang ACTIVE thì bị bỏ qua.
+- Dispatcher cũng kiểm tra lại trước khi gửi. Các lần gửi đã xếp hàng từ trước bị bỏ (FAILED, "owner no longer a merchant"), merchant không bị gọi.
+- Nâng lại thành MERCHANT thì các giao dịch mới lại được gửi như cũ. Module auth không phải biết gì về module webhook.
+
 ## 2. API
 
 Mọi API ghi đều cần `X-Idempotency-Key`. Base path: `/api/v1/merchant/webhooks`, bắt buộc role MERCHANT.
@@ -22,7 +27,8 @@ Mọi API ghi đều cần `X-Idempotency-Key`. Base path: `/api/v1/merchant/web
 |---|---|---|
 | `POST` | `/` body `{"url": "https://shop.example/hooks/wallet"}` | 201 `{endpoint, secret}`. **`secret` chỉ hiện một lần** |
 | `GET` | `/` | Danh sách endpoint, không bao giờ có secret |
-| `POST` | `/{id}/rotate-secret` | 200 `{endpoint, secret}`. Secret cũ hết hiệu lực ngay |
+| `POST` | `/{id}/rotate-secret?graceHours=24` | 200 `{endpoint, secret}`. Secret cũ vẫn dùng được thêm `graceHours` giờ (0–72, mặc định 24), xem mục 4b. `graceHours=0`: secret cũ hết hiệu lực ngay (dùng khi bị lộ) |
+| `POST` | `/{id}/enable` | Bật lại endpoint đã tự tắt (mục 5): URL được kiểm tra lại (DNS, SSRF), `consecutive_failures` về 0 |
 | `DELETE` | `/{id}` | Xóa endpoint và các lần gửi còn đang chờ |
 
 - Gửi lại cùng `X-Idempotency-Key` (retry) sẽ nhận lại response cũ nhưng `secret: null`, kèm `secretNote`. Lý do: bản response lưu để replay nằm ở dạng rõ trong `idempotency_keys` 24 giờ, nên không được chứa secret. Mất secret thì xoay secret mới.
@@ -100,6 +106,27 @@ function verify(secret, req) {
 
 Secret là toàn bộ chuỗi `whsec_…`, dùng dạng byte UTF-8.
 
+## 4b. Đổi secret không gián đoạn
+
+Sau `rotate-secret` với `graceHours > 0`, trong thời gian chuyển tiếp mỗi request mang **2 chữ ký** trên cùng `X-Timestamp` và body:
+
+```
+X-Signature:          hex(HMAC(secret MỚI, ts + "." + body))
+X-Signature-Previous: hex(HMAC(secret CŨ,  ts + "." + body))   # chỉ có trong thời gian chuyển tiếp
+```
+
+Merchant chấp nhận nếu **một trong hai** khớp với secret mình đang cấu hình. Nhờ vậy có thể triển khai secret mới lúc nào cũng được mà không từ chối webhook nào:
+
+```java
+// MerchantSignatureVerifier.verifyAny (test sources)
+return verify(secret, ts, xSignature, rawBody, now)
+    || (xSignaturePrevious != null && verify(secret, ts, xSignaturePrevious, rawBody, now));
+```
+
+- Hết thời gian chuyển tiếp (`previousSecretExpiresAt` trong danh sách endpoint) thì header thứ hai biến mất.
+- Xoay lần nữa trong lúc đang chuyển tiếp: secret "cũ" mới là secret vừa bị thay. Tại mọi thời điểm chỉ có tối đa 2 secret hợp lệ.
+- Secret cũ được lưu mã hóa giống secret chính (AES-GCM, AAD = id endpoint, cột `previous_secret_encrypted`, V5).
+
 ## 5. Gửi lại và tự tắt
 
 - **Thành công** chỉ khi merchant trả **2xx** trong 5 giây (timeout kết nối 3 giây).
@@ -107,7 +134,7 @@ Secret là toàn bộ chuỗi `whsec_…`, dùng dạng byte UTF-8.
 - Admin xem và gửi lại các dòng FAILED qua `GET /api/v1/admin/outbox?status=FAILED` và `POST /api/v1/admin/outbox/{id}/requeue`.
 - **10 lần thất bại liên tiếp** thì endpoint tự đặt `is_active = false`. Các lần gửi đang chờ bị bỏ (FAILED, "Endpoint disabled or deleted"). Giao dịch mới không tạo lần gửi cho endpoint đó nữa.
 - Mỗi lần thành công thì `consecutive_failures` về 0.
-- Tạm thời chưa có API bật lại: merchant xóa endpoint rồi đăng ký lại.
+- Merchant sửa xong phía mình thì gọi `POST /{id}/enable`. Các lần gửi đã bị bỏ trong lúc tắt vẫn ở FAILED; admin gửi lại được bằng API outbox.
 
 ## 6. Bảo mật phía ví
 

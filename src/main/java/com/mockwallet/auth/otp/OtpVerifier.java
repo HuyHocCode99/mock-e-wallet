@@ -8,10 +8,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
 
-/** Module boundary used by the transaction module (TransferFacade). Never call inside @Transactional. */
+/** Module boundary used by the transaction module (TransferFacade, CashFacade). Never call inside @Transactional. */
 public interface OtpVerifier {
 
     boolean transferRequiresOtp(BigDecimal amount);
+
+    /** Withdrawals above app.otp.cash-out-threshold need an OTP too: money leaves the system. */
+    boolean cashOutRequiresOtp(BigDecimal amount);
 
     /**
      * Checks the code for (user, purpose, context) and consumes it atomically. consumerKey (the
@@ -29,5 +32,25 @@ public interface OtpVerifier {
         } catch (ArithmeticException e) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "amount must have at most 4 decimals");
         }
+    }
+
+    /** What a CASH_OUT OTP is bound to: the exact amount (the destination is always the linked bank). */
+    static String cashOutContext(BigDecimal amount) {
+        if (amount == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "amount is required for a CASH_OUT OTP");
+        }
+        try {
+            return "LINKED_BANK|" + amount.setScale(4, RoundingMode.UNNECESSARY).toPlainString();
+        } catch (ArithmeticException e) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "amount must have at most 4 decimals");
+        }
+    }
+
+    /** Context of an OTP request, by purpose. */
+    static String context(OtpPurpose purpose, String receiverPhone, BigDecimal amount) {
+        return switch (purpose) {
+            case TRANSFER -> transferContext(receiverPhone, amount);
+            case CASH_OUT -> cashOutContext(amount);
+        };
     }
 }

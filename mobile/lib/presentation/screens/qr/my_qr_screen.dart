@@ -165,6 +165,14 @@ class _MyQrScreenState extends ConsumerState<MyQrScreen> {
                                 ),
                               ),
                       ),
+                      // A QR with an amount is for one payment: the server signs an expiry into it.
+                      if (qr.value?.expiresAt != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Có hiệu lực đến ${formatDateTime(qr.value!.expiresAt!)}',
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -197,11 +205,18 @@ class _MyQrScreenState extends ConsumerState<MyQrScreen> {
             ),
             if (_req.amount != null) ...[
               const SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: () => setState(() => _req = (amount: null, note: null)),
-                  child: const Text('Bỏ số tiền'),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => _req = (amount: null, note: null)),
+                    child: const Text('Bỏ số tiền'),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.invalidate(myQrProvider(_req)), // new expiry
+                    child: const Text('Làm mới mã'),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: 18),

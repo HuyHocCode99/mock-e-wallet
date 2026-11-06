@@ -131,6 +131,72 @@ class AdminApiTest {
                 .andExpect(jsonPath("$.code").value("CANNOT_LOCK_SELF"));
     }
 
+    @Test
+    void anotherAdministratorCannotBeLockedThroughTheApi() throws Exception {
+        RegisterResponse other = AdminTestSupport.withRole(
+                AdminTestSupport.register(registrationService, "03", "Other admin"), UserRole.ADMIN, users);
+        adminPost("/api/v1/admin/users/" + other.userId() + "/lock", key())
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CANNOT_LOCK_ADMIN"));
+    }
+
+    // ------------------------------------------------------------------ audit log
+
+    @Test
+    void everyAdminWriteIsAuditedOnceWithWhoWhatWhenWhy() throws Exception {
+        String key = key();
+        adminPostWithReason("/api/v1/admin/users/" + alice.userId() + "/lock", key, "Spam reports").andExpect(status().isOk());
+        adminPostWithReason("/api/v1/admin/users/" + alice.userId() + "/lock", key, "Spam reports")   // replay
+                .andExpect(header().string("X-Idempotency-Replayed", "true"));
+        adminPost("/api/v1/admin/users/" + alice.userId() + "/unlock", key()).andExpect(status().isOk());   // no body: no reason
+        adminPostWithReason("/api/v1/admin/wallets/" + bob.walletId() + "/freeze", key(), "Chargeback").andExpect(status().isOk());
+        reverse(transfer(alice, alice2(), "5")).andExpect(status().isCreated());
+
+        // One test transaction = one now(): every row has the same created_at, so no order is asserted.
+        String lock = "$.data.items[?(@.action == 'USER_LOCK')]";
+        adminGet("/api/v1/admin/audit-log?targetId=" + alice.userId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))          // the replay added nothing
+                .andExpect(jsonPath(lock + ".reason").value(org.hamcrest.Matchers.contains("Spam reports")))
+                .andExpect(jsonPath(lock + ".adminId").value(org.hamcrest.Matchers.contains(admin.userId().toString())))
+                .andExpect(jsonPath(lock + ".details.from").value(org.hamcrest.Matchers.contains("ACTIVE")))
+                .andExpect(jsonPath(lock + ".details.to").value(org.hamcrest.Matchers.contains("LOCKED")))
+                .andExpect(jsonPath("$.data.items[?(@.action == 'USER_UNLOCK')]").value(org.hamcrest.Matchers.hasSize(1)));
+        adminGet("/api/v1/admin/audit-log?targetId=" + bob.walletId())
+                .andExpect(jsonPath("$.data.items[0].action").value("WALLET_FREEZE"))
+                .andExpect(jsonPath("$.data.items[0].reason").value("Chargeback"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("balance"))));
+        adminGet("/api/v1/admin/audit-log?adminId=" + admin.userId() + "&action=TRANSACTION_REVERSE")
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].reason").value("test"));
+
+        // A reason longer than the column is a 400, not a 500.
+        adminPostWithReason("/api/v1/admin/users/" + bob.userId() + "/lock", key(), "x".repeat(256))
+                .andExpect(status().isBadRequest());
+        // Not for users.
+        mvc.perform(get("/api/v1/admin/audit-log").header("Authorization", AdminTestSupport.bearer(jwt, alice, "USER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void auditLogIsAppendOnly() throws Exception {
+        adminPost("/api/v1/admin/users/" + alice.userId() + "/lock", key()).andExpect(status().isOk());
+        assertThatThrownBy(() -> em.createNativeQuery("UPDATE admin_audit_log SET reason = 'edited'").executeUpdate())
+                .hasStackTraceContaining("append-only");
+    }
+
+    @Test
+    void theDatabaseRefusesASecondReversalOfTheSameTransaction() throws Exception {
+        UUID original = transfer(alice, bob, "5");
+        reverse(original).andExpect(status().isCreated());
+        // Bypass the service (row lock + status check): the unique index is the last line of defence.
+        assertThatThrownBy(() -> em.createNativeQuery("""
+                        INSERT INTO transactions (type, status, amount, initiated_by, reversal_of_id)
+                        VALUES ('REVERSAL', 'COMPLETED', 5, :admin, :original)
+                        """).setParameter("admin", admin.userId()).setParameter("original", original).executeUpdate())
+                .hasStackTraceContaining("uq_tx_reversal_of");
+    }
+
     // ------------------------------------------------------------------ wallets
 
     @Test
@@ -259,6 +325,11 @@ class AdminApiTest {
 
     private ResultActions adminPost(String url, String key) throws Exception {
         return mvc.perform(post(url).header("Authorization", adminBearer).header("X-Idempotency-Key", key));
+    }
+
+    private ResultActions adminPostWithReason(String url, String key, String reason) throws Exception {
+        return mvc.perform(post(url).header("Authorization", adminBearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of("reason", reason))));
     }
 
     private ResultActions login(RegisterResponse u) throws Exception {

@@ -47,10 +47,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * OTP + QR end to end: real Redis (db 1, flushed), real PostgreSQL (commits: the facade must run
- * outside a transaction). Threshold 100 VND and TTL 3 s so expiry is testable.
+ * outside a transaction). Thresholds 100 VND (transfer and cash-out) and TTL 3 s so expiry is testable.
  */
 @SpringBootTest(properties = {
         "app.otp.transfer-threshold=100",
+        "app.otp.cash-out-threshold=100",
         "app.otp.ttl=3s",
         "app.otp.max-failures=5",
         "app.otp.lock=1m",
@@ -218,6 +219,46 @@ class OtpAndQrTest {
         assertThat(balance(bob)).isEqualByComparingTo("150");
     }
 
+    // ------------------------------------------------------------------ OTP for large withdrawals
+
+    @Test
+    void largeCashOutNeedsAnOtpBoundToItsAmountAndPurpose() throws Exception {
+        cashOut(key(), "100", null).andExpect(status().isCreated());   // = threshold: PIN only
+        cashOut(key(), "150", null).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_REQUIRED"));
+
+        // A TRANSFER code never works for a withdrawal (purpose is part of the key and of the MAC).
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String transferCode = CapturingSender.LAST_CODE.get(alice.phone());
+        cashOut(key(), "150", transferCode).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_EXPIRED"));
+
+        mvc.perform(post("/api/v1/otp/request").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"CASH_OUT\",\"amount\":150}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.purpose").value("CASH_OUT"));
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        cashOut(key(), "151", code).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OTP_INVALID"));
+
+        BigDecimal before = balance(alice);
+        String k = key();
+        cashOut(k, "150", code).andExpect(status().isCreated());
+        cashOut(k, "150", code).andExpect(status().isCreated()).andExpect(header().string("X-Idempotency-Replayed", "true"));
+        assertThat(balance(alice)).isEqualByComparingTo(before.subtract(new BigDecimal("150")));
+    }
+
+    // ------------------------------------------------------------------ expected fee
+
+    @Test
+    void expectedFeeDifferentFromTheActualFeeIs409AndNothingMoves() throws Exception {
+        BigDecimal before = balance(alice);
+        String k = key();
+        transferWithFee(k, "100", "5").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FEE_CHANGED"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("0.0000")));
+        assertThat(balance(alice)).isEqualByComparingTo(before);
+        // Same key again with the fee now shown: the first attempt rolled back, so it is processed.
+        transferWithFee(k, "100", "0.0000").andExpect(status().isCreated()).andExpect(jsonPath("$.data.feeAmount").value("0.0000"));
+        assertThat(balance(alice)).isEqualByComparingTo(before.subtract(new BigDecimal("100")));
+    }
+
     // ------------------------------------------------------------------ QR
 
     @Test
@@ -234,13 +275,16 @@ class OtpAndQrTest {
                 .andExpect(jsonPath("$.data.receiverPhoneMasked").value(masked(alice.phone())))
                 .andExpect(jsonPath("$.data.amount").value("150.5000"))
                 .andExpect(jsonPath("$.data.note").value("Cà phê & bánh"))
-                .andExpect(jsonPath("$.data.receiverActive").value(true));
+                .andExpect(jsonPath("$.data.receiverActive").value(true))
+                .andExpect(jsonPath("$.data.expiresAt").exists());   // dynamic QR: signed expiry
 
         for (String forged : List.of(
                 payload.replace("amount=150.5000", "amount=1.0000"),       // changed amount
                 payload.replace("to=" + alice.phone(), "to=" + bob.phone()), // changed receiver
                 payload.replaceAll("&sig=[^&]*", ""),                        // signature removed
                 payload + "&amount=9.0000",                                  // duplicated field
+                payload.replaceAll("&exp=\\d+", "&exp=9999999999"),             // expiry pushed back
+                payload.replaceAll("&exp=\\d+", ""),                             // expiry removed
                 "http://evil.example/pay?to=" + bob.phone())) {
             verifyQr(forged).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("QR_INVALID"));
         }
@@ -260,7 +304,8 @@ class OtpAndQrTest {
     @Test
     void weakQrKeyFailsFast() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                        new com.mockwallet.transaction.service.PaymentQrService(null, "c2hvcnQ="))
+                        new com.mockwallet.transaction.service.PaymentQrService(null, "c2hvcnQ=",
+                                java.time.Duration.ofMinutes(15), java.time.Clock.systemUTC()))
                 .hasMessageContaining("at least 256 bits");
     }
 
@@ -276,6 +321,20 @@ class OtpAndQrTest {
         return mvc.perform(post("/api/v1/transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"receiverPhone\":\"%s\",\"amount\":%s,\"pin\":\"%s\"%s}".formatted(bob.phone(), amount, pin, otpField)));
+    }
+
+    private ResultActions transferWithFee(String key, String amount, String expectedFee) throws Exception {
+        return mvc.perform(post("/api/v1/transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"receiverPhone\":\"%s\",\"amount\":%s,\"pin\":\"%s\",\"expectedFee\":\"%s\"}"
+                        .formatted(bob.phone(), amount, PIN, expectedFee)));
+    }
+
+    private ResultActions cashOut(String key, String amount, String otp) throws Exception {
+        String otpField = otp == null ? "" : ",\"otp\":\"" + otp + "\"";
+        return mvc.perform(post("/api/v1/wallet/cash-out").header("Authorization", bearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\":%s,\"pin\":\"%s\"%s}".formatted(amount, PIN, otpField)));
     }
 
     private ResultActions verifyQr(String payload) throws Exception {

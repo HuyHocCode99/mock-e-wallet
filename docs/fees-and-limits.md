@@ -108,4 +108,15 @@ Cash-in và cash-out đi theo cùng thứ tự: khóa ví user cùng SYSTEM_CASH
 | POST / PUT | `/api/v1/admin/limit-rules[/{id}]` | ADMIN | Mỗi chỗ (user/mặc định + loại + kiểu + currency) chỉ có 1 rule đang bật; trùng thì 409 |
 
 - Rule không bao giờ bị xóa: muốn tắt thì đặt `active=false`.
+- Mỗi lần tạo/sửa rule được ghi vào `admin_audit_log` kèm giá trị trước/sau. Admin-web có trang `/rules` để làm việc này.
+
+## Phí đổi giữa lúc xem và lúc xác nhận: `expectedFee`
+
+`POST /transfers`, `/wallet/cash-in`, `/wallet/cash-out` nhận thêm `expectedFee` (tùy chọn), là phí người dùng đã thấy từ `/fees/quote`:
+
+- Phí thật khác `expectedFee` (so sánh theo giá trị, `10000` = `10000.0000`) thì trả **409 `FEE_CHANGED`**. Lỗi xảy ra **trước khi khóa ví**, nên chưa có gì thay đổi; `detail` nêu phí mới (không bao giờ nêu số dư).
+- `expectedFee` **không nằm trong request hash**. Nó là điều kiện, không phải nội dung request: client gửi lại cùng `X-Idempotency-Key` với phí mới là hợp lệ. OTP đã nhập vẫn qua được, vì backend đã đánh dấu `used:` cho chính key đó.
+- Không gửi `expectedFee` thì giữ hành vi cũ: server áp phí đang có hiệu lực.
+- Lệnh định kỳ không có `expectedFee`: đây là ủy quyền đứng, mỗi lần chạy áp phí đang có hiệu lực lúc đó (giống lệnh chuyển tiền định kỳ của ngân hàng).
+- Mobile: sheet xác nhận gửi phí đã báo giá. Gặp `FEE_CHANGED` thì báo giá lại, hiện phí mới, xin nhập lại PIN; vẫn giữ OTP và key.
 - Thay đổi rule có hiệu lực với các giao dịch đọc rule sau thời điểm commit.

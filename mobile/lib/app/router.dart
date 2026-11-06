@@ -12,6 +12,8 @@ import '../presentation/screens/home/home_screen.dart';
 import '../presentation/screens/home/home_shell.dart';
 import '../presentation/screens/qr/my_qr_screen.dart';
 import '../presentation/screens/qr/scan_qr_screen.dart';
+import '../presentation/screens/schedule/new_schedule_screen.dart';
+import '../presentation/screens/schedule/schedules_screen.dart';
 import '../presentation/screens/transfer/transfer_screen.dart';
 import '../presentation/screens/transfer/transfer_success_screen.dart';
 import '../presentation/state/providers.dart';
@@ -46,6 +48,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => SetPinScreen(change: state.uri.queryParameters['mode'] == 'change'),
       ),
       GoRoute(path: '/scan', builder: (_, _) => const ScanQrScreen()),
+      GoRoute(path: '/schedules', builder: (_, _) => const SchedulesScreen()),
+      GoRoute(path: '/schedules/new', builder: (_, _) => const NewScheduleScreen()),
       GoRoute(
         path: '/transfer/success',
         builder: (_, state) => TransferSuccessScreen(result: state.extra! as TransferResult),

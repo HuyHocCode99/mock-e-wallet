@@ -1,5 +1,9 @@
 server:
   port: ${SERVER_PORT:8080}
+  # Behind a reverse proxy set FORWARD_HEADERS_STRATEGY=native (or framework), otherwise every request
+  # has the proxy's IP and the phone+IP login limit becomes useless. Keep "none" WITHOUT a proxy: a
+  # client could then send X-Forwarded-For itself and pick any IP to dodge rate limits.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 spring:
   application:
@@ -88,6 +92,7 @@ app:
       phone: ${ADMIN_BOOTSTRAP_PHONE:}
       password-hash: ${ADMIN_BOOTSTRAP_PASSWORD_HASH:}
   idempotency:
+    ttl: PT24H                # how long a key is remembered (replayed); at least 1h. Must outlive client retries
     cleanup:
       enabled: true
       initial-delay: PT1M
@@ -95,10 +100,12 @@ app:
       batch-size: 1000        # rows per DELETE (one short transaction each)
   qr:
     signing-key: ${QR_SIGNING_KEY}         # Base64 >= 256 bits; signs payment QR payloads (HMAC-SHA256)
+    dynamic-ttl: PT15M                     # a QR WITH an amount expires (signed exp); static QRs never do
   otp:
     secret: ${OTP_SECRET}                  # Base64 >= 256 bits; OTPs are stored as HMAC(secret, ...), never raw
     ttl: 5m
     transfer-threshold: 5000000            # transfers ABOVE this amount (VND) need an OTP
+    cash-out-threshold: 5000000            # withdrawals ABOVE this amount need an OTP too
     max-failures: 5                        # wrong codes before OTP checks are locked...
     lock: 15m                              # ...for this long (the pending OTP is discarded)
     max-requests: 3                        # OTP requests per user...
@@ -127,6 +134,12 @@ app:
     pause-after-failures: 3        # consecutive failed runs -> PAUSED
     max-active-per-user: 10        # ACTIVE + PAUSED schedules per user
     zone: Asia/Ho_Chi_Minh         # cron expressions are evaluated in this zone
+    once-max-lateness: PT6H        # a ONCE schedule found later than this (app was down) is FAILED, not run
+  reconciliation:
+    schedule:
+      enabled: true
+      cron: "0 30 2 * * *"         # 02:30 every night (the 6 checks scan whole tables)
+      zone: Asia/Ho_Chi_Minh
   limits:
     zone: Asia/Ho_Chi_Minh   # "day" and "month" of DAILY/MONTHLY limits (same business day as admin stats)
   webhook:

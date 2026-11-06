@@ -3,26 +3,42 @@ package com.mockwallet.infrastructure.idempotency;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.infrastructure.exception.IdempotencyConflictException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 class IdempotencyServiceImpl implements IdempotencyService {
 
+    /** Shorter than this and a client retrying after a long outage could be charged twice. */
+    static final Duration MIN_TTL = Duration.ofHours(1);
+
     private final IdempotencyKeyRepository repository;
     private final ObjectMapper objectMapper;
+    private final long ttlSeconds;
+
+    @Autowired
+    IdempotencyServiceImpl(IdempotencyKeyRepository repository, ObjectMapper objectMapper,
+                           @Value("${app.idempotency.ttl:PT24H}") Duration ttl) {
+        if (ttl.compareTo(MIN_TTL) < 0) {
+            throw new IllegalStateException("app.idempotency.ttl must be at least " + MIN_TTL);
+        }
+        this.repository = repository;
+        this.objectMapper = objectMapper;
+        this.ttlSeconds = ttl.toSeconds();
+    }
 
     @Override
     public Optional<StoredResponse> claim(UUID userId, String key, String requestHash) {
         // If another transaction holds an uncommitted row with this key, this waits for it.
-        if (repository.insertIfAbsent(userId, key, requestHash) == 1) {
+        if (repository.insertIfAbsent(userId, key, requestHash, ttlSeconds) == 1) {
             return Optional.empty();
         }
 
@@ -31,7 +47,7 @@ class IdempotencyServiceImpl implements IdempotencyService {
         if (found.isEmpty()) {
             // The conflicting row was an EXPIRED key deleted by the cleanup job between our INSERT
             // and this SELECT. It is gone now, so claim it as a new key (one retry is enough).
-            if (repository.insertIfAbsent(userId, key, requestHash) == 1) {
+            if (repository.insertIfAbsent(userId, key, requestHash, ttlSeconds) == 1) {
                 return Optional.empty();
             }
             found = repository.findByUserIdAndIdempotencyKey(userId, key);

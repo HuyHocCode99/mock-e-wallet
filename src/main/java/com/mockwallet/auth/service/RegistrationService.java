@@ -16,7 +16,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -31,9 +32,14 @@ public class RegistrationService {
     private final UserRepository userRepository;
     private final WalletService walletService;
     private final PasswordEncoder passwordEncoder;
+    private final PlatformTransactionManager transactionManager;
 
-    /** Creates the user and its VND wallet in ONE transaction: both exist, or neither. */
-    @Transactional(rollbackFor = Exception.class)
+    /**
+     * Creates the user and its VND wallet in ONE transaction: both exist, or neither.
+     * Deliberately NOT @Transactional itself: BCrypt (~50 ms of CPU) runs BEFORE the transaction
+     * opens, so no database connection is held while hashing (it used to be, see Task 6 notes).
+     * Called from inside a transaction (tests do), the template simply joins it.
+     */
     public RegisterResponse register(RegisterRequest request) {
         String phone = PhoneNumbers.normalize(request.phone());
         String email = normalizeEmail(request.email());
@@ -51,26 +57,30 @@ public class RegistrationService {
             throw DuplicateUserException.email();
         }
 
-        User user = User.builder()
-                .phone(phone)
-                .email(email)
-                .fullName(request.fullName().trim())
-                .passwordHash(passwordEncoder.encode(request.password()))
-                .role(UserRole.USER)                 // never taken from the client
-                .status(UserStatus.ACTIVE)
-                .build();
-        try {
-            // Flush now so a unique violation surfaces HERE (and can be translated),
-            // not at commit time outside this method.
-            user = userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException e) {
-            throw translateDuplicate(e);
-        }
+        String passwordHash = passwordEncoder.encode(request.password());   // no transaction, no connection held
 
-        var walletId = walletService.createWallet(user.getId(), DEFAULT_CURRENCY);
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            User user = User.builder()
+                    .phone(phone)
+                    .email(email)
+                    .fullName(request.fullName().trim())
+                    .passwordHash(passwordHash)
+                    .role(UserRole.USER)                 // never taken from the client
+                    .status(UserStatus.ACTIVE)
+                    .build();
+            try {
+                // Flush now so a unique violation surfaces HERE (and can be translated),
+                // not at commit time.
+                user = userRepository.saveAndFlush(user);
+            } catch (DataIntegrityViolationException e) {
+                throw translateDuplicate(e);
+            }
 
-        return new RegisterResponse(user.getId(), user.getPhone(), user.getEmail(), user.getFullName(),
-                user.getRole().name(), walletId, DEFAULT_CURRENCY, user.getCreatedAt());
+            var walletId = walletService.createWallet(user.getId(), DEFAULT_CURRENCY);
+
+            return new RegisterResponse(user.getId(), user.getPhone(), user.getEmail(), user.getFullName(),
+                    user.getRole().name(), walletId, DEFAULT_CURRENCY, user.getCreatedAt());
+        });
     }
 
     static String normalizeEmail(String email) {

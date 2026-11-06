@@ -99,6 +99,11 @@ public class OtpService implements OtpVerifier {
     }
 
     @Override
+    public boolean cashOutRequiresOtp(BigDecimal amount) {
+        return amount != null && amount.compareTo(props.cashOutThreshold()) > 0;
+    }
+
+    @Override
     public void verifyAndConsume(UUID userId, OtpPurpose purpose, String context, String code, String consumerKey) {
         String key = otpKey(userId, purpose);
         String usedMarker = USED_PREFIX + RequestHasher.sha256Hex(consumerKey == null ? "" : consumerKey);

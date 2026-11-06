@@ -37,6 +37,7 @@ public enum ErrorCode {
 
     // Admin
     CANNOT_LOCK_SELF(HttpStatus.UNPROCESSABLE_ENTITY, "Administrators cannot lock their own account"),
+    CANNOT_LOCK_ADMIN(HttpStatus.UNPROCESSABLE_ENTITY, "Administrator accounts cannot be locked through the API"),
     SYSTEM_WALLET_PROTECTED(HttpStatus.UNPROCESSABLE_ENTITY, "System wallets cannot be frozen or unfrozen"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "This status change is not allowed"),
 
@@ -46,6 +47,7 @@ public enum ErrorCode {
 
     // QR / OTP
     QR_INVALID(HttpStatus.BAD_REQUEST, "QR code is invalid or has been modified"),
+    QR_EXPIRED(HttpStatus.BAD_REQUEST, "This QR code has expired: ask the receiver for a new one"),
     OTP_REQUIRED(HttpStatus.FORBIDDEN, "An OTP is required for this amount"),
     OTP_INVALID(HttpStatus.FORBIDDEN, "OTP is incorrect"),
     OTP_EXPIRED(HttpStatus.FORBIDDEN, "No active OTP: request a new one"),
@@ -63,6 +65,7 @@ public enum ErrorCode {
 
     // Fees and limits
     LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "Transaction limit exceeded"),
+    FEE_CHANGED(HttpStatus.CONFLICT, "The fee has changed: review it and confirm again"),
 
     // Scheduled transfers
     SCHEDULE_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY, "Too many active scheduled transfers"),

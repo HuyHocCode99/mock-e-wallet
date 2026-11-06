@@ -56,3 +56,25 @@ export function percentOf(part: string, whole: string): number {
   if (w <= 0n) return 0
   return Number((toMinor(part) * 10_000n) / w) / 100
 }
+
+/**
+ * Fee rate (a fraction with up to 6 decimals, "0.001000") shown as a percentage ("0,1 %").
+ * String/BigInt only: 0.001 * 100 in floating point is 0.09999999999999999.
+ */
+export function formatRate(rate: string | null | undefined): string {
+  if (!rate) return '—'
+  const m = /^(\d+)(?:\.(\d{1,6}))?$/.exec(rate.trim())
+  if (!m) return rate
+  const millionths = BigInt(m[1]) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0'))
+  // percent with 4 decimals = millionths / 100
+  const intPart = millionths / 10_000n
+  const frac = (millionths % 10_000n).toString().padStart(4, '0').replace(/0+$/, '')
+  return `${intPart}${frac ? `,${frac}` : ''} %`
+}
+
+/** A fee rate typed by the admin: a fraction 0..1 with at most 6 decimals. */
+export function isValidRateInput(value: string): boolean {
+  const m = /^(\d+)(?:\.(\d{1,6}))?$/.exec(value.trim())
+  if (!m) return false
+  return BigInt(m[1]) < 1n || (BigInt(m[1]) === 1n && /^0*$/.test(m[2] ?? ''))
+}

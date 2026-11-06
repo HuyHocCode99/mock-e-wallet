@@ -1,5 +1,7 @@
 package com.mockwallet.infrastructure.outbox;
 
+import com.mockwallet.infrastructure.audit.AdminAuditService;
+import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.common.response.PageResponse;
 import com.mockwallet.infrastructure.exception.BusinessException;
@@ -31,6 +33,7 @@ public class AdminOutboxService {
 
     private final OutboxEventRepository repository;
     private final IdempotencyService idempotencyService;
+    private final AdminAuditService audit;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminOutboxView> list(OutboxStatus status, int page, int size) {
@@ -60,6 +63,7 @@ public class AdminOutboxService {
                 }
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Only FAILED events can be requeued");
             }
+            audit.record(adminId, AuditActions.OUTBOX_REQUEUE, AuditActions.TARGET_OUTBOX_EVENT, eventId, null, null);
             return ApiResponse.success("Event requeued", AdminOutboxView.of(repository.findById(eventId).orElseThrow()));
         });
     }
@@ -69,6 +73,8 @@ public class AdminOutboxService {
         String hash = RequestHasher.sha256Hex("OUTBOX_REQUEUE_ALL_FAILED");
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
             int n = repository.requeueAllFailed(adminId.toString(), MAX_BULK_REQUEUE);
+            audit.record(adminId, AuditActions.OUTBOX_REQUEUE_ALL, AuditActions.TARGET_OUTBOX_EVENT, null, null,
+                    Map.of("requeued", n));
             return ApiResponse.success("Failed events requeued", Map.of("requeued", n, "limit", MAX_BULK_REQUEUE));
         });
     }

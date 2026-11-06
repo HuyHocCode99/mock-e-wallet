@@ -31,6 +31,7 @@ class FakePayments implements PaymentRepository {
   final List<Object?> script;
   final List<String> keys = [];
   final List<String?> otps = [];
+  final List<Money?> expectedFees = [];
 
   @override
   Future<TransferResult> transfer({
@@ -40,9 +41,11 @@ class FakePayments implements PaymentRepository {
     required String pin,
     String? otp,
     String? description,
+    Money? expectedFee,
   }) async {
     keys.add(idempotencyKey);
     otps.add(otp);
+    expectedFees.add(expectedFee);
     final next = script.removeAt(0);
     if (next is ApiError) throw next;
     return transferResult(amount);

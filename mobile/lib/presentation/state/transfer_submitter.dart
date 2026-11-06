@@ -20,7 +20,10 @@ class TransferSubmitter {
     required String pin,
     String? otp,
     String? description,
+    Money? expectedFee,
   }) async {
+    // The fee is NOT part of the intent: after FEE_CHANGED the user confirms the same transfer
+    // (same key) with the new fee; the server never processed the refused attempt.
     final key = _intent.keyFor('$receiverPhone|${amount.toApi()}|${description ?? ''}');
     final result = await _payments.transfer(
       idempotencyKey: key,
@@ -29,6 +32,7 @@ class TransferSubmitter {
       pin: pin,
       otp: otp,
       description: description,
+      expectedFee: expectedFee,
     );
     _intent.complete();
     return result;
@@ -36,6 +40,8 @@ class TransferSubmitter {
 
   Future<OtpChallenge> requestOtp({required String receiverPhone, required Money amount}) =>
       _payments.requestTransferOtp(receiverPhone: receiverPhone, amount: amount);
+
+  Future<Money> quoteFee(Money amount) async => (await _payments.quoteFee(type: 'TRANSFER', amount: amount)).fee;
 
   void reset() => _intent.complete();
 }

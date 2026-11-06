@@ -2,11 +2,13 @@ package com.mockwallet.wallet.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.security.AdminOnly;
+import com.mockwallet.infrastructure.audit.AdminReasonRequest;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.security.AuthenticatedUser;
 import com.mockwallet.wallet.dto.AdminWalletView;
 import com.mockwallet.wallet.entity.WalletStatus;
 import com.mockwallet.wallet.service.AdminWalletService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -32,13 +34,17 @@ public class AdminWalletController {
 
     @PostMapping("/{id}/freeze")
     public ResponseEntity<JsonNode> freeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key) {
-        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.FROZEN, key).toResponseEntity();
+                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @Valid @RequestBody(required = false) AdminReasonRequest body) {
+        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.FROZEN, AdminReasonRequest.reasonOf(body), key)
+                .toResponseEntity();
     }
 
     @PostMapping("/{id}/unfreeze")
     public ResponseEntity<JsonNode> unfreeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                             @RequestHeader("X-Idempotency-Key") String key) {
-        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.ACTIVE, key).toResponseEntity();
+                                             @RequestHeader("X-Idempotency-Key") String key,
+                                             @Valid @RequestBody(required = false) AdminReasonRequest body) {
+        return adminWalletService.setStatus(admin.userId(), id, WalletStatus.ACTIVE, AdminReasonRequest.reasonOf(body), key)
+                .toResponseEntity();
     }
 }

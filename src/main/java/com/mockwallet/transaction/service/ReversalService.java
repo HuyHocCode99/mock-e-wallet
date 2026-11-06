@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.auth.service.UserQueryService;
+import com.mockwallet.infrastructure.audit.AdminAuditService;
+import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
@@ -58,6 +60,7 @@ public class ReversalService {
     private final TransactionEvents events;
     private final TransactionRepository transactionRepository;
     private final ObjectMapper objectMapper;
+    private final AdminAuditService audit;
 
     @Transactional(rollbackFor = Exception.class)
     public ReversalResult reverse(UUID adminId, UUID originalId, String reason, String idempotencyKey) {
@@ -172,6 +175,11 @@ public class ReversalService {
             }
         }
         events.completed(reversal, recipients);
+
+        // 8b. Same trail as every other admin action (the REVERSAL row itself also records who/why).
+        audit.record(adminId, AuditActions.TRANSACTION_REVERSE, AuditActions.TARGET_TRANSACTION, originalId, cleanReason,
+                Map.of("reversalId", reversal.getId().toString(), "amount", original.getAmount().toPlainString(),
+                        "currency", original.getCurrency()));
 
         ReversalResponse response = new ReversalResponse(reversal.getId(), originalId,
                 TransactionStatus.REVERSED.name(), original.getAmount(), original.getCurrency(), cleanReason, adminId, now);

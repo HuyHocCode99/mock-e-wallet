@@ -25,7 +25,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     @Query("select t from Transaction t where t.id = :id")
     Optional<Transaction> findByIdForUpdate(@Param("id") UUID id);
 
-    /** The REVERSAL transaction of an original, if it was reversed (uses idx_tx_reversal_of). */
+    /** The REVERSAL transaction of an original, if it was reversed (uq_tx_reversal_of, V5: at most one). */
     Optional<Transaction> findFirstByReversalOfId(UUID reversalOfId);
 
     /** What a user already used in a window. Quoted aliases: PostgreSQL lower-cases unquoted ones. */

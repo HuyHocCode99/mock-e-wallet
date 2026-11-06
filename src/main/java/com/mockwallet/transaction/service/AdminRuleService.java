@@ -3,6 +3,8 @@ package com.mockwallet.transaction.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.auth.service.UserQueryService;
+import com.mockwallet.infrastructure.audit.AdminAuditService;
+import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
@@ -28,6 +30,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -48,6 +51,7 @@ public class AdminRuleService {
     private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final AdminAuditService audit;
 
     // ------------------------------------------------------------------ fee rules
 
@@ -61,7 +65,10 @@ public class AdminRuleService {
         return execute(adminId, key, "FEE_RULE_CREATE", req, 201, () -> {
             FeeRule rule = new FeeRule();
             apply(rule, req);
-            return ApiResponse.success("Fee rule created", FeeRuleView.of(feeRules.saveAndFlush(rule)));
+            FeeRuleView view = FeeRuleView.of(feeRules.saveAndFlush(rule));
+            audit.record(adminId, AuditActions.FEE_RULE_CREATE, AuditActions.TARGET_FEE_RULE, view.id(), null,
+                    Map.of("after", view));
+            return ApiResponse.success("Fee rule created", view);
         });
     }
 
@@ -69,8 +76,12 @@ public class AdminRuleService {
     public IdempotentResponse updateFeeRule(UUID adminId, UUID id, FeeRuleRequest req, String key) {
         return execute(adminId, key, "FEE_RULE_UPDATE|" + id, req, 200, () -> {
             FeeRule rule = feeRules.findById(id).orElseThrow(() -> new NotFoundException("Fee rule not found"));
+            FeeRuleView before = FeeRuleView.of(rule);
             apply(rule, req);
-            return ApiResponse.success("Fee rule updated", FeeRuleView.of(feeRules.saveAndFlush(rule)));
+            FeeRuleView after = FeeRuleView.of(feeRules.saveAndFlush(rule));
+            audit.record(adminId, AuditActions.FEE_RULE_UPDATE, AuditActions.TARGET_FEE_RULE, id, null,
+                    Map.of("before", before, "after", after));
+            return ApiResponse.success("Fee rule updated", after);
         });
     }
 
@@ -124,7 +135,10 @@ public class AdminRuleService {
             }
             LimitRule rule = LimitRule.builder().userId(req.userId()).build();
             apply(rule, req, null);
-            return ApiResponse.success("Limit rule created", LimitRuleView.of(limitRules.saveAndFlush(rule)));
+            LimitRuleView view = LimitRuleView.of(limitRules.saveAndFlush(rule));
+            audit.record(adminId, AuditActions.LIMIT_RULE_CREATE, AuditActions.TARGET_LIMIT_RULE, view.id(), null,
+                    Map.of("after", view));
+            return ApiResponse.success("Limit rule created", view);
         });
     }
 
@@ -135,8 +149,12 @@ public class AdminRuleService {
             if (req.userId() != null && !req.userId().equals(rule.getUserId())) {
                 throw invalid("userId of a limit rule cannot be changed (create a new rule instead)");
             }
+            LimitRuleView before = LimitRuleView.of(rule);
             apply(rule, req, id);
-            return ApiResponse.success("Limit rule updated", LimitRuleView.of(limitRules.saveAndFlush(rule)));
+            LimitRuleView after = LimitRuleView.of(limitRules.saveAndFlush(rule));
+            audit.record(adminId, AuditActions.LIMIT_RULE_UPDATE, AuditActions.TARGET_LIMIT_RULE, id, null,
+                    Map.of("before", before, "after", after));
+            return ApiResponse.success("Limit rule updated", after);
         });
     }
 

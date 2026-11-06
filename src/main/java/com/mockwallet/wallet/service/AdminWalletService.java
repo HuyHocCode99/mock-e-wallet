@@ -1,5 +1,7 @@
 package com.mockwallet.wallet.service;
 
+import com.mockwallet.infrastructure.audit.AdminAuditService;
+import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
@@ -16,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -30,6 +34,7 @@ public class AdminWalletService {
 
     private final WalletRepository walletRepository;
     private final IdempotencyService idempotencyService;
+    private final AdminAuditService audit;
 
     @Transactional(readOnly = true)
     public AdminWalletView get(UUID walletId) {
@@ -38,8 +43,10 @@ public class AdminWalletService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public IdempotentResponse setStatus(UUID adminId, UUID walletId, WalletStatus newStatus, String idempotencyKey) {
-        String hash = RequestHasher.sha256Hex(String.join("|", "WALLET_STATUS", walletId.toString(), newStatus.name()));
+    public IdempotentResponse setStatus(UUID adminId, UUID walletId, WalletStatus newStatus, String reason,
+                                        String idempotencyKey) {
+        String hash = RequestHasher.sha256Hex(String.join("|", "WALLET_STATUS", walletId.toString(), newStatus.name(),
+                Objects.toString(reason, "")));
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
             Wallet w = walletRepository.findByIdForUpdate(walletId)
                     .orElseThrow(() -> new WalletNotFoundException("Wallet not found"));
@@ -50,7 +57,12 @@ public class AdminWalletService {
             if (w.getStatus() == WalletStatus.CLOSED) {
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Closed wallets cannot be frozen or unfrozen");
             }
+            WalletStatus old = w.getStatus();
             w.setStatus(newStatus);
+            // No balance in the audit details (rule: audit rows never carry balances).
+            audit.record(adminId, newStatus == WalletStatus.FROZEN ? AuditActions.WALLET_FREEZE : AuditActions.WALLET_UNFREEZE,
+                    AuditActions.TARGET_WALLET, walletId, reason,
+                    Map.of("from", old.name(), "to", newStatus.name(), "userId", String.valueOf(w.getUserId())));
             return ApiResponse.success(newStatus == WalletStatus.FROZEN ? "Wallet frozen" : "Wallet unfrozen", view(w));
         });
     }

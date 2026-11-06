@@ -162,3 +162,103 @@ export interface ReconciliationReport {
   ledgerEntriesChecked: number
   issues: ReconciliationIssue[]
 }
+
+// ---------------------------------------------------------------- fees and limits (Task 18)
+
+export type FeeType = 'FLAT' | 'PERCENT' | 'FLAT_PLUS_PERCENT'
+export type LimitType = 'PER_TRANSACTION' | 'DAILY' | 'MONTHLY'
+
+export interface FeeRuleView {
+  id: string
+  transactionType: 'CASH_IN' | 'CASH_OUT' | 'TRANSFER'
+  currency: string
+  feeType: FeeType
+  flatAmount: Money
+  /** Fraction, e.g. "0.001000" = 0.1 %. */
+  percentRate: Money
+  minAmount: Money
+  maxAmount: Money | null
+  minFee: Money
+  maxFee: Money | null
+  active: boolean
+  effectiveFrom: string
+  effectiveTo: string | null
+  updatedAt: string | null
+}
+
+/** Body of POST/PUT /api/v1/admin/fee-rules: a PUT replaces every field. */
+export interface FeeRuleRequest {
+  transactionType: string
+  currency: string
+  feeType: FeeType
+  flatAmount: Money | null
+  percentRate: Money | null
+  minAmount: Money | null
+  maxAmount: Money | null
+  minFee: Money | null
+  maxFee: Money | null
+  active: boolean
+  effectiveFrom: string | null
+  effectiveTo: string | null
+}
+
+export interface LimitRuleView {
+  id: string
+  /** null = default rule for everyone */
+  userId: string | null
+  transactionType: 'CASH_IN' | 'CASH_OUT' | 'TRANSFER' | 'ALL'
+  limitType: LimitType
+  currency: string
+  maxAmount: Money
+  maxCount: number | null
+  active: boolean
+  updatedAt: string | null
+}
+
+export interface LimitRuleRequest {
+  userId: string | null
+  transactionType: string
+  limitType: LimitType
+  currency: string
+  maxAmount: Money
+  maxCount: number | null
+  active: boolean
+}
+
+// ---------------------------------------------------------------- scheduled transfers (Task 19)
+
+export type ScheduleStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
+
+export interface AdminScheduleView {
+  id: string
+  userId: string
+  ownerPhone: string | null
+  scheduleType: 'ONCE' | 'RECURRING'
+  status: ScheduleStatus
+  receiverPhone: string | null
+  amount: Money
+  currency: string
+  cron: string | null
+  nextRunAt: string
+  lastRunAt: string | null
+  endAt: string | null
+  runCount: number
+  maxRuns: number | null
+  consecutiveFailures: number
+  lastError: string | null
+  createdAt: string
+}
+
+// ---------------------------------------------------------------- admin audit log
+
+export interface AdminAuditView {
+  id: string
+  adminId: string
+  action: string
+  targetType: string
+  targetId: string | null
+  reason: string | null
+  /** Small object: ids, from/to statuses, rule values. Never balances or secrets. */
+  details: Record<string, unknown> | null
+  createdAt: string
+}

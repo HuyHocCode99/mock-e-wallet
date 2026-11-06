@@ -72,7 +72,11 @@ public class ScheduledTransferRunner {
     void runOne(DueRun d) {
         try {
             ScheduledRunExecutor.Outcome outcome = executor.run(d.scheduleId(), d.runAt());
-            log.debug("Scheduled transfer {} run {}: {}", d.scheduleId(), d.runAt(), outcome);
+            if (outcome == ScheduledRunExecutor.Outcome.MISSED) {
+                log.info("Scheduled transfer {} run {} missed (too late), marked FAILED", d.scheduleId(), d.runAt());
+            } else {
+                log.debug("Scheduled transfer {} run {}: {}", d.scheduleId(), d.runAt(), outcome);
+            }
         } catch (RetryableBusinessException | PessimisticLockingFailureException e) {
             // Busy (lock timeout, pool exhausted): transient. Nothing recorded, still due: next poll retries.
             log.info("Scheduled transfer {} busy, retried at the next poll: {}", d.scheduleId(), e.getClass().getSimpleName());

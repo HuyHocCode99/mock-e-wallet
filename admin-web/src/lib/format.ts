@@ -30,6 +30,36 @@ export const LABELS: Record<string, string> = {
   PENDING: 'Đang xử lý', COMPLETED: 'Hoàn tất', FAILED: 'Thất bại', REVERSED: 'Đã hoàn',
   CASH_IN: 'Nạp tiền', CASH_OUT: 'Rút tiền', TRANSFER: 'Chuyển tiền', REVERSAL: 'Hoàn tiền',
   USER: 'Người dùng', MERCHANT: 'Merchant', ADMIN: 'Quản trị', DEBIT: 'Nợ (DEBIT)', CREDIT: 'Có (CREDIT)',
+  PAUSED: 'Tạm dừng', CANCELLED: 'Đã hủy', ON: 'Đang bật', OFF: 'Đã tắt', ONCE: 'Một lần', RECURRING: 'Định kỳ', ALL: 'Mọi loại',
+  FLAT: 'Cố định', PERCENT: 'Phần trăm', FLAT_PLUS_PERCENT: 'Cố định + %',
+  PER_TRANSACTION: 'Mỗi giao dịch', DAILY: 'Theo ngày', MONTHLY: 'Theo tháng',
+  USER_LOCK: 'Khóa người dùng', USER_UNLOCK: 'Mở khóa người dùng', USER_ROLE_CHANGE: 'Đổi vai trò',
+  WALLET_FREEZE: 'Đóng băng ví', WALLET_UNFREEZE: 'Mở đóng băng ví', TRANSACTION_REVERSE: 'Hoàn tiền',
+  FEE_RULE_CREATE: 'Tạo rule phí', FEE_RULE_UPDATE: 'Sửa rule phí',
+  LIMIT_RULE_CREATE: 'Tạo hạn mức', LIMIT_RULE_UPDATE: 'Sửa hạn mức',
+  OUTBOX_REQUEUE: 'Gửi lại sự kiện', OUTBOX_REQUEUE_ALL: 'Gửi lại mọi sự kiện lỗi', SCHEDULE_CANCEL: 'Hủy lịch chuyển',
+}
+
+/** All audit actions, for the filter of the audit log page. */
+export const AUDIT_ACTIONS = [
+  'USER_LOCK', 'USER_UNLOCK', 'USER_ROLE_CHANGE', 'WALLET_FREEZE', 'WALLET_UNFREEZE', 'TRANSACTION_REVERSE',
+  'FEE_RULE_CREATE', 'FEE_RULE_UPDATE', 'LIMIT_RULE_CREATE', 'LIMIT_RULE_UPDATE',
+  'OUTBOX_REQUEUE', 'OUTBOX_REQUEUE_ALL', 'SCHEDULE_CANCEL',
+] as const
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value.trim())
+}
+
+/** ISO instant -> value for <input type="datetime-local"> (browser local time). */
+export function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function label(value: string): string {

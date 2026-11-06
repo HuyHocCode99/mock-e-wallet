@@ -92,12 +92,14 @@ class PersistenceFoundationTest {
         em.flush();
         String hash = "a".repeat(64);
 
-        assertThat(idemKeys.insertIfAbsent(u.getId(), "key-1", hash)).isEqualTo(1);
-        assertThat(idemKeys.insertIfAbsent(u.getId(), "key-1", hash)).isEqualTo(0);
+        assertThat(idemKeys.insertIfAbsent(u.getId(), "key-1", hash, 86_400L)).isEqualTo(1);
+        assertThat(idemKeys.insertIfAbsent(u.getId(), "key-1", hash, 86_400L)).isEqualTo(0);
 
         IdempotencyKey k = idemKeys.findByUserIdAndIdempotencyKey(u.getId(), "key-1").orElseThrow();
         assertThat(k.getStatus()).isEqualTo(IdempotencyStatus.IN_PROGRESS);
         assertThat(k.getExpiresAt()).isAfter(k.getCreatedAt());
+        // expires_at = now() + ttlSeconds (app.idempotency.ttl), both from the database clock
+        assertThat(java.time.Duration.between(k.getCreatedAt(), k.getExpiresAt())).isEqualTo(java.time.Duration.ofDays(1));
 
         int updated = idemKeys.markCompleted(u.getId(), "key-1", null, (short) 200,
                 "{\"code\":\"SUCCESS\",\"data\":{\"amount\":\"100.0000\"}}");

@@ -105,6 +105,14 @@ class ApiError implements Exception {
         return 'Giao dịch không hợp lệ.';
       case 'QR_INVALID':
         return 'Mã QR không hợp lệ hoặc đã bị chỉnh sửa.';
+      case 'QR_EXPIRED':
+        return 'Mã QR có số tiền này đã hết hạn. Nhờ người nhận tạo mã mới.';
+      case 'FEE_CHANGED':
+        return 'Phí giao dịch vừa thay đổi. Xem lại phí mới rồi xác nhận lại.';
+      case 'SCHEDULE_LIMIT_REACHED':
+        return 'Bạn đã có tối đa số lịch chuyển tiền đang hoạt động. Hủy bớt lịch cũ trước.';
+      case 'INVALID_STATE_TRANSITION':
+        return 'Không thể thực hiện với trạng thái hiện tại của lệnh.';
       case 'IDEMPOTENCY_KEY_REUSED':
         return 'Yêu cầu bị trùng với một giao dịch khác. Thử lại.';
       case 'RESOURCE_BUSY':

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-/** Simulated withdrawal to a linked bank. Money leaves the wallet, so the PIN is required. */
+/** Simulated withdrawal to a linked bank. Money leaves the wallet: PIN always, OTP above the threshold. */
 public record CashOutRequest(
         @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 15, fraction = 4)
         BigDecimal amount,
@@ -20,11 +20,20 @@ public record CashOutRequest(
         String description,
 
         @NotNull @Pattern(regexp = "^\\d{6}$", message = "must be exactly 6 digits")
-        String pin) {
+        String pin,
+
+        /** Required only above app.otp.cash-out-threshold (403 OTP_REQUIRED otherwise). */
+        @Pattern(regexp = "^\\d{6}$", message = "must be exactly 6 digits")
+        String otp,
+
+        /** Optional: the fee shown to the user (GET /fees/quote). Different actual fee: 409 FEE_CHANGED. */
+        @DecimalMin(value = "0") @Digits(integer = 15, fraction = 4)
+        BigDecimal expectedFee) {
 
     /** Never print the PIN. */
     @Override
     public String toString() {
-        return "CashOutRequest[amount=%s, currency=%s, pin=******]".formatted(amount, currency);
+        return "CashOutRequest[amount=%s, currency=%s, expectedFee=%s, pin=******, otp=%s]"
+                .formatted(amount, currency, expectedFee, otp == null ? "none" : "******");
     }
 }

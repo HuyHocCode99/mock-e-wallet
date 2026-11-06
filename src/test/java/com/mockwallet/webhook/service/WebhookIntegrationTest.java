@@ -85,7 +85,8 @@ class WebhookIntegrationTest {
     @MockBean OutboxPublisher publisher;               // same mocks as the outbox tests = one shared context
     @MockBean NotificationSender notificationSender;
 
-    record Received(String path, String eventId, String timestamp, String signature, byte[] body) {
+    record Received(String path, String eventId, String timestamp, String signature, String previousSignature,
+                    byte[] body) {
     }
 
     HttpServer merchantServer;
@@ -105,7 +106,8 @@ class WebhookIntegrationTest {
             received.add(new Received(exchange.getRequestURI().getPath(),
                     exchange.getRequestHeaders().getFirst("X-Event-Id"),
                     exchange.getRequestHeaders().getFirst("X-Timestamp"),
-                    exchange.getRequestHeaders().getFirst("X-Signature"), body));
+                    exchange.getRequestHeaders().getFirst("X-Signature"),
+                    exchange.getRequestHeaders().getFirst("X-Signature-Previous"), body));
             int code = responseStatus.get();
             if (code >= 300 && code < 400) {
                 exchange.getResponseHeaders().add("Location", "http://127.0.0.1:" + merchantServer.getAddress().getPort() + "/elsewhere");
@@ -311,7 +313,7 @@ class WebhookIntegrationTest {
         assertThat(received).isEmpty();
         OutboxEvent dropped = outbox.findById(second).orElseThrow();
         assertThat(dropped.getStatus()).isEqualTo(OutboxStatus.FAILED);
-        assertThat(dropped.getLastError()).isEqualTo("Endpoint disabled or deleted");
+        assertThat(dropped.getLastError()).isEqualTo("Endpoint disabled or deleted, or owner no longer a merchant");
 
         // ...and new payments no longer create deliveries for it.
         UUID later = pay("12");
@@ -351,6 +353,13 @@ class WebhookIntegrationTest {
         assertThat(r).isNotNull();
         assertThat(MerchantSignatureVerifier.verify(newSecret, r.timestamp(), r.signature(), r.body(), Instant.now())).isTrue();
         assertThat(MerchantSignatureVerifier.verify(ep.secret(), r.timestamp(), r.signature(), r.body(), Instant.now())).isFalse();
+        // Default grace period (24 h): the old secret still verifies, through X-Signature-Previous.
+        assertThat(rotated.at("/data/endpoint/previousSecretExpiresAt").asText()).isNotBlank();
+        assertThat(MerchantSignatureVerifier.verify(ep.secret(), r.timestamp(), r.previousSignature(), r.body(), Instant.now())).isTrue();
+        assertThat(MerchantSignatureVerifier.verifyAny(ep.secret(), r.timestamp(), r.signature(), r.previousSignature(),
+                r.body(), Instant.now())).isTrue();
+        assertThat(MerchantSignatureVerifier.verifyAny(newSecret, r.timestamp(), r.signature(), r.previousSignature(),
+                r.body(), Instant.now())).isTrue();
 
         // Other merchants cannot rotate (or even see) it.
         RegisterResponse other = register("OtherShop");
@@ -360,6 +369,79 @@ class WebhookIntegrationTest {
                         .header("Authorization", "Bearer " + jwtService.issue(other.userId(), "MERCHANT").token())
                         .header("X-Idempotency-Key", key()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rotationWithoutGraceCutsTheOldSecretOffAndGraceIsBounded() throws Exception {
+        Created ep = createEndpoint();
+        String secret1 = rotate(ep.id(), 24).at("/data/secret").asText();      // ep.secret() kept 24 h
+        JsonNode second = rotate(ep.id(), 0);                                 // leaked? cut off now
+        String secret2 = second.at("/data/secret").asText();
+        assertThat(second.at("/data/endpoint/previousSecretExpiresAt").isNull()).isTrue();
+
+        webhookRow(pay("10"));
+        dispatcher.dispatchBatch(1);
+        Received r = received.poll(5, TimeUnit.SECONDS);
+        assertThat(r).isNotNull();
+        assertThat(r.previousSignature()).isNull();
+        assertThat(MerchantSignatureVerifier.verify(secret2, r.timestamp(), r.signature(), r.body(), Instant.now())).isTrue();
+        assertThat(MerchantSignatureVerifier.verifyAny(secret1, r.timestamp(), r.signature(), null, r.body(), Instant.now())).isFalse();
+
+        for (String bad : List.of("-1", "73")) {
+            mvc.perform(post("/api/v1/merchant/webhooks/{id}/rotate-secret", ep.id()).param("graceHours", bad)
+                            .header("Authorization", merchantBearer).header("X-Idempotency-Key", key()))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+    }
+
+    @Test
+    void aDisabledEndpointCanBeEnabledAgainByItsMerchant() throws Exception {
+        Created ep = createEndpoint();
+        jdbc.update("UPDATE webhook_endpoints SET is_active = FALSE, consecutive_failures = 10 WHERE id = ?", ep.id());
+        assertThat(outbox.findByAggregateId(pay("10"))).extracting(OutboxEvent::getDestination)
+                .containsExactly(OutboxDestination.RABBITMQ);   // off: nothing queued
+
+        String k = key();
+        mvc.perform(post("/api/v1/merchant/webhooks/{id}/enable", ep.id())
+                        .header("Authorization", merchantBearer).header("X-Idempotency-Key", k))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true))
+                .andExpect(jsonPath("$.data.consecutiveFailures").value(0));
+        mvc.perform(post("/api/v1/merchant/webhooks/{id}/enable", ep.id())
+                        .header("Authorization", merchantBearer).header("X-Idempotency-Key", k))
+                .andExpect(status().isOk()).andExpect(header().string("X-Idempotency-Replayed", "true"));
+
+        webhookRow(pay("11"));   // queued again
+        dispatcher.dispatchBatch(1);
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isNotNull();
+
+        // The stored URL is checked again before enabling: one pointing inside stays off.
+        jdbc.update("UPDATE webhook_endpoints SET is_active = FALSE, url = ? WHERE id = ?",
+                "http://localhost:" + merchantServer.getAddress().getPort() + "/hook", ep.id());
+        mvc.perform(post("/api/v1/merchant/webhooks/{id}/enable", ep.id())
+                        .header("Authorization", merchantBearer).header("X-Idempotency-Key", key()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WEBHOOK_URL_REJECTED"));
+        assertThat(endpoints.findById(ep.id()).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    void aMerchantDemotedToUserGetsNoMoreWebhooksUntilPromotedAgain() throws Exception {
+        createEndpoint();
+        UUID queuedBefore = webhookRow(pay("10")).getId();
+        setRole(merchant.userId(), UserRole.USER);
+
+        // Already queued: dropped at send time, the (ex-)merchant is not called.
+        dispatcher.dispatchBatch(1);
+        assertThat(received).isEmpty();
+        assertThat(outbox.findById(queuedBefore).orElseThrow().getStatus()).isEqualTo(OutboxStatus.FAILED);
+        // New payments: nothing queued at all (the endpoint itself is kept).
+        assertThat(outbox.findByAggregateId(pay("11"))).extracting(OutboxEvent::getDestination)
+                .containsExactly(OutboxDestination.RABBITMQ);
+
+        setRole(merchant.userId(), UserRole.MERCHANT);
+        webhookRow(pay("12"));
+        dispatcher.dispatchBatch(1);
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isNotNull();
     }
 
     @Test
@@ -379,6 +461,18 @@ class WebhookIntegrationTest {
     // ------------------------------------------------------------------ helpers
 
     record Created(UUID id, String secret) {
+    }
+
+    private JsonNode rotate(UUID endpointId, int graceHours) throws Exception {
+        return json(mvc.perform(post("/api/v1/merchant/webhooks/{id}/rotate-secret", endpointId)
+                        .param("graceHours", Integer.toString(graceHours))
+                        .header("Authorization", merchantBearer).header("X-Idempotency-Key", key()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private void setRole(UUID userId, UserRole role) {
+        new TransactionTemplate(txManager).executeWithoutResult(s -> users.findById(userId).orElseThrow().setRole(role));
     }
 
     private Created createEndpoint() throws Exception {

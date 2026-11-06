@@ -1,5 +1,7 @@
 package com.mockwallet.transaction.service;
 
+import com.mockwallet.infrastructure.exception.BusinessException;
+import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.transaction.entity.FeeRule;
 import com.mockwallet.transaction.entity.TransactionType;
 import com.mockwallet.transaction.repository.FeeRuleRepository;
@@ -34,5 +36,18 @@ public class FeeService {
         return new FeeCalculator.Rule(r.getId(), r.getTransactionType(), r.getCurrency(), r.getFeeType(), r.getFlatAmount(),
                 r.getPercentRate(), r.getMinAmount(), r.getMaxAmount(), r.getMinFee(), r.getMaxFee(), r.isActive(),
                 r.getEffectiveFrom(), r.getEffectiveTo());
+    }
+
+    /**
+     * Optional client precondition (Task 18 follow-up): the client shows the fee from
+     * GET /fees/quote and sends it back as expectedFee. If an admin changed the rules in between,
+     * the request is refused (409 FEE_CHANGED) instead of charging a fee the user never saw.
+     * Compared with compareTo: "10000" and "10000.0000" are the same fee.
+     */
+    public static void requireExpected(BigDecimal expectedFee, BigDecimal actualFee) {
+        if (expectedFee != null && expectedFee.compareTo(actualFee) != 0) {
+            throw new BusinessException(ErrorCode.FEE_CHANGED,
+                    "The fee is now " + actualFee.toPlainString() + ": review it and confirm again");
+        }
     }
 }

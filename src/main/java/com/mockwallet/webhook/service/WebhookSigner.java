@@ -16,6 +16,8 @@ import java.util.HexFormat;
 public final class WebhookSigner {
 
     public static final String SIGNATURE_HEADER = "X-Signature";
+    /** Same scheme with the previous secret, sent only during the grace period after a rotation. */
+    public static final String PREVIOUS_SIGNATURE_HEADER = "X-Signature-Previous";
     public static final String TIMESTAMP_HEADER = "X-Timestamp";
     public static final String EVENT_ID_HEADER = "X-Event-Id";
     static final String SECRET_PREFIX = "whsec_";
