@@ -3,13 +3,21 @@ package com.mockwallet.auth.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * {@code @DynamicUpdate}: an UPDATE writes only the columns that changed. Without it Hibernate
+ * rewrote the whole row, so locking a user could silently restore an old pin_hash, and a PIN
+ * change could restore status ACTIVE (Task 20, F1). Writers also lock the row (findByIdForUpdate)
+ * or use a conditional UPDATE (PIN), so concurrent changes are serialized, not merged blindly.
+ */
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 @Getter
 @Setter
 @Builder

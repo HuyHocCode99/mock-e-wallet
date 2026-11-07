@@ -116,10 +116,18 @@ class AdminOutboxApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.FAILED.RABBITMQ").isNumber());
 
-        mvc.perform(post("/api/v1/admin/outbox/requeue-failed")
-                        .header("Authorization", adminBearer).header("X-Idempotency-Key", UUID.randomUUID().toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.requeued").isNumber());
+        // At most 1000 rows per call, oldest first. The shared test DB can hold a larger FAILED backlog
+        // (it only grows), and this row is the newest: call again until the backlog reaches it.
+        int calls = 0;
+        int requeued;
+        do {
+            String body = mvc.perform(post("/api/v1/admin/outbox/requeue-failed")
+                            .header("Authorization", adminBearer).header("X-Idempotency-Key", UUID.randomUUID().toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.requeued").isNumber())
+                    .andReturn().getResponse().getContentAsString();
+            requeued = com.jayway.jsonpath.JsonPath.read(body, "$.data.requeued");
+        } while (outbox.findById(id).orElseThrow().getStatus() == OutboxStatus.FAILED && requeued == 1000 && ++calls < 20);
         assertThat(outbox.findById(id).orElseThrow().getStatus()).isEqualTo(OutboxStatus.PENDING);
     }
 

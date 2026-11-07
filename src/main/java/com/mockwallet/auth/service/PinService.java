@@ -48,9 +48,18 @@ public class PinService implements PinVerifier {
             }
         }
 
+        String seenHash = user.getPinHash();
         String newHash = passwordEncoder.encode(newPin); // CPU work, outside any transaction
-        transactionOperations.executeWithoutResult(status ->
-                userRepository.findById(userId).ifPresent(u -> u.setPinHash(newHash)));
+        // Compare-and-set: only if nobody changed the PIN (or locked the account) since we read and
+        // verified it, ~2 BCrypt rounds ago. A blind write here could replace a PIN set meanwhile
+        // without knowing it (Task 20, F3).
+        Integer updated = transactionOperations.execute(status ->
+                userRepository.updatePinHashIfUnchanged(userId, seenHash, newHash));
+        if (updated == null || updated == 0) {
+            loadActiveUser(userId);   // locked meanwhile -> ACCOUNT_NOT_ACTIVE (403)
+            throw new BusinessException(ErrorCode.DATA_CONFLICT,
+                    "The PIN was changed by another request meanwhile: try again");
+        }
     }
 
     /** Used before money moves (see TransferFacade). Not transactional, see class doc. */
@@ -66,12 +75,11 @@ public class PinService implements PinVerifier {
         checkPin(user, pin);
     }
 
-    /** Limit check (429, or 503 if Redis is down) BEFORE BCrypt; count wrong PINs; reset on success. */
+    /** Attempt counted BEFORE BCrypt (429 beyond the limit, 503 if Redis is down); reset on success. */
     private void checkPin(User user, String pin) {
-        attemptGuard.checkAllowed(user.getId());
+        attemptGuard.beginAttempt(user.getId());
         if (!passwordEncoder.matches(pin, user.getPinHash())) {
-            attemptGuard.recordFailure(user.getId());
-            throw InvalidPinException.incorrect();
+            throw InvalidPinException.incorrect();   // already counted
         }
         attemptGuard.recordSuccess(user.getId());
     }

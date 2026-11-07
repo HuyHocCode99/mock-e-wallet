@@ -65,6 +65,7 @@ public class MerchantWebhookService {
         if (stored.isPresent()) {
             return new IdempotentResponse(stored.get().status(), stored.get().body(), true);
         }
+        repository.lockQuota("webhook-quota:" + merchantId);   // parallel creates count one after another (F4)
         if (repository.countByUserId(merchantId) >= properties.maxEndpointsPerMerchant()) {
             throw new BusinessException(ErrorCode.WEBHOOK_LIMIT_REACHED,
                     "At most " + properties.maxEndpointsPerMerchant() + " webhook endpoints per merchant");

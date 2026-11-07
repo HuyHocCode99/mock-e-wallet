@@ -61,4 +61,11 @@ public interface WebhookEndpointRepository extends JpaRepository<WebhookEndpoint
             RETURNING consecutive_failures
             """, nativeQuery = true)
     List<Integer> recordFailure(@Param("id") UUID id, @Param("threshold") int threshold);
+
+    /**
+     * Transaction-scoped advisory lock on a string key (Task 20, F4): serializes "count, then insert"
+     * quota checks of ONE owner without locking any row; released automatically at commit/rollback.
+     */
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(:key, 0))", nativeQuery = true)
+    int lockQuota(@Param("key") String key);
 }

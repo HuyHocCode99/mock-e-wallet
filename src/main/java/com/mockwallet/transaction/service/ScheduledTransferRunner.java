@@ -6,7 +6,7 @@ import com.mockwallet.transaction.repository.ScheduledTransferRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -77,7 +77,7 @@ public class ScheduledTransferRunner {
             } else {
                 log.debug("Scheduled transfer {} run {}: {}", d.scheduleId(), d.runAt(), outcome);
             }
-        } catch (RetryableBusinessException | PessimisticLockingFailureException e) {
+        } catch (RetryableBusinessException | ConcurrencyFailureException e) {
             // Busy (lock timeout, pool exhausted): transient. Nothing recorded, still due: next poll retries.
             log.info("Scheduled transfer {} busy, retried at the next poll: {}", d.scheduleId(), e.getClass().getSimpleName());
         } catch (BusinessException e) {

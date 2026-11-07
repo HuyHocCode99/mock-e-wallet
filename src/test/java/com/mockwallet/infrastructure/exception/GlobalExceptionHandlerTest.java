@@ -39,4 +39,17 @@ class GlobalExceptionHandlerTest {
         assertThat(res.getBody().getProperties()).containsEntry("code", "SERVICE_BUSY");
         assertThat(res.getBody().toString()).doesNotContain("HikariPool");
     }
+
+    /** Task 20, F5: a stale @Version write is a retryable 409, not a 500. */
+    @Test
+    void optimisticLockConflictIs409ResourceBusy() {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/transfers");
+        var ex = new org.springframework.orm.ObjectOptimisticLockingFailureException("com.mockwallet.wallet.entity.Wallet", "id-1");
+
+        ResponseEntity<ProblemDetail> res = handler.handleOptimisticLock(ex, req);
+
+        assertThat(res.getStatusCode().value()).isEqualTo(409);
+        assertThat(res.getBody().getProperties()).containsEntry("code", "RESOURCE_BUSY");
+        assertThat(res.getBody().toString()).doesNotContain("Wallet", "id-1");
+    }
 }

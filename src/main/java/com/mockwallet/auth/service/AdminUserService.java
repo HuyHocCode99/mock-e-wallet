@@ -73,7 +73,8 @@ public class AdminUserService {
         String hash = RequestHasher.sha256Hex(String.join("|", "USER_STATUS", targetId.toString(), newStatus.name(),
                 Objects.toString(reason, "")));
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
-            User u = userRepository.findById(targetId).orElseThrow(() -> new NotFoundException("User not found"));
+            // FOR UPDATE: serialized with any other writer of this user (F1); then only changed columns are written.
+            User u = userRepository.findByIdForUpdate(targetId).orElseThrow(() -> new NotFoundException("User not found"));
             if (u.getStatus() == UserStatus.CLOSED) {
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "Closed accounts cannot be locked or unlocked");
             }
@@ -101,7 +102,8 @@ public class AdminUserService {
         String hash = RequestHasher.sha256Hex(String.join("|", "USER_ROLE", targetId.toString(), newRole.name(),
                 Objects.toString(reason, "")));
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
-            User u = userRepository.findById(targetId).orElseThrow(() -> new NotFoundException("User not found"));
+            // FOR UPDATE: serialized with any other writer of this user (F1); then only changed columns are written.
+            User u = userRepository.findByIdForUpdate(targetId).orElseThrow(() -> new NotFoundException("User not found"));
             if (u.getRole() == UserRole.ADMIN) {
                 throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "The role of an administrator cannot be changed");
             }

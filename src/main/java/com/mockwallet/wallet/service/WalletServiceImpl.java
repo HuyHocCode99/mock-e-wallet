@@ -10,6 +10,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.springframework.dao.DataAccessException;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
+import org.hibernate.persister.entity.EntityPersister;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,12 +98,44 @@ class WalletServiceImpl implements WalletService {
         List<UUID> ordered = walletIds.stream().distinct().sorted(LOCK_ORDER).toList();
         Map<UUID, WalletSnapshot> result = new LinkedHashMap<>();
         for (UUID id : ordered) {
-            Wallet w = walletRepository.findByIdForUpdate(id)
-                    .orElseThrow(() -> new WalletNotFoundException("Wallet not found: " + id));
+            Wallet w = lockFresh(id);
             result.put(id, new WalletSnapshot(w.getId(), w.getUserId(), w.getCurrency(),
                     w.getStatus(), w.getBalance()));
         }
         return result;
+    }
+
+    /**
+     * Locks the row and returns its NEWEST state (Task 20, F5).
+     * <ul>
+     *   <li>Normal case (wallet not loaded yet in this transaction): one "SELECT ... FOR UPDATE".</li>
+     *   <li>Wallet already loaded earlier, unlocked: a lock query would keep Hibernate's in-memory
+     *       copy (or fail on the @Version check if the row changed meanwhile). refresh(PESSIMISTIC_WRITE)
+     *       instead locks AND reloads in one statement. Pending changes on that copy would be
+     *       discarded, which is fine: a wallet is never modified before it is locked (requireLocked).</li>
+     * </ul>
+     */
+    private Wallet lockFresh(UUID id) {
+        Object managed = managedWallet(id);
+        if (managed == null) {
+            return walletRepository.findByIdForUpdate(id)
+                    .orElseThrow(() -> new WalletNotFoundException("Wallet not found: " + id));
+        }
+        try {
+            entityManager.refresh(managed, LockModeType.PESSIMISTIC_WRITE);
+        } catch (RuntimeException e) {
+            // Same translation the repository gets: lock timeout -> PessimisticLockingFailureException (409).
+            DataAccessException translated = EntityManagerFactoryUtils.convertJpaAccessExceptionIfPossible(e);
+            throw translated != null ? translated : e;
+        }
+        return (Wallet) managed;
+    }
+
+    /** The Wallet instance already in the persistence context, or null. Hibernate SPI, no SQL. */
+    private Object managedWallet(UUID walletId) {
+        SharedSessionContractImplementor session = entityManager.unwrap(SharedSessionContractImplementor.class);
+        EntityPersister persister = session.getFactory().getMappingMetamodel().getEntityDescriptor(Wallet.class);
+        return session.getPersistenceContextInternal().getEntity(session.generateEntityKey(walletId, persister));
     }
 
     @Override

@@ -107,6 +107,8 @@ class ApiError implements Exception {
         return 'Mã QR không hợp lệ hoặc đã bị chỉnh sửa.';
       case 'QR_EXPIRED':
         return 'Mã QR có số tiền này đã hết hạn. Nhờ người nhận tạo mã mới.';
+      case 'DATA_CONFLICT':
+        return 'Dữ liệu vừa được thay đổi ở nơi khác (ví dụ mã PIN đã được đổi). Kiểm tra lại rồi thử lại.';
       case 'FEE_CHANGED':
         return 'Phí giao dịch vừa thay đổi. Xem lại phí mới rồi xác nhận lại.';
       case 'SCHEDULE_LIMIT_REACHED':

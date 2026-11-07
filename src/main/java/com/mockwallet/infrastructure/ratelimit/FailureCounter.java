@@ -63,6 +63,29 @@ public class FailureCounter {
         }
     }
 
+    /** Outcome of {@link #attempt}: count includes this attempt; allowed = count <= limit. */
+    public record Attempt(long count, Duration retryAfter, boolean allowed) {
+    }
+
+    /**
+     * Counts one ATTEMPT before it is checked (Task 20, F2), with the same TTL rules as a failure.
+     * Counting first makes the limit hold under concurrency: of N simultaneous guesses only the
+     * first {@code limit} get a count <= limit and are checked; the others are refused at once.
+     * (Checking first and counting failures afterwards let all N pass a "count < limit" read.)
+     * The caller resets the key on success.
+     */
+    public Attempt attempt(String key, int limit, Duration window, Duration lock) {
+        try {
+            List<?> result = redis.execute(RECORD_FAILURE, List.of(key),
+                    String.valueOf(window.toMillis()), String.valueOf(limit), String.valueOf(lock.toMillis()));
+            long count = result == null || result.isEmpty() ? 0 : ((Number) result.get(0)).longValue();
+            long ttl = result == null || result.size() < 2 ? 0 : ((Number) result.get(1)).longValue();
+            return new Attempt(count, Duration.ofMillis(Math.max(ttl, 1)), count <= limit);
+        } catch (DataAccessException e) {
+            throw new RateLimiterUnavailableException(e);
+        }
+    }
+
     public void reset(String key) {
         try {
             redis.delete(key);

@@ -27,6 +27,7 @@ import com.mockwallet.wallet.exception.WalletNotActiveException;
 import com.mockwallet.wallet.service.WalletService;
 import com.mockwallet.wallet.service.WalletSnapshot;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,7 @@ import java.util.*;
  * transaction), then all wallets via lockInOrder (global UUID order). Transfers never lock
  * transaction rows, so no lock cycle is possible.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReversalService {
@@ -128,9 +130,11 @@ public class ReversalService {
             WalletSnapshot w = locked.get(e.getKey());
             BigDecimal after = w.balance().add(e.getValue());
             if (w.userId() != null && after.signum() < 0) {
+                // Amounts go to the log only: an API detail never carries a balance (Task 20, F6).
+                log.warn("Reversal of {} refused: wallet {} holds {} but needs {}", originalId, w.id(),
+                        w.balance().toPlainString(), e.getValue().negate().toPlainString());
                 throw new BusinessException(ErrorCode.REVERSAL_INSUFFICIENT_FUNDS,
-                        "Wallet %s holds %s but the reversal needs %s"
-                                .formatted(w.id(), w.balance().toPlainString(), e.getValue().negate().toPlainString()));
+                        "Wallet " + w.id() + " no longer holds the money this transaction gave it");
             }
         }
 

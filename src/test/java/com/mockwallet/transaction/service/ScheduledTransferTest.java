@@ -60,6 +60,7 @@ class ScheduledTransferTest {
     @Autowired ScheduledRunExecutor executor;
     @Autowired ScheduledTransferRepository schedules;
     @Autowired ScheduleProperties properties;
+    @Autowired ScheduledTransferService scheduledTransferService;
     @Autowired CashService cashService;
     @Autowired RegistrationService registrationService;
     @Autowired PinService pinService;
@@ -141,6 +142,31 @@ class ScheduledTransferTest {
         assertThat(after.getRunCount()).isZero();
         assertThat(transactionsOf(s)).isZero();
         assertThat(balance(alice)).isEqualByComparingTo("1000");
+    }
+
+    /**
+     * Task 20, F4: quota "count, then insert" under concurrency. The per-user advisory lock makes the
+     * creates count one after another: exactly max-active-per-user are created, the rest refused.
+     */
+    @Test
+    void parallelCreatesNeverExceedTheQuota() throws Exception {
+        int max = properties.maxActivePerUser();
+        Instant runAt = Instant.now().plus(2, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+
+        List<String> outcomes = inParallel(max + 5, () -> {
+            try {
+                scheduledTransferService.create(alice.userId(), new com.mockwallet.transaction.dto.CreateScheduleRequest(
+                        bob.phone(), new BigDecimal("10"), null, "ONCE", runAt, null, null, null, "quota", "000000", null), key());
+                return "CREATED";
+            } catch (com.mockwallet.infrastructure.exception.BusinessException e) {
+                return e.getErrorCode().name();
+            }
+        });
+
+        assertThat(outcomes).filteredOn("CREATED"::equals).hasSize(max);
+        assertThat(outcomes).filteredOn("SCHEDULE_LIMIT_REACHED"::equals).hasSize(5);
+        assertThat(schedules.countByUserIdAndStatusIn(alice.userId(), List.of(ScheduleStatus.ACTIVE, ScheduleStatus.PAUSED)))
+                .isEqualTo(max);
     }
 
     // ------------------------------------------------------------------ several instances

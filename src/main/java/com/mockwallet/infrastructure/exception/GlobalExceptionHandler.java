@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
@@ -94,6 +95,16 @@ public class GlobalExceptionHandler {
 
     // No free DB connection within hikari connection-timeout (pool exhausted under load).
     // A capacity problem, not a bug: 503 + Retry-After instead of a generic 500.
+    /**
+     * A row changed under an entity that was read without a lock (@Version mismatch at flush).
+     * Like a lock timeout: nothing was written (rollback), the client retries with the same key.
+     */
+    @ExceptionHandler({OptimisticLockingFailureException.class, jakarta.persistence.OptimisticLockException.class})
+    public ResponseEntity<ProblemDetail> handleOptimisticLock(Exception ex, HttpServletRequest req) {
+        log.warn("Concurrent update conflict on {}: {}", req.getRequestURI(), ex.getClass().getSimpleName());
+        return respond(Problems.of(ErrorCode.RESOURCE_BUSY, ErrorCode.RESOURCE_BUSY.getDefaultMessage(), req.getRequestURI()));
+    }
+
     @ExceptionHandler(CannotCreateTransactionException.class)
     public ResponseEntity<ProblemDetail> handleNoConnection(CannotCreateTransactionException ex, HttpServletRequest req) {
         log.warn("No database connection available on {}", req.getRequestURI());

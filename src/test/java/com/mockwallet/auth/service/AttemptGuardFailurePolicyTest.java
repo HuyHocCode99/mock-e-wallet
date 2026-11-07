@@ -28,6 +28,7 @@ class AttemptGuardFailurePolicyTest {
         RateLimiterUnavailableException down = new RateLimiterUnavailableException(new RuntimeException("connection refused"));
         when(downCounter.lockedFor(anyString(), anyInt())).thenThrow(down);
         when(downCounter.recordFailure(anyString(), anyInt(), any(), any())).thenThrow(down);
+        when(downCounter.attempt(anyString(), anyInt(), any(), any())).thenThrow(down);
     }
 
     @Test
@@ -40,7 +41,7 @@ class AttemptGuardFailurePolicyTest {
     @Test
     void pinFailsClosedWith503WhenRedisIsDown() {
         PinAttemptGuard guard = new PinAttemptGuard(downCounter, props);
-        assertThatThrownBy(() -> guard.checkAllowed(UUID.randomUUID()))
+        assertThatThrownBy(() -> guard.beginAttempt(UUID.randomUUID()))
                 .isInstanceOf(RetryableBusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SECURITY_CHECK_UNAVAILABLE);
     }

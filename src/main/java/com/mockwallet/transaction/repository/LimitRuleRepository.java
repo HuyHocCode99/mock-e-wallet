@@ -2,12 +2,15 @@ package com.mockwallet.transaction.repository;
 
 import com.mockwallet.transaction.entity.LimitRule;
 import com.mockwallet.transaction.entity.LimitType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface LimitRuleRepository extends JpaRepository<LimitRule, UUID> {
@@ -40,4 +43,9 @@ public interface LimitRuleRepository extends JpaRepository<LimitRule, UUID> {
     boolean activeSlotTaken(@Param("userId") UUID userId, @Param("type") String transactionType,
                             @Param("limitType") LimitType limitType, @Param("currency") String currency,
                             @Param("excludeId") UUID excludeId);
+
+    /** Admin edits lock the rule row: two admins editing it at once are serialized (Task 20, F7). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from LimitRule r where r.id = :id")
+    Optional<LimitRule> findByIdForUpdate(@Param("id") UUID id);
 }

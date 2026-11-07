@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.*;
+import com.mockwallet.infrastructure.exception.ErrorCode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -84,6 +85,7 @@ class OtpAndQrTest {
     @Autowired PinService pinService;
     @Autowired CashService cashService;
     @Autowired TransferFacade transferFacade;
+    @Autowired com.mockwallet.auth.otp.OtpVerifier otpVerifier;
     @Autowired WalletRepository wallets;
     @Autowired JwtService jwt;
 
@@ -217,6 +219,48 @@ class OtpAndQrTest {
             pool.shutdownNow();
         }
         assertThat(balance(bob)).isEqualByComparingTo("150");
+    }
+
+    /**
+     * Task 20, F2: 20 wrong codes at the same time. Each guess is counted BEFORE the comparison, so
+     * at most 5 are compared (OTP_INVALID); the rest are refused (TOO_MANY_ATTEMPTS) or find the code
+     * already discarded after the 5th failure (OTP_EXPIRED). The real code is unusable afterwards.
+     */
+    @Test
+    void parallelWrongOtpGuessesAreComparedAtMostFiveTimes() throws Exception {
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        String context = com.mockwallet.auth.otp.OtpVerifier.transferContext(bob.phone(), new BigDecimal("150"));
+
+        java.util.List<ErrorCode> codes = new java.util.ArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(20);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            java.util.List<Future<ErrorCode>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        otpVerifier.verifyAndConsume(alice.userId(), com.mockwallet.auth.otp.OtpPurpose.TRANSFER, context, wrong, key());
+                        return null;
+                    } catch (com.mockwallet.infrastructure.exception.BusinessException e) {
+                        return e.getErrorCode();
+                    }
+                }));
+            }
+            start.countDown();
+            for (Future<ErrorCode> f : futures) {
+                codes.add(f.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(codes).filteredOn(ErrorCode.OTP_INVALID::equals).hasSize(5);
+        assertThat(codes).doesNotContainNull()
+                .allMatch(c -> c == ErrorCode.OTP_INVALID || c == ErrorCode.TOO_MANY_ATTEMPTS || c == ErrorCode.OTP_EXPIRED);
+        transfer(key(), "150", PIN, code).andExpect(status().is4xxClientError());   // the real code is gone too
     }
 
     // ------------------------------------------------------------------ OTP for large withdrawals

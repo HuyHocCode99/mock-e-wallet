@@ -75,7 +75,7 @@ public class AdminRuleService {
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse updateFeeRule(UUID adminId, UUID id, FeeRuleRequest req, String key) {
         return execute(adminId, key, "FEE_RULE_UPDATE|" + id, req, 200, () -> {
-            FeeRule rule = feeRules.findById(id).orElseThrow(() -> new NotFoundException("Fee rule not found"));
+            FeeRule rule = feeRules.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Fee rule not found"));
             FeeRuleView before = FeeRuleView.of(rule);
             apply(rule, req);
             FeeRuleView after = FeeRuleView.of(feeRules.saveAndFlush(rule));
@@ -145,7 +145,7 @@ public class AdminRuleService {
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse updateLimitRule(UUID adminId, UUID id, LimitRuleRequest req, String key) {
         return execute(adminId, key, "LIMIT_RULE_UPDATE|" + id, req, 200, () -> {
-            LimitRule rule = limitRules.findById(id).orElseThrow(() -> new NotFoundException("Limit rule not found"));
+            LimitRule rule = limitRules.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("Limit rule not found"));
             if (req.userId() != null && !req.userId().equals(rule.getUserId())) {
                 throw invalid("userId of a limit rule cannot be changed (create a new rule instead)");
             }

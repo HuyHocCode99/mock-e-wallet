@@ -19,11 +19,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,9 +53,21 @@ class PinServiceTest {
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
     }
 
+    /** Behaves like the SQL compare-and-set: writes only if the hash is still the one the service read. */
+    private void compareAndSetLikeTheDatabase() {
+        when(userRepository.updatePinHashIfUnchanged(eq(user.getId()), any(), anyString())).thenAnswer(inv -> {
+            if (!Objects.equals(inv.getArgument(1), user.getPinHash()) || user.getStatus() != UserStatus.ACTIVE) {
+                return 0;
+            }
+            user.setPinHash(inv.getArgument(2));
+            return 1;
+        });
+    }
+
     @Test
     void firstPinIsStoredAsBcryptHashNotPlainText() {
         userExists();
+        compareAndSetLikeTheDatabase();
         service.setPin(user.getId(), null, "482915");
 
         assertThat(user.getPinHash()).startsWith("$2a$").doesNotContain("482915");
@@ -77,7 +93,8 @@ class PinServiceTest {
                 .isInstanceOf(InvalidPinException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_PIN);
         assertThat(user.getPinHash()).isEqualTo(oldHash);
-        verify(attemptGuard).recordFailure(user.getId()); // change-PIN shares the PIN limiter
+        verify(attemptGuard).beginAttempt(user.getId()); // change-PIN shares the PIN limiter (counted before BCrypt)
+        verify(attemptGuard, never()).recordSuccess(any());
     }
 
     @Test
@@ -85,9 +102,8 @@ class PinServiceTest {
         user.setPinHash(encoder.encode("482915"));
         userExists();
         service.verify(user.getId(), "482915");
-        verify(attemptGuard).checkAllowed(user.getId());
+        verify(attemptGuard).beginAttempt(user.getId());
         verify(attemptGuard).recordSuccess(user.getId());
-        verify(attemptGuard, never()).recordFailure(any());
     }
 
     @Test
@@ -97,7 +113,7 @@ class PinServiceTest {
         user.setPinHash(encoder.encode("482915"));
         userExists();
         org.mockito.Mockito.doThrow(RetryableBusinessException.tooManyAttempts(Duration.ofMinutes(30)))
-                .when(attemptGuard).checkAllowed(user.getId());
+                .when(attemptGuard).beginAttempt(user.getId());
 
         assertThatThrownBy(() -> service.verify(user.getId(), "482915"))
                 .isInstanceOf(RetryableBusinessException.class)
@@ -109,6 +125,7 @@ class PinServiceTest {
     void correctCurrentPinChangesPin() {
         user.setPinHash(encoder.encode("482915"));
         userExists();
+        compareAndSetLikeTheDatabase();
 
         service.setPin(user.getId(), "482915", "730264");
 
@@ -139,5 +156,38 @@ class PinServiceTest {
         assertThatThrownBy(() -> service.setPin(user.getId(), null, "482915"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.ACCOUNT_NOT_ACTIVE);
+    }
+
+    /** F3: another session set a PIN while this request was hashing: refused, never overwritten. */
+    @Test
+    void pinSetElsewhereMeanwhileIsAConflictNotAnOverwrite() {
+        userExists();
+        String setMeanwhile = encoder.encode("730264");
+        when(userRepository.updatePinHashIfUnchanged(eq(user.getId()), isNull(), anyString())).thenAnswer(inv -> {
+            user.setPinHash(setMeanwhile);   // the other request committed first
+            return 0;
+        });
+
+        assertThatThrownBy(() -> service.setPin(user.getId(), null, "482915"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.DATA_CONFLICT);
+        assertThat(user.getPinHash()).isEqualTo(setMeanwhile);
+    }
+
+    /** F1/F3: an admin locked the account while this request was hashing: the PIN is not written. */
+    @Test
+    void accountLockedMeanwhileRefusesThePinChange() {
+        user.setPinHash(encoder.encode("482915"));
+        String before = user.getPinHash();
+        userExists();
+        when(userRepository.updatePinHashIfUnchanged(eq(user.getId()), eq(before), anyString())).thenAnswer(inv -> {
+            user.setStatus(UserStatus.LOCKED);   // the admin committed first
+            return 0;
+        });
+
+        assertThatThrownBy(() -> service.setPin(user.getId(), "482915", "730264"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ACCOUNT_NOT_ACTIVE);
+        assertThat(user.getPinHash()).isEqualTo(before);
     }
 }

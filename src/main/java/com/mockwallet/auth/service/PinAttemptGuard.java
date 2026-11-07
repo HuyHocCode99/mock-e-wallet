@@ -11,7 +11,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * 5 wrong PINs lock PIN checks for that user for 30 minutes; a correct PIN clears the count.
+ * At most 5 PIN attempts per user per 30 minutes; a correct PIN clears the count.
  * Shared by transfer PIN checks AND "change PIN" (current PIN), so neither is a free oracle.
  * Redis down: FAIL CLOSED (503). The PIN is the last guard before money moves, and
  * ~40 minutes of unlimited guessing is enough to find a 6-digit PIN.
@@ -28,28 +28,26 @@ class PinAttemptGuard {
         this.limits = properties.pin();
     }
 
-    void checkAllowed(UUID userId) {
-        Duration wait;
+    /**
+     * Counts this PIN attempt BEFORE BCrypt and refuses it beyond the limit (429 + Retry-After).
+     * Counting first (not "check, verify, then count the failure") keeps the limit under
+     * concurrency: 100 parallel wrong PINs get exactly 5 BCrypt checks, not 100 (Task 20, F2).
+     * Redis down: fail closed (503).
+     */
+    void beginAttempt(UUID userId) {
+        FailureCounter.Attempt attempt;
         try {
-            wait = counter.lockedFor(key(userId), limits.maxFailures());
+            attempt = counter.attempt(key(userId), limits.maxFailures(), limits.lock(), limits.lock());
         } catch (RateLimiterUnavailableException e) {
             log.error("PIN rate limiter unavailable, failing closed");
             throw RetryableBusinessException.securityCheckUnavailable();
         }
-        if (!wait.isZero()) {
-            throw RetryableBusinessException.tooManyAttempts(wait);
+        if (!attempt.allowed()) {
+            throw RetryableBusinessException.tooManyAttempts(attempt.retryAfter());
         }
     }
 
-    void recordFailure(UUID userId) {
-        try {
-            counter.recordFailure(key(userId), limits.maxFailures(), limits.lock(), limits.lock());
-        } catch (RateLimiterUnavailableException e) {
-            // The request fails anyway (wrong PIN); the check above already fails closed.
-            log.error("PIN rate limiter unavailable, failure not counted");
-        }
-    }
-
+    /** A correct PIN clears the count (the attempt itself was counted by beginAttempt). */
     void recordSuccess(UUID userId) {
         try {
             counter.reset(key(userId));

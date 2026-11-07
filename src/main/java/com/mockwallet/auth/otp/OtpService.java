@@ -121,11 +121,16 @@ public class OtpService implements OtpVerifier {
                 throw new BusinessException(ErrorCode.OTP_ALREADY_USED);
             }
 
+            // Count this guess BEFORE comparing (Task 20, F2): of N parallel guesses only the first
+            // max-failures are compared, the rest are refused, so the limit holds under concurrency.
+            FailureCounter.Attempt attempt = counter.attempt(failuresKey(userId), props.maxFailures(), props.lock(), props.lock());
+            if (!attempt.allowed()) {
+                throw RetryableBusinessException.tooManyAttempts(attempt.retryAfter());
+            }
             String candidate = code != null && SIX_DIGITS.matcher(code).matches()
                     ? digest(userId, purpose, context, code) : "";
             if (!SecretKeys.constantTimeEquals(candidate, stored)) {
-                long failures = counter.recordFailure(failuresKey(userId), props.maxFailures(), props.lock(), props.lock());
-                if (failures >= props.maxFailures()) {
+                if (attempt.count() >= props.maxFailures()) {
                     redis.delete(key); // locked out: the pending code is gone, a new one is needed later
                 }
                 throw new BusinessException(ErrorCode.OTP_INVALID);

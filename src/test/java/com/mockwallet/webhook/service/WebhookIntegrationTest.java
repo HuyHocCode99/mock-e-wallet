@@ -79,6 +79,7 @@ class WebhookIntegrationTest {
     @Autowired OutboxEventRepository outbox;
     @Autowired WebhookEndpointRepository endpoints;
     @Autowired WebhookDispatcher dispatcher;
+    @Autowired MerchantWebhookService webhookService;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txManager;
 
@@ -442,6 +443,39 @@ class WebhookIntegrationTest {
         webhookRow(pay("12"));
         dispatcher.dispatchBatch(1);
         assertThat(received.poll(5, TimeUnit.SECONDS)).isNotNull();
+    }
+
+    /** Task 20, F4: 10 creates at once for a merchant limited to 5: exactly 5 endpoints exist. */
+    @Test
+    void parallelEndpointCreatesNeverExceedTheQuota() throws Exception {
+        java.net.URI uri = java.net.URI.create(hookUrl);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(10);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        List<String> outcomes = new java.util.ArrayList<>();
+        try {
+            List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        webhookService.create(merchant.userId(), uri, key());
+                        return "CREATED";
+                    } catch (com.mockwallet.infrastructure.exception.BusinessException e) {
+                        return e.getErrorCode().name();
+                    }
+                }));
+            }
+            start.countDown();
+            for (java.util.concurrent.Future<String> f : futures) {
+                outcomes.add(f.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(outcomes).filteredOn("CREATED"::equals).hasSize(5);
+        assertThat(outcomes).filteredOn("WEBHOOK_LIMIT_REACHED"::equals).hasSize(5);
+        assertThat(endpoints.countByUserId(merchant.userId())).isEqualTo(5);
     }
 
     @Test

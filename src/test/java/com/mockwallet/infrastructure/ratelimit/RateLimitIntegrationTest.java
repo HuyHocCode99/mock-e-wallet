@@ -144,6 +144,21 @@ class RateLimitIntegrationTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.TOO_MANY_ATTEMPTS);
     }
 
+    /**
+     * Task 20, F2: 20 wrong PINs at the same time. Attempts are counted BEFORE BCrypt, so exactly
+     * 5 are checked (INVALID_PIN) and 15 refused at once (TOO_MANY_ATTEMPTS). Before the fix all 20
+     * read "0 failures" and were all checked.
+     */
+    @Test
+    void parallelWrongPinsAreCheckedAtMostFiveTimes() throws Exception {
+        java.util.List<ErrorCode> codes = inParallel(20, () -> pinService.verify(user.userId(), "730264"));
+
+        assertThat(codes).filteredOn(ErrorCode.INVALID_PIN::equals).hasSize(5);
+        assertThat(codes).filteredOn(ErrorCode.TOO_MANY_ATTEMPTS::equals).hasSize(15);
+        assertThatThrownBy(() -> pinService.verify(user.userId(), PIN))   // even the right PIN waits now
+                .extracting("errorCode").isEqualTo(ErrorCode.TOO_MANY_ATTEMPTS);
+    }
+
     @Test
     void correctPinResetsTheCounter() {
         for (int i = 0; i < 4; i++) {
@@ -183,5 +198,33 @@ class RateLimitIntegrationTest {
                         .content("{\"receiverPhone\":\"0912345678\",\"amount\":1,\"pin\":\"%s\"}".formatted(PIN)))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
+    }
+
+    /** Runs the call n times at once (one start signal) and returns the error code of each (null = success). */
+    private static java.util.List<ErrorCode> inParallel(int n, Runnable call) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            java.util.List<java.util.concurrent.Future<ErrorCode>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        call.run();
+                        return null;
+                    } catch (com.mockwallet.infrastructure.exception.BusinessException e) {
+                        return e.getErrorCode();
+                    }
+                }));
+            }
+            start.countDown();
+            java.util.List<ErrorCode> codes = new java.util.ArrayList<>();
+            for (java.util.concurrent.Future<ErrorCode> f : futures) {
+                codes.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            return codes;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

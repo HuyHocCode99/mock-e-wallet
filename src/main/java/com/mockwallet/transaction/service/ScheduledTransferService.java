@@ -100,6 +100,8 @@ public class ScheduledTransferService {
             if (receiverId.equals(userId)) {
                 throw new InvalidTransferException("Cannot transfer to yourself");
             }
+            // Parallel creates of this user wait here, so each one counts the others' committed rows.
+            repository.lockQuota("sched-quota:" + userId);
             if (repository.countByUserIdAndStatusIn(userId, List.of(ScheduleStatus.ACTIVE, ScheduleStatus.PAUSED))
                     >= properties.maxActivePerUser()) {
                 throw new BusinessException(ErrorCode.SCHEDULE_LIMIT_REACHED,

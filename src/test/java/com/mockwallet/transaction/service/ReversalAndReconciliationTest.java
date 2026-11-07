@@ -180,6 +180,9 @@ class ReversalAndReconciliationTest {
         assertThatThrownBy(() -> reversalService.reverse(admin.userId(), txId, "too late", key()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.REVERSAL_INSUFFICIENT_FUNDS);
+        // F6: the message is the API detail, so it names the wallet but never an amount or balance
+        assertThatThrownBy(() -> reversalService.reverse(admin.userId(), txId, "too late", key()))
+                .hasMessageNotContaining("50.0000").hasMessageNotContaining("200.0000").hasMessageContaining("Wallet ");
 
         assertThat(transactions.findById(txId).orElseThrow().getStatus()).isEqualTo(TransactionStatus.COMPLETED);
         assertThat(balance(bob)).isEqualByComparingTo("50");
