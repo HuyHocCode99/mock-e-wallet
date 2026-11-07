@@ -66,6 +66,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Container probes: status only (show-details: never); no other actuator endpoint exists.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         // Layer 1 of 3 for admin APIs (by URL). Layers 2 and 3: @PreAuthorize(AdminAccess.EXPRESSION)
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Same 3 layers for merchant APIs (MerchantOnly.EXPRESSION re-checks the DB)

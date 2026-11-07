@@ -4,10 +4,43 @@ server:
   # has the proxy's IP and the phone+IP login limit becomes useless. Keep "none" WITHOUT a proxy: a
   # client could then send X-Forwarded-For itself and pick any IP to dodge rate limits.
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  # docker stop sends SIGTERM: stop accepting requests, let in-flight ones (and their transactions)
+  # finish within spring.lifecycle.timeout-per-shutdown-phase, then exit. Readiness turns
+  # OUT_OF_SERVICE first, so a load balancer stops routing here before the port closes.
+  shutdown: graceful
+
+# Actuator (Task 21): ONLY the health endpoint exists, and only its status is shown.
+#   /actuator/health/liveness  : is the JVM alive? (no external dependency: a DB outage must not
+#                                 make the orchestrator restart a healthy process)
+#   /actuator/health/readiness : can it serve? DB + Redis (PIN checks fail closed without Redis).
+#                                 RabbitMQ is NOT included: the outbox keeps events in the DB while
+#                                 the broker is down, money keeps moving, so the app stays in rotation.
+management:
+  endpoints:
+    enabled-by-default: false          # every other endpoint (env, beans, heapdump...) does not exist at all
+    web:
+      discovery:
+        enabled: false                 # no "/actuator" links page either
+      exposure:
+        include: health
+  endpoint:
+    health:
+      enabled: true
+      probes:
+        enabled: true
+      show-details: never              # no component list, versions or error messages to anonymous callers
+      show-components: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState, db, redis
 
 spring:
   application:
     name: mock-e-wallet
+  lifecycle:
+    timeout-per-shutdown-phase: 20s    # graceful shutdown budget (compose stop_grace_period is 30s)
 
   datasource:
     url: ${DB_URL}            # e.g. jdbc:postgresql://localhost:5432/ewallet

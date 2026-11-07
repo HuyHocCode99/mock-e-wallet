@@ -55,3 +55,11 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
   - `VITE_API_URL` được nhúng **lúc build**, nên đổi giá trị thì phải build lại.
   - Mọi biến `VITE_*` đều công khai: không đặt secret.
 - **Deploy tĩnh:** cần cấu hình SPA fallback (mọi đường dẫn trả về `index.html`).
+
+## Docker (Task 21)
+- `admin-web/Dockerfile` build bằng Node 22 rồi phục vụ `dist/` bằng `nginx-unprivileged` (user 101, cổng 8080 trong container, compose publish ra **8081**).
+- `nginx.conf.template` có fallback SPA (`try_files … /index.html`), cache 1 năm cho `/assets/` (tên file có hash), `index.html` không cache, và các header bảo mật (CSP chỉ cho `connect-src` tới API, `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy no-referrer`).
+- `VITE_API_URL` là build arg (`PUBLIC_API_URL` trong compose): được nhúng vào bundle và vào CSP, nên đổi giá trị thì phải build lại.
+- Backend phải có `http://localhost:8081` trong `ALLOWED_ORIGINS`.
+- Xem docs/deployment.md.
+

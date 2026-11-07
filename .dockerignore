@@ -1,0 +1,6 @@
+# Allowlist: only what the Maven build needs is sent to the Docker daemon.
+# .env (secrets), .git, target/, admin-web/, mobile/, loadtest/data (tokens) never reach an image.
+*
+!pom.xml
+!src/
+src/test/

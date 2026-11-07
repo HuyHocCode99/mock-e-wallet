@@ -1,0 +1,10 @@
+# DEVELOPMENT ONLY: RabbitMQ for an app running natively (mvn spring-boot:run), reachable from
+# THIS machine only (127.0.0.1). PostgreSQL and Redis run natively on the dev machine.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d rabbitmq
+# Never use this file for a deployment.
+services:
+  rabbitmq:
+    ports:
+      - "127.0.0.1:5672:5672"      # AMQP
+      - "127.0.0.1:15672:15672"    # management UI: http://localhost:15672
+    networks: [backend, edge]      # the backend network is internal: publishing needs a normal one too
