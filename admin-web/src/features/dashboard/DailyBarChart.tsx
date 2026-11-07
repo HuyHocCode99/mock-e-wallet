@@ -1,28 +1,130 @@
-import { compareMoney, formatMoney, percentOf } from '../../lib/money'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { formatDay } from '../../lib/format'
+import { compareMoney, formatMoney, formatMoneyCompact, niceAxis, percentOf } from '../../lib/money'
 import type { AdminStats } from '../../lib/types'
 
-/** Hand-made SVG bars (no chart library). Heights come from BigInt ratios (lib/money percentOf). */
-export function DailyBarChart({ daily }: { daily: AdminStats['daily'] }) {
-  if (daily.length === 0) return <p className="text-sm text-slate-500">Không có giao dịch trong khoảng này.</p>
+type Day = AdminStats['daily'][number]
+
+/** Width of the element, kept up to date (the chart draws at real pixels so text never scales). */
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
+const HEIGHT = 240
+const PAD = { top: 24, right: 8, bottom: 28, left: 56 }
+const BAR = '#4f46e5'        // brand-600, validated: contrast >= 3:1 on the white card
+const BAR_HOVER = '#6366f1'  // brand-500: the hovered mark lifts
+
+/**
+ * One series (completed volume per day): no legend, the card title names it.
+ * Bars <= 24px with a 4px rounded top; hairline grid; only the tallest bar is labeled; every value
+ * is in the hover/focus tooltip and in the table view below. Heights use BigInt ratios (percentOf).
+ */
+export function DailyBarChart({ daily }: { daily: Day[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const [active, setActive] = useState<number | null>(null)
+
+  if (daily.length === 0) return <p className="py-10 text-center text-sm text-slate-500">Không có giao dịch trong khoảng này.</p>
+
   const max = daily.reduce((m, d) => (compareMoney(d.completedVolume, m) > 0 ? d.completedVolume : m), '0')
-  const barW = 36, gap = 14, h = 160, top = 18
-  const width = daily.length * (barW + gap) + gap
+  const axis = niceAxis(max)
+  const plotW = Math.max(width - PAD.left - PAD.right, 0)
+  const plotH = HEIGHT - PAD.top - PAD.bottom
+  const slot = plotW / daily.length
+  const barW = Math.max(Math.min(24, slot * 0.6), 2)
+  const labelEvery = Math.max(1, Math.ceil(daily.length / Math.max(1, Math.floor(plotW / 48))))
+  const maxIndex = daily.findIndex(d => d.completedVolume === max)
+  const y = (v: string) => PAD.top + plotH - (percentOf(v, axis.top) / 100) * plotH
+
+  /** Column with a 4px rounded data end and a square base on the baseline. */
+  function column(x: number, top: number) {
+    const base = PAD.top + plotH
+    const h = base - top
+    if (h <= 0) return ''
+    const r = Math.min(4, h, barW / 2)
+    return `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + barW - r} Q${x + barW},${top} ${x + barW},${top + r} V${base} Z`
+  }
+
+  const tip = active !== null ? daily[active] : null
+  const tipX = active !== null ? PAD.left + slot * active + slot / 2 : 0
+
   return (
-    <svg viewBox={`0 0 ${width} ${h + top + 30}`} className="h-56 w-full" role="img" aria-label="Giá trị giao dịch hoàn tất theo ngày">
-      {daily.map((d, i) => {
-        const pct = percentOf(d.completedVolume, max)
-        const bh = Math.max((pct / 100) * h, d.transactionCount > 0 ? 2 : 0)
-        const x = gap + i * (barW + gap)
-        return (
-          <g key={d.day}>
-            <title>{`${d.day}: ${formatMoney(d.completedVolume)} · ${d.transactionCount} giao dịch`}</title>
-            <rect x={x} y={top + h - bh} width={barW} height={bh} rx={3} className="fill-indigo-500" />
-            <text x={x + barW / 2} y={top + h - bh - 4} textAnchor="middle" className="fill-slate-500 text-[10px]">{d.transactionCount}</text>
-            <text x={x + barW / 2} y={top + h + 16} textAnchor="middle" className="fill-slate-600 text-[11px]">{formatDay(d.day)}</text>
-          </g>
-        )
-      })}
-    </svg>
+    <div>
+      <div ref={ref} className="relative w-full">
+        {width > 0 && (
+          <svg width={width} height={HEIGHT} role="img" aria-label="Giá trị giao dịch hoàn tất theo ngày" className="block">
+            {axis.ticks.map(t => (
+              <g key={t}>
+                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
+                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-[11px] tabular-nums">
+                  {formatMoneyCompact(t)}
+                </text>
+              </g>
+            ))}
+            {daily.map((d, i) => {
+              const x = PAD.left + slot * i + (slot - barW) / 2
+              const top = y(d.completedVolume)
+              const isActive = active === i
+              return (
+                <g key={d.day}>
+                  <path d={column(x, Math.min(top, PAD.top + plotH - (d.transactionCount > 0 ? 2 : 0)))}
+                    fill={isActive ? BAR_HOVER : BAR} />
+                  {i === maxIndex && compareMoney(max, '0') > 0 && (
+                    <text x={x + barW / 2} y={top - 8} textAnchor="middle" className="fill-slate-700 text-[11px] font-semibold tabular-nums">
+                      {formatMoneyCompact(d.completedVolume)}
+                    </text>
+                  )}
+                  {i % labelEvery === 0 && (
+                    <text x={PAD.left + slot * i + slot / 2} y={HEIGHT - 8} textAnchor="middle" className="fill-slate-500 text-[11px]">
+                      {formatDay(d.day)}
+                    </text>
+                  )}
+                  {/* Hit target: the whole column slot, not just the painted bar. */}
+                  <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH} fill="transparent" tabIndex={0}
+                    aria-label={`${d.day}: ${formatMoney(d.completedVolume)}, ${d.transactionCount} giao dịch`}
+                    className="cursor-default outline-none"
+                    onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
+                    onFocus={() => setActive(i)} onBlur={() => setActive(null)} />
+                </g>
+              )
+            })}
+          </svg>
+        )}
+        {tip && (
+          <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
+            style={{ left: Math.min(Math.max(tipX, 80), width - 80) }}>
+            <p className="text-sm font-semibold tabular-nums text-slate-900">{formatMoney(tip.completedVolume)}</p>
+            <p className="text-slate-500">{tip.transactionCount.toLocaleString('vi-VN')} giao dịch · {tip.day.split('-').reverse().join('/')}</p>
+          </div>
+        )}
+      </div>
+
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">Xem dạng bảng</summary>
+        <div className="table-wrap mt-2 rounded-lg border border-slate-200">
+          <table className="table">
+            <thead><tr><th>Ngày</th><th className="num">Số giao dịch</th><th className="num">Giá trị hoàn tất</th></tr></thead>
+            <tbody>
+              {daily.map(d => (
+                <tr key={d.day}>
+                  <td>{d.day.split('-').reverse().join('/')}</td>
+                  <td className="num">{d.transactionCount.toLocaleString('vi-VN')}</td>
+                  <td className="num">{formatMoney(d.completedVolume)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
   )
 }

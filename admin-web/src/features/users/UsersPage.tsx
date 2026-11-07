@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, ConfirmDialog, ErrorBox, Pagination, ReasonField, Spinner } from '../../components/ui'
+import { IconLock, IconSearch, IconUnlock } from '../../components/icons'
+import { Avatar, Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { currentClaims } from '../../lib/auth'
-import { formatDateTime, label } from '../../lib/format'
+import { formatDateTime } from '../../lib/format'
 import type { AdminUserView, UserStatus } from '../../lib/types'
 import { useSetUserStatus, useUsers } from './api'
 
@@ -34,43 +35,61 @@ export function UsersPage() {
 
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Người dùng</h1>
-      <form onSubmit={search} className="flex flex-wrap items-end gap-2">
-        <div><label className="field-label" htmlFor="q-phone">Số điện thoại (tiền tố)</label><input id="q-phone" className="input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="09…" /></div>
-        <div>
-          <label className="field-label" htmlFor="q-status">Trạng thái</label>
+    <div>
+      <PageHeader title="Người dùng" description="Tìm theo số điện thoại, xem chi tiết ví, khóa hoặc mở khóa tài khoản. Tài khoản ADMIN không khóa được qua API." />
+      <FilterBar onSubmit={search}>
+        <Field label="Số điện thoại (tiền tố)" htmlFor="q-phone" className="w-full sm:w-64">
+          <div className="relative">
+            <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input id="q-phone" className="input pl-8" value={phone} onChange={e => setPhone(e.target.value)} placeholder="09…" />
+          </div>
+        </Field>
+        <Field label="Trạng thái" htmlFor="q-status">
           <select id="q-status" className="input" value={status} onChange={e => setStatus(e.target.value as UserStatus | '')}>
             <option value="">Tất cả</option><option value="ACTIVE">Hoạt động</option><option value="LOCKED">Đã khóa</option><option value="CLOSED">Đã đóng</option>
           </select>
-        </div>
-        <button className="btn btn-primary" type="submit">Tìm</button>
-      </form>
+        </Field>
+        <button className="btn btn-primary" type="submit"><IconSearch />Tìm</button>
+      </FilterBar>
 
       <ErrorBox error={users.error} />
-      {users.isPending ? <Spinner /> : users.data && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <table className="table">
-            <thead><tr><th>Số điện thoại</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
-            <tbody>
-              {users.data.items.map(u => (
-                <tr key={u.userId}>
-                  <td><Link className="font-mono text-indigo-700 hover:underline" to={`/users/${u.userId}`}>{u.phone}</Link></td>
-                  <td>{u.fullName}</td><td>{label(u.role)}</td><td><Badge value={u.status} /></td>
-                  <td className="text-slate-500">{formatDateTime(u.createdAt)}</td>
-                  <td className="text-right">
-                    {u.status === 'ACTIVE' && u.userId !== me && u.role !== 'ADMIN' && <button className="btn" onClick={() => open(u, 'lock')}>Khóa</button>}
-                    {u.status === 'LOCKED' && <button className="btn" onClick={() => open(u, 'unlock')}>Mở khóa</button>}
-                  </td>
-                </tr>
-              ))}
-              {users.data.items.length === 0 && <tr><td colSpan={6} className="text-slate-500">Không có kết quả.</td></tr>}
-            </tbody>
-          </table>
-          <Pagination page={users.data.page} totalPages={users.data.totalPages} totalElements={users.data.totalElements}
-            onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
-        </div>
-      )}
+      <Card flush>
+        {users.isPending ? <TableSkeleton cols={5} /> : users.data && (
+          <>
+            <div className="table-wrap">
+              <table className="table table-hover">
+                <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th className="text-right">Thao tác</th></tr></thead>
+                <tbody>
+                  {users.data.items.map(u => (
+                    <tr key={u.userId}>
+                      <td>
+                        <Link to={`/users/${u.userId}`} className="group flex items-center gap-3">
+                          <Avatar name={u.fullName} />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-slate-900 group-hover:text-brand-700">{u.fullName}</span>
+                            <span className="block font-mono text-xs text-slate-500">{u.phone}</span>
+                          </span>
+                        </Link>
+                      </td>
+                      <td><Badge value={u.role} /></td>
+                      <td><Badge value={u.status} /></td>
+                      <td className="whitespace-nowrap text-slate-500">{formatDateTime(u.createdAt)}</td>
+                      <td className="text-right">
+                        {u.status === 'ACTIVE' && u.userId !== me && u.role !== 'ADMIN' &&
+                          <button className="btn btn-sm" onClick={() => open(u, 'lock')}><IconLock />Khóa</button>}
+                        {u.status === 'LOCKED' && <button className="btn btn-sm" onClick={() => open(u, 'unlock')}><IconUnlock />Mở khóa</button>}
+                      </td>
+                    </tr>
+                  ))}
+                  {users.data.items.length === 0 && <EmptyRow colSpan={5} title="Không có người dùng phù hợp" hint="Thử bỏ bớt điều kiện lọc." />}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={users.data.page} totalPages={users.data.totalPages} totalElements={users.data.totalElements}
+              onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
+          </>
+        )}
+      </Card>
 
       <ConfirmDialog
         open={pending !== null}

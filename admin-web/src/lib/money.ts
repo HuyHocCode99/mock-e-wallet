@@ -78,3 +78,34 @@ export function isValidRateInput(value: string): boolean {
   if (!m) return false
   return BigInt(m[1]) < 1n || (BigInt(m[1]) === 1n && /^0*$/.test(m[2] ?? ''))
 }
+
+/** Axis / tile shorthand, whole đồng: "1,2 tỷ", "350 tr", "12 k", "950". Truncates (BigInt), never float. */
+export function formatMoneyCompact(value: string): string {
+  const dong = toMinor(value) / FACTOR
+  const negative = dong < 0n
+  const abs = negative ? -dong : dong
+  for (const [unit, name] of [[1_000_000_000n, 'tỷ'], [1_000_000n, 'tr'], [1_000n, 'k']] as const) {
+    if (abs >= unit) {
+      const tenths = (abs * 10n) / unit
+      const frac = tenths % 10n
+      return `${negative ? '-' : ''}${tenths / 10n}${frac ? `,${frac}` : ''} ${name}`
+    }
+  }
+  return `${negative ? '-' : ''}${abs}`
+}
+
+/**
+ * Round axis for a non-negative maximum: about `count` steps of 1, 2 or 5 x 10^k whole đồng.
+ * Returns the top of the axis and every tick (from 0), as money strings.
+ */
+export function niceAxis(max: string, count = 4): { top: string; ticks: string[] } {
+  const dong = toMinor(max) / FACTOR
+  if (dong <= 0n) return { top: '1.0000', ticks: ['0.0000', '1.0000'] }
+  const raw = (dong + BigInt(count) - 1n) / BigInt(count)        // ceil(max / count)
+  let magnitude = 1n
+  while (magnitude * 10n <= raw) magnitude *= 10n
+  const step = [1n, 2n, 5n, 10n].map(m => m * magnitude).find(s => s >= raw) ?? magnitude * 10n
+  const steps = (dong + step - 1n) / step
+  const ticks = Array.from({ length: Number(steps) + 1 }, (_, i) => fromMinor(BigInt(i) * step * FACTOR))
+  return { top: ticks[ticks.length - 1], ticks }
+}

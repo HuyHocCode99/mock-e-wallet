@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Badge, Card, ConfirmDialog, ErrorBox, ReasonField, Spinner } from '../../components/ui'
+import { IconCalendar, IconClipboard, IconSnowflake, IconTransfer, IconUnlock } from '../../components/icons'
+import { Avatar, Badge, Card, ConfirmDialog, DetailList, DetailRow, ErrorBox, IdChip, PageHeader, ReasonField, Spinner } from '../../components/ui'
 import { newIdempotencyKey } from '../../lib/apiClient'
-import { formatDateTime, label } from '../../lib/format'
+import { formatDateTime } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
 import { useSetWalletStatus, useUser } from './api'
 
@@ -17,36 +18,43 @@ export function UserDetailPage() {
   if (user.error) return <ErrorBox error={user.error} />
   const { user: u, wallet, pinSet } = user.data
 
+  const openWallet = (action: 'freeze' | 'unfreeze') => { setWalletStatus.reset(); setReason(''); setPending({ action, key: newIdempotencyKey() }) }
+
   return (
-    <div className="space-y-4">
-      <Link to="/users" className="text-sm text-indigo-700 hover:underline">← Danh sách người dùng</Link>
-      <h1 className="text-2xl font-semibold">{u.fullName} <span className="font-mono text-lg text-slate-500">{u.phone}</span></h1>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Tài khoản">
-          <dl className="grid grid-cols-3 gap-y-1 text-sm">
-            <dt className="text-slate-500">Trạng thái</dt><dd className="col-span-2"><Badge value={u.status} /></dd>
-            <dt className="text-slate-500">Vai trò</dt><dd className="col-span-2">{label(u.role)}</dd>
-            <dt className="text-slate-500">Email</dt><dd className="col-span-2">{u.email ?? '—'}</dd>
-            <dt className="text-slate-500">Đã đặt PIN</dt><dd className="col-span-2">{pinSet ? 'Có' : 'Chưa'}</dd>
-            <dt className="text-slate-500">Ngày tạo</dt><dd className="col-span-2">{formatDateTime(u.createdAt)}</dd>
-            <dt className="text-slate-500">User ID</dt><dd className="col-span-2 font-mono text-xs">{u.userId}</dd>
-          </dl>
-          <p className="mt-2 text-xs text-slate-500">
-            Khóa/mở khóa ở trang danh sách. <Link className="text-indigo-700 hover:underline" to={`/audit?targetId=${u.userId}`}>Nhật ký admin của tài khoản này</Link>
-            {' · '}<Link className="text-indigo-700 hover:underline" to={`/schedules?userId=${u.userId}`}>Lịch chuyển tiền</Link>
-          </p>
+    <div>
+      <PageHeader
+        back={{ to: '/users', label: 'Danh sách người dùng' }}
+        title={<span className="flex flex-wrap items-center gap-3"><Avatar name={u.fullName} />{u.fullName}<Badge value={u.status} /></span>}
+        description={<span className="font-mono">{u.phone}</span>}
+        actions={<>
+          <Link className="btn" to={`/audit?targetId=${u.userId}`}><IconClipboard />Nhật ký</Link>
+          <Link className="btn" to={`/schedules?userId=${u.userId}`}><IconCalendar />Lịch chuyển</Link>
+        </>}
+      />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Tài khoản" description="Khóa / mở khóa ở trang danh sách người dùng.">
+          <DetailList>
+            <DetailRow label="Vai trò"><Badge value={u.role} /></DetailRow>
+            <DetailRow label="Email">{u.email ?? <span className="text-slate-400">—</span>}</DetailRow>
+            <DetailRow label="PIN giao dịch">{pinSet ? 'Đã đặt' : <span className="text-amber-700">Chưa đặt</span>}</DetailRow>
+            <DetailRow label="Ngày tạo">{formatDateTime(u.createdAt)}</DetailRow>
+            <DetailRow label="User ID"><IdChip id={u.userId} /></DetailRow>
+          </DetailList>
         </Card>
-        <Card title="Ví VND">
+        <Card title="Ví VND" actions={wallet && <Badge value={wallet.status} />}>
           {!wallet ? <p className="text-sm text-slate-500">Tài khoản không có ví.</p> : (
             <>
-              <p className="text-3xl font-semibold">{formatMoney(wallet.balance, wallet.currency)}</p>
-              <p className="mt-1 text-sm"><Badge value={wallet.status} /> <span className="ml-2 font-mono text-xs text-slate-500">{wallet.walletId}</span></p>
-              <div className="mt-3 flex gap-2">
-                {wallet.status === 'ACTIVE' && <button className="btn btn-danger" onClick={() => { setWalletStatus.reset(); setReason(''); setPending({ action: 'freeze', key: newIdempotencyKey() }) }}>Đóng băng ví</button>}
-                {wallet.status === 'FROZEN' && <button className="btn" onClick={() => { setWalletStatus.reset(); setReason(''); setPending({ action: 'unfreeze', key: newIdempotencyKey() }) }}>Mở đóng băng</button>}
-                <Link className="btn" to={`/transactions?walletId=${wallet.walletId}`}>Xem giao dịch của ví</Link>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Số dư</p>
+              <p className="mt-1 text-4xl font-semibold tracking-tight text-slate-900">{formatMoney(wallet.balance, wallet.currency)}</p>
+              <p className="mt-2 text-xs text-slate-500">Mã ví <IdChip id={wallet.walletId} /></p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {wallet.status === 'ACTIVE' && <button className="btn btn-danger" onClick={() => openWallet('freeze')}><IconSnowflake />Đóng băng ví</button>}
+                {wallet.status === 'FROZEN' && <button className="btn" onClick={() => openWallet('unfreeze')}><IconUnlock />Mở đóng băng</button>}
+                <Link className="btn" to={`/transactions?walletId=${wallet.walletId}`}><IconTransfer />Giao dịch của ví</Link>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Admin không có chức năng sửa số dư: mọi thay đổi số dư phải đi qua bút toán (giao dịch hoặc hoàn tiền).</p>
+              <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+                Admin không có chức năng sửa số dư: mọi thay đổi số dư phải đi qua bút toán (giao dịch hoặc hoàn tiền).
+              </p>
             </>
           )}
         </Card>

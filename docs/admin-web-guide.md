@@ -2,6 +2,13 @@
 
 > **Cập nhật:** theo yêu cầu, toàn bộ `admin-web/` đã được AI dựng sẵn. Cách chạy xem [admin-web/README.md](../admin-web/README.md).
 > Tài liệu này vẫn có giá trị để đối chiếu từng bước. Khác biệt so với lúc viết: template mới dùng Vite 8, React 19.3, TypeScript 7, `react-router` 8, và **oxlint** thay cho ESLint.
+>
+> **Khác biệt so với code hiện tại:**
+> - **Refresh token:** `saveToken`/`clearToken` nay là `saveSession`/`clearSession` (access + refresh token). Gặp 401 `TOKEN_EXPIRED`, `apiClient` refresh một lần rồi mới gửi lại. Đăng xuất gọi `/auth/logout`.
+> - **Giao diện làm lại:**
+>   - Thanh điều hướng giờ là sidebar bên trái, chia 3 nhóm, có icon; trên màn hình hẹp thu thành menu ☰.
+>   - Các trang dùng chung bộ thành phần trong `src/components/ui.tsx`.
+>   - Xem [admin-web/README.md](../admin-web/README.md) mục "Giao diện".
 
 Ba bước này **bạn tự viết**. Xong mỗi bước, chạy phần "Tự kiểm tra", rồi nhắn tôi review. Sau bước 3, tôi làm Dashboard, Users, Transactions (danh sách, chi tiết, Reversal), Reconciliation, rồi chạy `npm run build` và `npm run lint`.
 

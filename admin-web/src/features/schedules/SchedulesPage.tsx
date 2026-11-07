@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, ConfirmDialog, ErrorBox, Pagination, ReasonField, Spinner } from '../../components/ui'
+import { IconSearch, IconX } from '../../components/icons'
+import { Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { formatDateTime, isUuid, label } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
@@ -39,57 +40,63 @@ export function SchedulesPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Lịch chuyển tiền</h1>
-      <form onSubmit={search} className="flex flex-wrap items-end gap-2">
-        <div className="min-w-80">
-          <label className="field-label" htmlFor="s-user">User ID (chủ lệnh)</label>
-          <input id="s-user" className="input font-mono" value={userId} onChange={e => setUserId(e.target.value)} />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="s-status">Trạng thái</label>
+    <div>
+      <PageHeader title="Lịch chuyển tiền" description="Lệnh hẹn giờ và định kỳ của mọi người dùng. Mỗi lần chạy vẫn qua đủ phí, khóa ví, hạn mức và số dư." />
+      <FilterBar onSubmit={search}>
+        <Field label="User ID (chủ lệnh)" htmlFor="s-user" className="w-full sm:w-96">
+          <input id="s-user" className="input font-mono" value={userId} onChange={e => setUserId(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
+        </Field>
+        <Field label="Trạng thái" htmlFor="s-status">
           <select id="s-status" className="input" value={status} onChange={e => setStatus(e.target.value as ScheduleStatus | '')}>
             <option value="">Tất cả</option>
             {(['ACTIVE', 'PAUSED', 'COMPLETED', 'FAILED', 'CANCELLED'] as const).map(s => <option key={s} value={s}>{label(s)}</option>)}
           </select>
-        </div>
-        <button className="btn btn-primary" type="submit" disabled={userId.trim() !== '' && !isUuid(userId)}>Tìm</button>
-      </form>
+        </Field>
+        <button className="btn btn-primary" type="submit" disabled={userId.trim() !== '' && !isUuid(userId)}><IconSearch />Tìm</button>
+        {userId.trim() !== '' && !isUuid(userId) && <span className="text-xs text-rose-700">User ID phải là UUID đầy đủ</span>}
+      </FilterBar>
 
       <ErrorBox error={schedules.error} />
-      {schedules.isPending ? <Spinner /> : schedules.data && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-3">
-          <table className="table">
-            <thead><tr><th>Chủ lệnh → người nhận</th><th className="text-right">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th /></tr></thead>
-            <tbody>
-              {schedules.data.items.map(s => (
-                <tr key={s.id}>
-                  <td>
-                    <Link className="font-mono text-indigo-700 hover:underline" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
-                    <span className="text-slate-400"> → </span><span className="font-mono">{s.receiverPhone ?? '—'}</span>
-                  </td>
-                  <td className="text-right">{formatMoney(s.amount, s.currency)}</td>
-                  <td>{label(s.scheduleType)}{s.cron && <span className="block text-xs text-slate-500" title={s.cron}>{describeCron(s.cron)}</span>}</td>
-                  <td className="text-xs">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
-                  <td className="text-xs">
-                    {s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần
-                    {s.consecutiveFailures > 0 && <span className="block text-red-700">{s.consecutiveFailures} lỗi liên tiếp</span>}
-                    {s.lastError && <span className="block max-w-56 truncate text-red-700" title={s.lastError}>{s.lastError}</span>}
-                  </td>
-                  <td><Badge value={s.status} /></td>
-                  <td className="text-right">
-                    {(s.status === 'ACTIVE' || s.status === 'PAUSED') &&
-                      <button className="btn" onClick={() => { cancel.reset(); setReason(''); setPending({ schedule: s, key: newIdempotencyKey() }) }}>Hủy lệnh</button>}
-                  </td>
-                </tr>
-              ))}
-              {schedules.data.items.length === 0 && <tr><td colSpan={7} className="text-slate-500">Không có lịch nào.</td></tr>}
-            </tbody>
-          </table>
-          <Pagination page={schedules.data.page} totalPages={schedules.data.totalPages} totalElements={schedules.data.totalElements}
-            onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
-        </div>
-      )}
+      <Card flush>
+        {schedules.isPending ? <TableSkeleton cols={6} /> : schedules.data && (
+          <>
+            <div className="table-wrap">
+              <table className="table table-hover">
+                <thead><tr><th>Chủ lệnh → người nhận</th><th className="num">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th className="text-right">Thao tác</th></tr></thead>
+                <tbody>
+                  {schedules.data.items.map(s => (
+                    <tr key={s.id}>
+                      <td className="whitespace-nowrap">
+                        <Link className="link font-mono" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
+                        <span className="mx-1.5 text-slate-300">→</span><span className="font-mono text-slate-700">{s.receiverPhone ?? '—'}</span>
+                      </td>
+                      <td className="num font-semibold text-slate-900">{formatMoney(s.amount, s.currency)}</td>
+                      <td>
+                        <span className="font-medium text-slate-800">{label(s.scheduleType)}</span>
+                        {s.cron && <span className="block text-xs text-slate-500" title={s.cron}>{describeCron(s.cron)}</span>}
+                      </td>
+                      <td className="whitespace-nowrap text-xs text-slate-600">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
+                      <td className="text-xs">
+                        <span className="tabular-nums text-slate-700">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
+                        {s.consecutiveFailures > 0 && <span className="block font-medium text-rose-700">{s.consecutiveFailures} lỗi liên tiếp</span>}
+                        {s.lastError && <span className="block max-w-56 truncate text-rose-700" title={s.lastError}>{s.lastError}</span>}
+                      </td>
+                      <td><Badge value={s.status} /></td>
+                      <td className="text-right">
+                        {(s.status === 'ACTIVE' || s.status === 'PAUSED') &&
+                          <button className="btn btn-sm" onClick={() => { cancel.reset(); setReason(''); setPending({ schedule: s, key: newIdempotencyKey() }) }}><IconX />Hủy lệnh</button>}
+                      </td>
+                    </tr>
+                  ))}
+                  {schedules.data.items.length === 0 && <EmptyRow colSpan={7} title="Không có lịch chuyển tiền nào" />}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={schedules.data.page} totalPages={schedules.data.totalPages} totalElements={schedules.data.totalElements}
+              onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
+          </>
+        )}
+      </Card>
 
       <ConfirmDialog open={pending !== null} title="Hủy lịch chuyển tiền" confirmLabel="Hủy lệnh" danger
         pending={cancel.isPending} error={cancel.error} onCancel={() => setPending(null)}

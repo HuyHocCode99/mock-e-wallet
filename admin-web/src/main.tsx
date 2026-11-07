@@ -45,7 +45,16 @@ const router = createBrowserRouter([
       { path: 'rules', element: <RulesPage /> },
       { path: 'schedules', element: <SchedulesPage /> },
       { path: 'audit', element: <AuditLogPage /> },
-      { path: '*', element: <p className="text-slate-600">Không tìm thấy trang. <Link className="text-indigo-600 underline" to="/">Về Dashboard</Link></p> },
+      {
+        path: '*',
+        element: (
+          <div className="py-24 text-center">
+            <p className="text-sm font-semibold text-brand-600">404</p>
+            <h1 className="mt-2 text-2xl font-semibold text-slate-900">Không tìm thấy trang</h1>
+            <Link className="btn btn-primary mt-6" to="/">Về Dashboard</Link>
+          </div>
+        ),
+      },
     ],
   },
 ])

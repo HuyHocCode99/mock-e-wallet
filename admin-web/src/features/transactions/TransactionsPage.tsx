@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { Badge, ErrorBox, Pagination, Spinner } from '../../components/ui'
-import { formatDateTime, label, localInputToIso, shortId } from '../../lib/format'
+import { IconSearch, IconX } from '../../components/icons'
+import { Badge, Card, EmptyRow, ErrorBox, IdChip, PageHeader, Pagination, TableSkeleton, TxType } from '../../components/ui'
+import { formatDateTime, label, localInputToIso } from '../../lib/format'
 import { formatMoney, isValidMoneyInput } from '../../lib/money'
 import { useTransactions } from './api'
 
@@ -35,56 +36,68 @@ export function TransactionsPage() {
   }
 
   const set = (k: keyof FormState) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const active = KEYS.filter(k => initial[k]).length
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Giao dịch</h1>
-      <form onSubmit={apply} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-4">
-        <div><label className="field-label" htmlFor="f-from">Từ (giờ máy)</label><input id="f-from" type="datetime-local" className="input" value={form.fromLocal} onChange={set('fromLocal')} /></div>
-        <div><label className="field-label" htmlFor="f-to">Đến (giờ máy)</label><input id="f-to" type="datetime-local" className="input" value={form.toLocal} onChange={set('toLocal')} /></div>
-        <div>
-          <label className="field-label" htmlFor="f-type">Loại</label>
-          <select id="f-type" className="input" value={form.type} onChange={set('type')}>
-            <option value="">Tất cả</option>{['TRANSFER', 'CASH_IN', 'CASH_OUT', 'REVERSAL'].map(t => <option key={t} value={t}>{label(t)}</option>)}
-          </select>
+    <div>
+      <PageHeader title="Giao dịch" description="Mọi giao dịch của hệ thống. Bấm một dòng để xem bút toán kép và hoàn tiền." />
+      <form onSubmit={apply} className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-card">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div><label className="field-label" htmlFor="f-from">Từ (giờ máy)</label><input id="f-from" type="datetime-local" className="input" value={form.fromLocal} onChange={set('fromLocal')} /></div>
+          <div><label className="field-label" htmlFor="f-to">Đến (giờ máy)</label><input id="f-to" type="datetime-local" className="input" value={form.toLocal} onChange={set('toLocal')} /></div>
+          <div>
+            <label className="field-label" htmlFor="f-type">Loại</label>
+            <select id="f-type" className="input" value={form.type} onChange={set('type')}>
+              <option value="">Tất cả</option>{['TRANSFER', 'CASH_IN', 'CASH_OUT', 'REVERSAL'].map(t => <option key={t} value={t}>{label(t)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="f-status">Trạng thái</label>
+            <select id="f-status" className="input" value={form.status} onChange={set('status')}>
+              <option value="">Tất cả</option>{['COMPLETED', 'REVERSED', 'PENDING', 'FAILED'].map(t => <option key={t} value={t}>{label(t)}</option>)}
+            </select>
+          </div>
+          <div className="sm:col-span-2"><label className="field-label" htmlFor="f-wallet">Wallet ID (nguồn hoặc đích)</label><input id="f-wallet" className="input font-mono" value={form.walletId} onChange={set('walletId')} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
+          <div><label className="field-label" htmlFor="f-min">Số tiền từ (₫)</label><input id="f-min" inputMode="decimal" className="input" value={form.minAmount} onChange={set('minAmount')} placeholder="0" /></div>
+          <div><label className="field-label" htmlFor="f-max">Số tiền đến (₫)</label><input id="f-max" inputMode="decimal" className="input" value={form.maxAmount} onChange={set('maxAmount')} placeholder="không giới hạn" /></div>
         </div>
-        <div>
-          <label className="field-label" htmlFor="f-status">Trạng thái</label>
-          <select id="f-status" className="input" value={form.status} onChange={set('status')}>
-            <option value="">Tất cả</option>{['COMPLETED', 'REVERSED', 'PENDING', 'FAILED'].map(t => <option key={t} value={t}>{label(t)}</option>)}
-          </select>
-        </div>
-        <div className="col-span-2"><label className="field-label" htmlFor="f-wallet">Wallet ID (nguồn hoặc đích)</label><input id="f-wallet" className="input font-mono" value={form.walletId} onChange={set('walletId')} placeholder="uuid" /></div>
-        <div><label className="field-label" htmlFor="f-min">Số tiền từ</label><input id="f-min" inputMode="decimal" className="input" value={form.minAmount} onChange={set('minAmount')} /></div>
-        <div><label className="field-label" htmlFor="f-max">Số tiền đến</label><input id="f-max" inputMode="decimal" className="input" value={form.maxAmount} onChange={set('maxAmount')} /></div>
-        <div className="col-span-2 flex items-end gap-2 md:col-span-4">
-          <button className="btn btn-primary" type="submit">Lọc</button>
-          <button className="btn" type="button" onClick={() => { setForm(Object.fromEntries(KEYS.map(k => [k, ''])) as FormState); setParams({}) }}>Xóa lọc</button>
-          {formError && <span className="text-sm text-red-700">{formError}</span>}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+          <button className="btn btn-primary" type="submit"><IconSearch />Lọc</button>
+          {active > 0 && (
+            <button className="btn btn-ghost" type="button" onClick={() => { setForm(Object.fromEntries(KEYS.map(k => [k, ''])) as FormState); setParams({}) }}>
+              <IconX />Xóa {active} điều kiện
+            </button>
+          )}
+          {formError && <span className="text-sm text-rose-700">{formError}</span>}
         </div>
       </form>
 
       <ErrorBox error={tx.error} />
-      {tx.isPending ? <Spinner /> : tx.data && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <table className="table">
-            <thead><tr><th>Thời điểm</th><th>Loại</th><th>Trạng thái</th><th className="text-right">Số tiền</th><th>Nguồn → Đích</th><th>Mô tả</th></tr></thead>
-            <tbody>
-              {tx.data.items.map(t => (
-                <tr key={t.transactionId} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/transactions/${t.transactionId}`)}>
-                  <td className="whitespace-nowrap text-slate-600">{formatDateTime(t.createdAt)}</td>
-                  <td>{label(t.type)}</td><td><Badge value={t.status} /></td>
-                  <td className="whitespace-nowrap text-right font-medium">{formatMoney(t.amount, t.currency)}</td>
-                  <td className="font-mono text-xs text-slate-500">{shortId(t.sourceWalletId)} → {shortId(t.destinationWalletId)}</td>
-                  <td className="max-w-48 truncate text-slate-600">{t.description ?? ''}</td>
-                </tr>
-              ))}
-              {tx.data.items.length === 0 && <tr><td colSpan={6} className="text-slate-500">Không có giao dịch phù hợp.</td></tr>}
-            </tbody>
-          </table>
-          <Pagination page={tx.data.page} totalPages={tx.data.totalPages} totalElements={tx.data.totalElements}
-            onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
-        </div>
-      )}
+      <Card flush>
+        {tx.isPending ? <TableSkeleton cols={6} /> : tx.data && (
+          <>
+            <div className="table-wrap">
+              <table className="table table-hover">
+                <thead><tr><th>Thời điểm</th><th>Loại</th><th>Trạng thái</th><th className="num">Số tiền</th><th>Nguồn → Đích</th><th>Mô tả</th></tr></thead>
+                <tbody>
+                  {tx.data.items.map(t => (
+                    <tr key={t.transactionId} className="cursor-pointer" onClick={() => navigate(`/transactions/${t.transactionId}`)}>
+                      <td className="whitespace-nowrap text-slate-500">{formatDateTime(t.createdAt)}</td>
+                      <td><TxType type={t.type} /></td>
+                      <td><Badge value={t.status} /></td>
+                      <td className="num font-semibold text-slate-900">{formatMoney(t.amount, t.currency)}</td>
+                      <td className="whitespace-nowrap"><IdChip id={t.sourceWalletId} /><span className="mx-1 text-slate-300">→</span><IdChip id={t.destinationWalletId} /></td>
+                      <td className="max-w-48 truncate text-slate-500">{t.description ?? ''}</td>
+                    </tr>
+                  ))}
+                  {tx.data.items.length === 0 && <EmptyRow colSpan={6} title="Không có giao dịch phù hợp" hint="Thử nới khoảng thời gian hoặc bỏ bớt điều kiện." />}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={tx.data.page} totalPages={tx.data.totalPages} totalElements={tx.data.totalElements}
+              onChange={p => { const next = new URLSearchParams(params); next.set('page', String(p)); setParams(next) }} />
+          </>
+        )}
+      </Card>
     </div>
   )
 }

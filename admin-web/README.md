@@ -34,6 +34,52 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 | `/reconciliation` | Kết quả đối soát 6 kiểm tra trong một snapshot REPEATABLE READ |
 | `/audit` | Nhật ký admin: ai, lúc nào, làm gì, với đối tượng nào, vì sao, chi tiết trước/sau. Lọc theo admin, đối tượng, hành động |
 
+## Giao diện
+
+**Bố cục:**
+- Sidebar tối bên trái, chia 3 nhóm: Tổng quan / Vận hành / Kiểm soát. Mỗi mục có icon; cuối sidebar là thông tin admin và nút đăng xuất.
+- Dưới `lg` (1024px), sidebar thu thành thanh trên cùng với nút ☰ mở menu trượt.
+- Nội dung rộng tối đa `max-w-7xl`.
+
+**Token màu** (`src/index.css`, khối `@theme`):
+- Màu thương hiệu `brand` (indigo); màu trung tính là `slate`.
+- Màu trạng thái chỉ dùng cho trạng thái: emerald = ổn, amber = cảnh báo, rose = nguy hiểm, sky = thông tin. Luôn đi kèm chữ hoặc icon, không bao giờ chỉ dựa vào màu.
+- Dùng font hệ thống, không tải web font (CSP của nginx chỉ cho `'self'`).
+
+**Thành phần dùng chung** (`src/components/ui.tsx`):
+
+| Thành phần | Dùng cho |
+|---|---|
+| `PageHeader` | Tiêu đề, mô tả, nút thao tác, link quay lại |
+| `Card` | Thẻ có tiêu đề và mô tả; `flush` cho bảng tràn viền |
+| `StatCard` | Thẻ KPI có icon |
+| `Badge` | Trạng thái: chấm màu + nhãn tiếng Việt |
+| `TxType` | Loại giao dịch kèm icon chiều tiền |
+| `IdChip` | UUID rút gọn 8 ký tự, rê chuột xem đủ, nút sao chép |
+| `FilterBar`, `Field` | Hàng bộ lọc phía trên danh sách |
+| `DetailList`, `DetailRow` | Cặp nhãn / giá trị ở trang chi tiết |
+| `EmptyRow`, `TableSkeleton`, `Spinner` | Trạng thái rỗng và đang tải |
+| `ConfirmDialog` | Hộp thoại xác nhận; Esc hoặc bấm nền để đóng khi không bận |
+
+**Icon:**
+- Tự vẽ bằng SVG trong `src/components/icons.tsx`: lưới 24px, nét 1,8px, màu `currentColor`.
+- Không dùng thư viện icon nào.
+- Nút chỉ có icon phải có `aria-label`.
+
+**Biểu đồ Dashboard** (`DailyBarChart`):
+- **Dữ liệu:**
+  - Một chuỗi số liệu nên không cần chú giải; tiêu đề thẻ đã nói biểu đồ thể hiện gì.
+  - Ngày không có giao dịch được điền 0, để trục thời gian liên tục.
+- **Hình:**
+  - Cột rộng tối đa 24px, đầu cột bo 4px.
+  - Lưới mảnh 1px; trục Y chia mốc tròn tính bằng BigInt (`niceAxis`).
+  - Chỉ ghi nhãn trên cột cao nhất.
+- **Tương tác và khả năng truy cập:**
+  - Tooltip hiện khi rê chuột **và** khi focus bằng bàn phím; vùng bắt chuột là cả cột.
+  - Có nút "Xem dạng bảng".
+  - Màu cột `#4f46e5` đã kiểm tương phản ≥ 3:1 trên nền trắng.
+  - Khi đổi khoảng thời gian, biểu đồ giữ khung cũ và mờ đi trong lúc tải, không nhảy bố cục.
+
 ## Thiết kế (tóm tắt)
 - **Một API client** (`src/lib/apiClient.ts`):
   - Tự gắn Bearer token; đọc ProblemDetail rồi ném `ApiError`.
