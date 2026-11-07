@@ -106,6 +106,10 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
   - `OpenApiConfig`: BigDecimal là string, `bearerAuth`, 4XX/5XX dạng problem+json, endpoint public không cần token.
   - Endpoint ghi idempotent trả `ResponseEntity<JsonNode>` phải có `@ApiData(Xxx.class[, status = 201])` để contract hiện đúng `data`. `@ApiData` chỉ dùng cho tài liệu.
   - Contract: `docs/openapi.json`. `OpenApiContractTest` fail khi lệch, và kiểm mọi endpoint ghi có header `X-Idempotency-Key` bắt buộc (trừ danh sách ngoại lệ có chủ đích). Đổi API → `mvn test -Dtest=OpenApiContractTest -Dopenapi.write=true` rồi review diff.
+  - Schema `Problem.code` là enum của mọi `ErrorCode`. Thêm `ErrorCode` mới thì phải thêm dòng `| \`CODE\` | <http> |` vào docs/api.md mục 6 (`OpenApiContractTest` kiểm), rồi sinh lại contract.
+
+- Tài liệu (Task 22): `docs/architecture.md` (module, ERD, sơ đồ tuần tự và trạng thái; Mermaid đã kiểm parse bằng mermaid 11.4.1), `design-decisions.md`, `known-limitations.md`, `api.md`, `demo-script.md` (đã chạy thật trên DB test ngày 2026-11-07), `defense-qa.md`. Đổi hành vi thì cập nhật tài liệu tương ứng; sơ đồ trạng thái vẽ theo code (transaction ghi thẳng `COMPLETED`; `PENDING`/`FAILED` chỉ dự phòng).
+- `LedgerTriggerTest` kiểm trigger V1: UPDATE/DELETE ledger bị chặn, giao dịch lệch bị từ chối lúc COMMIT.
 
 ## Chạy
 - Biến môi trường trong `.env` (gitignored), mẫu ở `.env.example`.

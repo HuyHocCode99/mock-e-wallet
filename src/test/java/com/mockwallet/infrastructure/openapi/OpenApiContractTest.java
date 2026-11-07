@@ -2,6 +2,7 @@ package com.mockwallet.infrastructure.openapi;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mockwallet.infrastructure.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,6 +108,19 @@ class OpenApiContractTest {
         JsonNode schemas = spec().at("/components/schemas");
         assertThat(schemas.at("/TransferRequest/properties/amount/type").asText()).isEqualTo("string");
         assertThat(schemas.at("/WalletView/properties/balance/type").asText()).isEqualTo("string");
+    }
+
+    /** Every error code is in the contract (enum of Problem.code) AND explained in docs/api.md. */
+    @Test
+    void everyErrorCodeIsInTheContractAndDocumented() throws Exception {
+        List<String> contract = new ArrayList<>();
+        spec().at("/components/schemas/Problem/properties/code/enum").forEach(c -> contract.add(c.asText()));
+        String apiDoc = Files.readString(Path.of("docs/api.md"));
+        for (ErrorCode code : ErrorCode.values()) {
+            assertThat(contract).as("Problem.code enum").contains(code.name());
+            assertThat(apiDoc).as("docs/api.md must explain " + code.name())
+                    .contains("| `" + code.name() + "` | " + code.getHttpStatus().value() + " |");
+        }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.mockwallet.infrastructure.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.common.response.ApiData;
+import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.infrastructure.security.SecurityConfig;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -147,7 +149,9 @@ public class OpenApiConfig {
                 .addProperty("status", new IntegerSchema())
                 .addProperty("detail", new StringSchema().description("Human-readable; never SQL, table names or balances"))
                 .addProperty("instance", new StringSchema().format("uri"))
-                .addProperty("code", new StringSchema().example("INSUFFICIENT_FUNDS"))
+                .addProperty("code", new StringSchema()._enum(Arrays.stream(ErrorCode.values()).map(Enum::name).toList())
+                        .example("INSUFFICIENT_FUNDS")
+                        .description("Stable machine-readable code; meaning and client action: docs/api.md"))
                 .addProperty("errors", new ObjectSchema()
                         .additionalProperties(new StringSchema())
                         .description("Validation errors: field -> message"))
