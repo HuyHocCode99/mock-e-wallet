@@ -22,7 +22,6 @@ import com.mockwallet.transaction.entity.Transaction;
 import com.mockwallet.transaction.entity.TransactionStatus;
 import com.mockwallet.transaction.entity.TransactionType;
 import com.mockwallet.transaction.repository.TransactionRepository;
-import com.mockwallet.wallet.entity.WalletStatus;
 import com.mockwallet.wallet.exception.WalletNotActiveException;
 import com.mockwallet.wallet.service.WalletService;
 import com.mockwallet.wallet.service.WalletSnapshot;
@@ -115,7 +114,7 @@ public class ReversalService {
         //     FROZEN is allowed on purpose: freezing a fraudster's wallet and then reversing the
         //     fraudulent transfers out of it is the normal fraud workflow.
         for (WalletSnapshot w : locked.values()) {
-            if (w.status() == WalletStatus.CLOSED) {
+            if (w.isClosed()) {
                 throw new WalletNotActiveException(w.id());
             }
         }
@@ -166,8 +165,8 @@ public class ReversalService {
                 .build());
         ledgerService.post(reversal.getId(), reversedLines);
 
-        // 7. The only change ever made to the original: its status.
-        original.setStatus(TransactionStatus.REVERSED);
+        // 7. The only change ever made to the original: its status (guarded by the entity).
+        original.markReversed();
 
         // 8. Outbox event in THIS transaction: every USER whose wallet moved is notified.
         List<TransactionEvents.Recipient> recipients = new ArrayList<>();

@@ -33,7 +33,17 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - Entity: Lombok chỉ `@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor`, không `@Data/@ToString/@EqualsAndHashCode`. `Wallet.balance` không có setter.
 - Ghi `users` (Task 20, F1/F3): `User` có `@DynamicUpdate` (chỉ ghi cột đổi). Thao tác admin nạp bằng `UserRepository.findByIdForUpdate`. Đổi PIN bằng compare-and-set `updatePinHashIfUnchanged` (status ACTIVE + hash đã đọc); 0 dòng → `ACCOUNT_NOT_ACTIVE` hoặc 409 `DATA_CONFLICT`. Không nạp entity rồi ghi cả dòng mà không khóa.
 - Hạn ngạch "đếm rồi chèn" (10 lịch/user, 5 webhook/merchant) giữ `pg_advisory_xact_lock` theo user trước khi đếm (`lockQuota`). Sửa rule phí/hạn mức khóa dòng rule.
-- Kiến trúc được cưỡng chế bằng ArchUnit (`architecture/ArchitectureTest`, archunit-junit5 1.5.1, test scope): repository/entity chỉ dùng trong module của nó (miễn trừ `loadtest`), chỉ `DoubleEntryBooker`/`ReversalService` gọi `LedgerService.post` và `WalletService.debit/credit`, chỉ `WalletServiceImpl` gọi `Wallet.debit/credit`, controller không dùng repository, `*Facade` không `@Transactional`.
+- Kiến trúc được cưỡng chế bằng ArchUnit (`architecture/ArchitectureTest`, archunit-junit5 1.5.1, test scope):
+  - Repository/entity chỉ dùng trong module của nó (miễn trừ `loadtest`).
+  - Chỉ `DoubleEntryBooker`/`ReversalService` gọi `LedgerService.post` và `WalletService.debit/credit`; chỉ `WalletServiceImpl` gọi `Wallet.debit/credit`.
+  - Controller không dùng repository; `*Facade` không `@Transactional`.
+  - Module không có vòng phụ thuộc; `infrastructure` không import module nghiệp vụ nào; `transaction` không dùng DTO của module khác.
+- Rà soát SOLID/Clean Architecture: docs/architecture-review.md. Quy ước rút ra:
+  - Quy tắc đầu vào của mọi thao tác tiền nằm ở `TransactionInputs` (preset `TRANSFER` → `INVALID_TRANSFER`, `REQUEST` → `VALIDATION_ERROR`). Không chép lại vào service hay controller.
+  - Máy trạng thái nằm trong entity: `ScheduledTransfer` (`pause/cancel/resume/recordSuccess/recordFailure/markMissed/skipRun`) và `Transaction.markReversed()`. Các trường trạng thái không có setter; service chỉ tính lần chạy kế tiếp từ cron rồi truyền vào.
+  - Exception có message chứa dữ liệu nội bộ thì override `BusinessException.publicDetail()`; handler không `instanceof` exception cụ thể.
+  - Kết quả ghi idempotent implement `IdempotentResult` (`toResponseEntity()`); tên header `X-Idempotency-Key` / `X-Idempotency-Replayed` chỉ lấy từ `IdempotentResult`. Regex SĐT ở `PhoneNumbers.REGEX`.
+  - Không chuyển sang Clean Architecture thuần (tách domain model khỏi JPA, port/adapter cho repository) khi chưa có nhu cầu thật (xem lý do trong báo cáo).
 - Bảo mật: JWT HS256 (JJWT 0.12), `app.jwt.secret` ≥ 256 bit (fail-fast), access token 15 phút. Principal là `AuthenticatedUser(userId, role)`, lấy bằng `@AuthenticationPrincipal`. userId luôn lấy từ JWT, không lấy từ body. `JwtAuthenticationFilter` không phải `@Component` (tránh bị đăng ký 2 lần). User bị khóa: access token cũ còn hiệu lực ≤ 15 phút, nhưng các thao tác ghi tự kiểm tra lại status trong DB.
 - Refresh token (V6 `refresh_tokens`, `RefreshTokenService`):
   - Token: chuỗi ngẫu nhiên 256 bit (Base64url), DB chỉ lưu SHA-256. TTL `REFRESH_TOKEN_TTL` (P7D, 30 phút..90 ngày).

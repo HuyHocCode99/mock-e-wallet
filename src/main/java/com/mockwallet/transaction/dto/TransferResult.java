@@ -1,6 +1,7 @@
 package com.mockwallet.transaction.dto;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.mockwallet.infrastructure.idempotency.IdempotentResult;
 
 /**
  * What the API must send back. httpStatus + body are exactly what was stored in
@@ -8,5 +9,5 @@ import com.fasterxml.jackson.databind.JsonNode;
  *
  * @param response the same data as body.data, typed, for Java callers
  */
-public record TransferResult(int httpStatus, JsonNode body, boolean replayed, TransferResponse response) {
+public record TransferResult(int httpStatus, JsonNode body, boolean replayed, TransferResponse response) implements IdempotentResult {
 }

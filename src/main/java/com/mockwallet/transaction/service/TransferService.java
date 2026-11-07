@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.auth.service.UserQueryService;
-import com.mockwallet.infrastructure.common.PhoneNumbers;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.idempotency.IdempotencyService;
 import com.mockwallet.infrastructure.idempotency.RequestHasher;
@@ -26,16 +25,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * P2P transfer. Everything below runs in ONE database transaction: the idempotency key,
@@ -47,11 +43,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class TransferService {
 
-    static final int MONEY_SCALE = 4;
-    private static final int MAX_INTEGER_DIGITS = 15;           // NUMERIC(19,4)
-    private static final int MAX_KEY_LENGTH = 128;              // idempotency_keys.idempotency_key
-    private static final int MAX_DESCRIPTION_LENGTH = 255;      // transactions.description
-    private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
     static final int RESPONSE_STATUS_CREATED = 201;
     static final String SUCCESS_MESSAGE = "Transfer completed";
 
@@ -65,7 +56,6 @@ public class TransferService {
     private final ObjectMapper objectMapper;
 
     /** Prefix of the idempotency keys derived by the scheduler; clients may not use it. */
-    public static final String SCHEDULED_KEY_PREFIX = "sched:";
 
     /**
      * One transfer resolved down to wallet ids. Everything after this point is shared by both entry
@@ -89,11 +79,11 @@ public class TransferService {
         // 1. Validate input (no DB access)
         Objects.requireNonNull(cmd, "command");
         Objects.requireNonNull(cmd.senderUserId(), "senderUserId must come from the JWT");
-        BigDecimal amount = validateAmount(cmd.amount());
-        String currency = validateCurrency(cmd.currency());
-        String receiverPhone = validatePhone(cmd.receiverPhone());
-        String key = validateClientKey(cmd.idempotencyKey());
-        String description = validateDescription(cmd.description());
+        BigDecimal amount = TransactionInputs.TRANSFER.amount(cmd.amount());
+        String currency = TransactionInputs.TRANSFER.currency(cmd.currency());
+        String receiverPhone = TransactionInputs.TRANSFER.phone(cmd.receiverPhone());
+        String key = TransactionInputs.TRANSFER.clientKey(cmd.idempotencyKey());
+        String description = TransactionInputs.TRANSFER.description(cmd.description());
         UUID senderId = cmd.senderUserId();
 
         // 2. Request hash over the canonical payload
@@ -136,9 +126,9 @@ public class TransferService {
         Objects.requireNonNull(cmd, "command");
         Objects.requireNonNull(cmd.scheduleId(), "scheduleId");
         Objects.requireNonNull(cmd.runAt(), "runAt");
-        BigDecimal amount = validateAmount(cmd.amount());
-        String currency = validateCurrency(cmd.currency());
-        String description = validateDescription(cmd.description());
+        BigDecimal amount = TransactionInputs.TRANSFER.amount(cmd.amount());
+        String currency = TransactionInputs.TRANSFER.currency(cmd.currency());
+        String description = TransactionInputs.TRANSFER.description(cmd.description());
         UUID senderId = cmd.senderUserId();
         String key = scheduledKey(cmd.scheduleId(), cmd.runAt());
 
@@ -162,7 +152,7 @@ public class TransferService {
 
     /** "sched:{scheduleId}:{epochSecond}": the same run always maps to the same key. */
     public static String scheduledKey(UUID scheduleId, Instant runAt) {
-        return SCHEDULED_KEY_PREFIX + scheduleId + ":" + runAt.getEpochSecond();
+        return TransactionInputs.SCHEDULED_KEY_PREFIX + scheduleId + ":" + runAt.getEpochSecond();
     }
 
     /** Steps 5b-12, identical for both entry points. Runs inside the caller's transaction. */
@@ -260,58 +250,5 @@ public class TransferService {
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new IllegalStateException("Stored idempotent response is unreadable", e);
         }
-    }
-
-    // ---------------------------------------------------------------- validation
-
-    static BigDecimal validateAmount(BigDecimal amount) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new InvalidTransferException("Amount must be greater than 0");
-        }
-        BigDecimal stripped = amount.stripTrailingZeros();
-        if (stripped.scale() > MONEY_SCALE) {
-            throw new InvalidTransferException("Amount must have at most 4 decimal places");
-        }
-        BigDecimal scaled = amount.setScale(MONEY_SCALE, RoundingMode.UNNECESSARY);
-        if (scaled.precision() - scaled.scale() > MAX_INTEGER_DIGITS) {
-            throw new InvalidTransferException("Amount is too large");
-        }
-        return scaled;
-    }
-
-    static String validateCurrency(String currency) {
-        String c = currency.trim().toUpperCase(Locale.ROOT);
-        if (!CURRENCY.matcher(c).matches()) {
-            throw new InvalidTransferException("Currency must be a 3-letter ISO code");
-        }
-        return c;
-    }
-
-    static String validatePhone(String phone) {
-        if (phone == null || phone.isBlank()) {
-            throw new InvalidTransferException("Receiver phone is required");
-        }
-        return PhoneNumbers.normalize(phone); // +84... and 0... must hash and resolve the same
-    }
-
-    private static String validateClientKey(String key) {
-        if (key == null || key.isBlank()) {
-            throw new InvalidTransferException("X-Idempotency-Key is required");
-        }
-        if (key.length() > MAX_KEY_LENGTH) {
-            throw new InvalidTransferException("X-Idempotency-Key must be at most 128 characters");
-        }
-        if (key.startsWith(SCHEDULED_KEY_PREFIX)) {
-            // Reserved for scheduled runs: a client key could otherwise occupy a future run's key.
-            throw new InvalidTransferException("X-Idempotency-Key must not start with \"" + SCHEDULED_KEY_PREFIX + "\"");
-        }
-        return key;
-    }
-
-    static String validateDescription(String description) {
-        if (description != null && description.length() > MAX_DESCRIPTION_LENGTH) {
-            throw new InvalidTransferException("Description must be at most 255 characters");
-        }
-        return description;
     }
 }

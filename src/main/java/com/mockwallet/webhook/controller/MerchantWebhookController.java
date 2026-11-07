@@ -14,7 +14,6 @@ import com.mockwallet.webhook.service.MerchantWebhookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 /** Layer 1: URL rule in SecurityConfig. Layers 2+3: hasRole('MERCHANT') and MERCHANT+ACTIVE in the DB. */
 @RestController
@@ -49,7 +49,7 @@ public class MerchantWebhookController {
     @PostMapping
     @ApiData(value = WebhookSecretResponse.class, status = 201)
     public ResponseEntity<JsonNode> create(@AuthenticationPrincipal AuthenticatedUser merchant,
-                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                            @Valid @RequestBody CreateWebhookRequest request) {
         return noStore(facade.create(merchant.userId(), request.url(), key));
     }
@@ -57,7 +57,7 @@ public class MerchantWebhookController {
     @PostMapping("/{id}/rotate-secret")
     @ApiData(WebhookSecretResponse.class)
     public ResponseEntity<JsonNode> rotateSecret(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
-                                                 @RequestHeader("X-Idempotency-Key") String key,
+                                                 @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                  @RequestParam(defaultValue = "24") int graceHours) {
         return noStore(service.rotateSecret(merchant.userId(), id, graceHours, key));
     }
@@ -66,25 +66,19 @@ public class MerchantWebhookController {
     @PostMapping("/{id}/enable")
     @ApiData(WebhookEndpointView.class)
     public ResponseEntity<JsonNode> enable(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key) {
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return facade.enable(merchant.userId(), id, key).toResponseEntity();
     }
 
     @DeleteMapping("/{id}")
     @ApiData
     public ResponseEntity<JsonNode> delete(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key) {
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.delete(merchant.userId(), id, key).toResponseEntity();
     }
 
     /** A response carrying a secret must never be cached by a browser or proxy. */
     private static ResponseEntity<JsonNode> noStore(IdempotentResponse r) {
-        ResponseEntity.BodyBuilder builder = ResponseEntity.status(r.httpStatus())
-                .contentType(MediaType.APPLICATION_JSON)
-                .cacheControl(CacheControl.noStore());
-        if (r.replayed()) {
-            builder.header(IdempotentResponse.REPLAYED_HEADER, "true");
-        }
-        return builder.body(r.body());
+        return r.toResponseEntity(CacheControl.noStore());
     }
 }

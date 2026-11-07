@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 /** The owner's scheduled transfers. userId always comes from the JWT; someone else's id answers 404. */
 @RestController
@@ -36,7 +37,7 @@ public class ScheduledTransferController {
     @PostMapping
     @ApiData(value = ScheduleView.class, status = 201)
     public ResponseEntity<JsonNode> create(@AuthenticationPrincipal AuthenticatedUser user,
-                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                            @Valid @RequestBody CreateScheduleRequest request) {
         return facade.create(user.userId(), request, key).toResponseEntity();
     }
@@ -54,21 +55,21 @@ public class ScheduledTransferController {
     @PostMapping("/{id}/pause")
     @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> pause(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
-                                          @RequestHeader("X-Idempotency-Key") String key) {
+                                          @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.pause(user.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/{id}/resume")
     @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> resume(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key) {
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.resume(user.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/{id}/cancel")
     @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> cancel(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key) {
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.cancel(user.userId(), id, key).toResponseEntity();
     }
 }

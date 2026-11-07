@@ -25,7 +25,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,10 +51,6 @@ import java.util.UUID;
 public class CashService {
 
     static final int RESPONSE_STATUS_CREATED = 201;
-    private static final int MONEY_SCALE = 4;
-    private static final int MAX_INTEGER_DIGITS = 15;
-    private static final int MAX_KEY_LENGTH = 128;
-    private static final int MAX_DESCRIPTION_LENGTH = 255;
 
     private final IdempotencyService idempotencyService;
     private final UserQueryService userQueryService;
@@ -80,10 +75,10 @@ public class CashService {
     private CashResult book(TransactionType type, CashCommand cmd) {
         // 1. Validate input (no DB access)
         Objects.requireNonNull(cmd.userId(), "userId must come from the JWT");
-        BigDecimal amount = validateAmount(cmd.amount());
+        BigDecimal amount = TransactionInputs.REQUEST.amount(cmd.amount());
         String currency = cmd.currency().trim().toUpperCase(Locale.ROOT);
-        String key = validateKey(cmd.idempotencyKey());
-        String description = validateDescription(cmd.description());
+        String key = TransactionInputs.REQUEST.clientKey(cmd.idempotencyKey());
+        String description = TransactionInputs.REQUEST.description(cmd.description());
         UUID userId = cmd.userId();
 
         // 2-3. Idempotency first. The type is part of the hash, so one key cannot be
@@ -174,39 +169,5 @@ public class CashService {
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new IllegalStateException("Stored idempotent response is unreadable", e);
         }
-    }
-
-    // ------------------------------------------------ validation (duplicated from TransferService, see proposal)
-
-    private static BigDecimal validateAmount(BigDecimal amount) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Amount must be greater than 0");
-        }
-        if (amount.stripTrailingZeros().scale() > MONEY_SCALE) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Amount must have at most 4 decimal places");
-        }
-        BigDecimal scaled = amount.setScale(MONEY_SCALE, RoundingMode.UNNECESSARY);
-        if (scaled.precision() - scaled.scale() > MAX_INTEGER_DIGITS) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Amount is too large");
-        }
-        return scaled;
-    }
-
-    private static String validateKey(String key) {
-        if (key == null || key.isBlank() || key.length() > MAX_KEY_LENGTH) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "X-Idempotency-Key must be 1-128 characters");
-        }
-        if (key.startsWith(TransferService.SCHEDULED_KEY_PREFIX)) {
-            // Same (user, key) namespace as scheduled runs: a client key must not occupy one.
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "X-Idempotency-Key must not start with \"sched:\"");
-        }
-        return key;
-    }
-
-    private static String validateDescription(String description) {
-        if (description != null && description.length() > MAX_DESCRIPTION_LENGTH) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Description must be at most 255 characters");
-        }
-        return description;
     }
 }

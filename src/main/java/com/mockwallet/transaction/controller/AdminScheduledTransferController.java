@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 @RestController
 @RequestMapping("/api/v1/admin/scheduled-transfers")
@@ -48,7 +49,7 @@ public class AdminScheduledTransferController {
     @PostMapping("/{id}/cancel")
     @ApiData(AdminScheduleView.class)
     public ResponseEntity<JsonNode> cancel(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {
         return service.cancel(admin.userId(), id, AdminReasonRequest.reasonOf(body), key).toResponseEntity();
     }

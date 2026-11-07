@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 @RestController
 @RequestMapping("/api/v1/admin/outbox")
@@ -47,14 +48,14 @@ public class AdminOutboxController {
     @PostMapping("/{id}/requeue")
     @ApiData(AdminOutboxView.class)
     public ResponseEntity<JsonNode> requeue(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                            @RequestHeader("X-Idempotency-Key") String key) {
+                                            @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.requeue(admin.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/requeue-failed")
     @ApiData
     public ResponseEntity<JsonNode> requeueAllFailed(@AuthenticationPrincipal AuthenticatedUser admin,
-                                                     @RequestHeader("X-Idempotency-Key") String key) {
+                                                     @RequestHeader(IDEMPOTENCY_HEADER) String key) {
         return service.requeueAllFailed(admin.userId(), key).toResponseEntity();
     }
 }

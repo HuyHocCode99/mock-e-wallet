@@ -53,10 +53,10 @@ public class ScheduledTransferService {
 
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse create(UUID userId, CreateScheduleRequest req, String key) {
-        BigDecimal amount = TransferService.validateAmount(req.amount());
-        String currency = TransferService.validateCurrency(req.currency() == null ? "VND" : req.currency());
-        String phone = TransferService.validatePhone(req.receiverPhone());
-        String description = TransferService.validateDescription(req.description());
+        BigDecimal amount = TransactionInputs.TRANSFER.amount(req.amount());
+        String currency = TransactionInputs.TRANSFER.currency(req.currency() == null ? "VND" : req.currency());
+        String phone = TransactionInputs.TRANSFER.phone(req.receiverPhone());
+        String description = TransactionInputs.TRANSFER.description(req.description());
         ScheduleType type = ScheduleType.valueOf(req.scheduleType());
         Instant now = clock.instant();
 
@@ -143,10 +143,7 @@ public class ScheduledTransferService {
 
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse pause(UUID userId, UUID id, String key) {
-        return change(userId, id, key, "PAUSE", s -> {
-            require(s.getStatus() == ScheduleStatus.ACTIVE, "Only an ACTIVE schedule can be paused");
-            s.setStatus(ScheduleStatus.PAUSED);
-        });
+        return change(userId, id, key, "PAUSE", ScheduledTransfer::pause);
     }
 
     /**
@@ -155,29 +152,12 @@ public class ScheduledTransferService {
      */
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse resume(UUID userId, UUID id, String key) {
-        return change(userId, id, key, "RESUME", s -> {
-            require(s.getStatus() == ScheduleStatus.PAUSED, "Only a PAUSED schedule can be resumed");
-            s.setConsecutiveFailures(0);
-            if (s.getScheduleType() == ScheduleType.RECURRING) {
-                Instant next = ScheduleCalendar.next(ScheduleCalendar.parse(s.getCronExpression()), clock.instant(),
-                        properties.zoneId());
-                if (next == null || (s.getEndAt() != null && next.isAfter(s.getEndAt()))) {
-                    s.setStatus(ScheduleStatus.COMPLETED);
-                    return;
-                }
-                s.setNextRunAt(next);
-            }
-            s.setStatus(ScheduleStatus.ACTIVE);
-        });
+        return change(userId, id, key, "RESUME", s -> s.resume(nextOccurrence(s, clock.instant())));
     }
 
     @Transactional(rollbackFor = Exception.class)
     public IdempotentResponse cancel(UUID userId, UUID id, String key) {
-        return change(userId, id, key, "CANCEL", s -> {
-            require(s.getStatus() == ScheduleStatus.ACTIVE || s.getStatus() == ScheduleStatus.PAUSED,
-                    "Only an ACTIVE or PAUSED schedule can be cancelled");
-            s.setStatus(ScheduleStatus.CANCELLED);
-        });
+        return change(userId, id, key, "CANCEL", ScheduledTransfer::cancel);
     }
 
     private IdempotentResponse change(UUID userId, UUID id, String key, String op,
@@ -198,10 +178,11 @@ public class ScheduledTransferService {
         return ScheduleView.of(s, phone);
     }
 
-    private static void require(boolean condition, String detail) {
-        if (!condition) {
-            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, detail);
-        }
+    /** First cron time strictly after {@code from}; null for a ONCE schedule (it keeps its own time). */
+    private Instant nextOccurrence(ScheduledTransfer s, Instant from) {
+        return s.isRecurring()
+                ? ScheduleCalendar.next(ScheduleCalendar.parse(s.getCronExpression()), from, properties.zoneId())
+                : null;
     }
 
     private static BusinessException invalid(String detail) {

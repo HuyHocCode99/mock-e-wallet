@@ -18,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 /** No endpoint changes a balance, by design (see AdminWalletService). */
 @RestController
@@ -36,7 +37,7 @@ public class AdminWalletController {
     @PostMapping("/{id}/freeze")
     @ApiData(AdminWalletView.class)
     public ResponseEntity<JsonNode> freeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {
         return adminWalletService.setStatus(admin.userId(), id, WalletStatus.FROZEN, AdminReasonRequest.reasonOf(body), key)
                 .toResponseEntity();
@@ -45,7 +46,7 @@ public class AdminWalletController {
     @PostMapping("/{id}/unfreeze")
     @ApiData(AdminWalletView.class)
     public ResponseEntity<JsonNode> unfreeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                             @RequestHeader("X-Idempotency-Key") String key,
+                                             @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                              @Valid @RequestBody(required = false) AdminReasonRequest body) {
         return adminWalletService.setStatus(admin.userId(), id, WalletStatus.ACTIVE, AdminReasonRequest.reasonOf(body), key)
                 .toResponseEntity();

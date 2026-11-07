@@ -1,6 +1,5 @@
 package com.mockwallet.infrastructure.exception;
 
-import com.mockwallet.wallet.exception.InsufficientFundsException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -39,9 +38,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest req) {
         ErrorCode code = ex.getErrorCode();
         log.warn("Business error [{}] on {}: {}", code, req.getRequestURI(), ex.getMessage());
-        // InsufficientFunds carries balances in its message: log it, never return it.
-        String detail = ex instanceof InsufficientFundsException ? code.getDefaultMessage() : ex.getMessage();
-        ProblemDetail problem = Problems.of(code, detail, req.getRequestURI());
+        // The full message is logged; the client gets publicDetail() (no balances, see InsufficientFundsException).
+        ProblemDetail problem = Problems.of(code, ex.publicDetail(), req.getRequestURI());
         if (ex instanceof RetryableBusinessException retryable) {
             return ResponseEntity.status(problem.getStatus())
                     .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryable.retryAfterSeconds()))

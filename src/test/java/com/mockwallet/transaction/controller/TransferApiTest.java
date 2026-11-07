@@ -1,6 +1,5 @@
 package com.mockwallet.transaction.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mockwallet.auth.dto.RegisterRequest;
 import com.mockwallet.auth.dto.RegisterResponse;
@@ -38,6 +37,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.mockwallet.infrastructure.idempotency.IdempotentResult;
 
 /**
  * POST /api/v1/transfers end to end: real filter chain, real BCrypt, real PostgreSQL.
@@ -81,7 +81,7 @@ class TransferApiTest {
     void successfulTransferReturns201AndMovesMoney() throws Exception {
         transfer(UUID.randomUUID().toString(), "300.5", PIN)
                 .andExpect(status().isCreated())
-                .andExpect(header().doesNotExist(TransferController.REPLAYED_HEADER))
+                .andExpect(header().doesNotExist(IdempotentResult.REPLAYED_HEADER))
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.amount").value("300.5000"))          // money as string
@@ -102,7 +102,7 @@ class TransferApiTest {
 
         String second = transfer(key, "100", PIN)
                 .andExpect(status().isCreated())
-                .andExpect(header().string(TransferController.REPLAYED_HEADER, "true"))
+                .andExpect(header().string(IdempotentResult.REPLAYED_HEADER, "true"))
                 .andReturn().getResponse().getContentAsString();
 
         // Same JSON (JSONB may reorder keys, so compare as trees, not strings)
@@ -131,7 +131,7 @@ class TransferApiTest {
         String body = """
                 {"receiverPhone":"+84%s","amount":10,"pin":"%s"}""".formatted(receiver.phone().substring(1), PIN);
         mvc.perform(post("/api/v1/transfers").header("Authorization", bearer)
-                        .header(TransferController.IDEMPOTENCY_HEADER, UUID.randomUUID().toString())
+                        .header(IdempotentResult.IDEMPOTENCY_HEADER, UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
         assertThat(balance(receiver)).isEqualByComparingTo("10");
@@ -156,7 +156,7 @@ class TransferApiTest {
 
     @Test
     void missingTokenIs401() throws Exception {
-        mvc.perform(post("/api/v1/transfers").header(TransferController.IDEMPOTENCY_HEADER, "k1")
+        mvc.perform(post("/api/v1/transfers").header(IdempotentResult.IDEMPOTENCY_HEADER, "k1")
                         .contentType(MediaType.APPLICATION_JSON).content(body("10", PIN)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
@@ -174,7 +174,7 @@ class TransferApiTest {
     void userWithoutPinGets403PinNotSet() throws Exception {
         String receiverBearer = "Bearer " + jwtService.issue(receiver.userId(), "USER").token();
         mvc.perform(post("/api/v1/transfers").header("Authorization", receiverBearer)
-                        .header(TransferController.IDEMPOTENCY_HEADER, UUID.randomUUID().toString())
+                        .header(IdempotentResult.IDEMPOTENCY_HEADER, UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"receiverPhone\":\"%s\",\"amount\":1,\"pin\":\"482915\"}".formatted(sender.phone())))
                 .andExpect(status().isForbidden())
@@ -212,7 +212,7 @@ class TransferApiTest {
     private ResultActions transfer(String key, String amount, String pin) throws Exception {
         MockHttpServletRequestBuilder req = post("/api/v1/transfers")
                 .header("Authorization", bearer)
-                .header(TransferController.IDEMPOTENCY_HEADER, key)
+                .header(IdempotentResult.IDEMPOTENCY_HEADER, key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body(amount, pin));
         return mvc.perform(req);

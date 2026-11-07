@@ -22,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 /** Layer 1: URL rule in SecurityConfig. Layers 2+3 here: hasRole('ADMIN') and ADMIN+ACTIVE in the DB. */
 @RestController
@@ -50,7 +51,7 @@ public class AdminUserController {
     @PostMapping("/{id}/lock")
     @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> lock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                         @RequestHeader("X-Idempotency-Key") String key,
+                                         @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                          @Valid @RequestBody(required = false) AdminReasonRequest body) {
         return adminUserService.setStatus(admin.userId(), id, UserStatus.LOCKED, AdminReasonRequest.reasonOf(body), key)
                 .toResponseEntity();
@@ -59,7 +60,7 @@ public class AdminUserController {
     @PostMapping("/{id}/role")
     @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> changeRole(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                               @RequestHeader("X-Idempotency-Key") String key,
+                                               @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                @Valid @RequestBody ChangeRoleRequest request) {
         return adminUserService.setRole(admin.userId(), id, UserRole.valueOf(request.role()), request.reason(), key)
                 .toResponseEntity();
@@ -68,7 +69,7 @@ public class AdminUserController {
     @PostMapping("/{id}/unlock")
     @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> unlock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                           @RequestHeader("X-Idempotency-Key") String key,
+                                           @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {
         return adminUserService.setStatus(admin.userId(), id, UserStatus.ACTIVE, AdminReasonRequest.reasonOf(body), key)
                 .toResponseEntity();

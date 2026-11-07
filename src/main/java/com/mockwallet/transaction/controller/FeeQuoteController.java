@@ -5,8 +5,8 @@ import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.transaction.dto.FeeQuoteResponse;
 import com.mockwallet.transaction.entity.TransactionType;
-import com.mockwallet.transaction.service.FeeCalculator;
 import com.mockwallet.transaction.service.FeeService;
+import com.mockwallet.transaction.service.TransactionInputs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -37,15 +37,11 @@ public class FeeQuoteController {
                                                                @RequestParam BigDecimal amount,
                                                                @RequestParam(defaultValue = "VND") String currency) {
         String t = type.trim().toUpperCase(Locale.ROOT);
-        String c = currency.trim().toUpperCase(Locale.ROOT);
-        if (!TYPES.contains(t) || !c.matches("[A-Z]{3}")) {
+        if (!TYPES.contains(t)) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "type must be TRANSFER, CASH_IN or CASH_OUT");
         }
-        if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > FeeCalculator.MONEY_SCALE
-                || amount.precision() - amount.scale() > 15) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "amount must be > 0 with at most 4 decimals");
-        }
-        BigDecimal a = amount.setScale(FeeCalculator.MONEY_SCALE, FeeCalculator.ROUNDING);
+        String c = TransactionInputs.REQUEST.currency(currency);
+        BigDecimal a = TransactionInputs.REQUEST.amount(amount);   // same rules as the operation being quoted
         BigDecimal fee = feeService.quote(TransactionType.valueOf(t), c, a).fee();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(new FeeQuoteResponse(t, c, a, fee, a.add(fee))));

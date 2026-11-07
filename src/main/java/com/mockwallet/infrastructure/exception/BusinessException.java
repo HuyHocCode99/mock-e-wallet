@@ -16,4 +16,13 @@ public class BusinessException extends RuntimeException {
         super(message);
         this.errorCode = errorCode;
     }
+
+    /**
+     * The text a client may see (ProblemDetail.detail). By default the message itself. An exception
+     * whose message carries internal data (amounts, ids) overrides this, so the handler never needs
+     * to know concrete module exceptions (it lives in infrastructure, below every module).
+     */
+    public String publicDetail() {
+        return getMessage();
+    }
 }

@@ -36,6 +36,7 @@ public class Transaction {
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
+    @Setter(AccessLevel.NONE)   // booked once (builder); afterwards only markReversed() may change it
     private TransactionStatus status = TransactionStatus.PENDING;
 
     @Builder.Default
@@ -87,4 +88,16 @@ public class Transaction {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /**
+     * The only change ever made to a booked transaction: COMPLETED -> REVERSED, in the same database
+     * transaction as its REVERSAL row. ReversalService checks first to answer with the right error code
+     * (409 TRANSACTION_ALREADY_REVERSED, 422 TRANSACTION_NOT_REVERSIBLE); this guard stops any other path.
+     */
+    public void markReversed() {
+        if (status != TransactionStatus.COMPLETED) {
+            throw new IllegalStateException("Only a COMPLETED transaction can be reversed, was " + status);
+        }
+        status = TransactionStatus.REVERSED;
+    }
 }

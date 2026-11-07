@@ -1,6 +1,5 @@
 package com.mockwallet.auth.service;
 
-import com.mockwallet.auth.dto.RegisterRequest;
 import com.mockwallet.auth.entity.User;
 import com.mockwallet.auth.entity.UserRole;
 import com.mockwallet.auth.entity.UserStatus;
@@ -30,7 +29,7 @@ import java.util.regex.Pattern;
 class AdminBootstrap implements ApplicationRunner {
 
     private static final Pattern BCRYPT = Pattern.compile("^\\$2[aby]?\\$\\d{2}\\$[./A-Za-z0-9]{53}$");
-    private static final Pattern PHONE = Pattern.compile(RegisterRequest.PHONE_REGEX);
+    private static final Pattern PHONE = Pattern.compile(PhoneNumbers.REGEX);
 
     private final UserRepository userRepository;
     private final WalletService walletService;

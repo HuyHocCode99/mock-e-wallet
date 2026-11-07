@@ -22,6 +22,7 @@ import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static org.assertj.core.api.Assertions.assertThat;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
@@ -128,4 +129,25 @@ class ArchitectureTest {
             .that().areDeclaredInClassesThat().haveSimpleNameEndingWith("Facade")
             .should().beAnnotatedWith(Transactional.class)
             .because("external I/O (BCrypt, Redis, DNS) must not hold a database connection or row locks");
+
+    /** Modules form a directed acyclic graph: no A -> B -> A, at any distance. */
+    @ArchTest
+    static final ArchRule modulesAreFreeOfCycles = slices().matching(ROOT + "(*)..")
+            .should().beFreeOfCycles()
+            .because("a cycle ties two modules together: neither can change or be extracted alone");
+
+    /** The shared kernel sits below every module: it may not know any of them (was violated, see docs/architecture-review.md). */
+    @ArchTest
+    static final ArchRule infrastructureKnowsNoBusinessModule = noClasses()
+            .that().resideInAPackage(ROOT + "infrastructure..")
+            .should().dependOnClassesThat().resideInAnyPackage(MODULES.stream()
+                    .filter(m -> !m.equals("infrastructure")).map(m -> ROOT + m + "..").toArray(String[]::new))
+            .because("dependencies point down to the shared kernel, never up from it");
+
+    /** A module's DTOs (request/response shapes) are its own: other modules use its service API. */
+    @ArchTest
+    static final ArchRule dtosAreNotSharedAcrossModules = noClasses()
+            .that().resideInAPackage(ROOT + "transaction..")
+            .should().dependOnClassesThat().resideInAnyPackage(ROOT + "auth.dto..", ROOT + "webhook.dto..", ROOT + "ledger.dto..")
+            .because("shared constants and rules live in infrastructure.common (e.g. PhoneNumbers.REGEX)");
 }

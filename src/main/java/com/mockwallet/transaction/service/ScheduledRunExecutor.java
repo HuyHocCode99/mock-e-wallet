@@ -4,7 +4,6 @@ import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.transaction.dto.ScheduledTransferCommand;
 import com.mockwallet.transaction.dto.TransferResult;
-import com.mockwallet.transaction.entity.ScheduleStatus;
 import com.mockwallet.transaction.entity.ScheduleType;
 import com.mockwallet.transaction.entity.ScheduledTransfer;
 import com.mockwallet.transaction.repository.ScheduledTransferRepository;
@@ -66,12 +65,11 @@ public class ScheduledRunExecutor {
         ScheduledTransfer due = locked.get();
         // A one-off payment hours late is probably not wanted any more (it may have been paid by
         // hand meanwhile): fail it instead of moving money at a time the user did not choose.
-        // Recurring schedules keep the misfire rule (run once, then jump ahead), see advance().
+        // Recurring schedules keep the misfire rule (run once, then jump ahead), see nextOccurrence() and ScheduledTransfer.recordSuccess().
         Instant now = clock.instant();
         if (due.getScheduleType() == ScheduleType.ONCE
                 && Duration.between(runAt, now).compareTo(properties.onceMaxLateness()) > 0) {
-            due.setStatus(ScheduleStatus.FAILED);
-            due.setLastError(String.format(MISSED_ERROR, properties.onceMaxLateness().toMinutes()));
+            due.markMissed(String.format(MISSED_ERROR, properties.onceMaxLateness().toMinutes()));
             return Outcome.MISSED;
         }
         // Joins THIS transaction (REQUIRED): the transfer and the bookkeeping below commit together.
@@ -83,16 +81,7 @@ public class ScheduledRunExecutor {
         // changes made to it would silently never be written.
         ScheduledTransfer s = repository.findById(scheduleId).orElseThrow();
         now = clock.instant();
-        s.setRunCount(s.getRunCount() + 1);
-        s.setLastRunAt(now);
-        s.setLastError(null);
-        s.setConsecutiveFailures(0);
-        if (s.getScheduleType() == ScheduleType.ONCE
-                || (s.getMaxRuns() != null && s.getRunCount() >= s.getMaxRuns())) {
-            s.setStatus(ScheduleStatus.COMPLETED);
-        } else {
-            advance(s, runAt, now);
-        }
+        s.recordSuccess(now, nextOccurrence(s, runAt, now));
         return result.replayed() ? Outcome.REPLAYED : Outcome.EXECUTED;
     }
 
@@ -102,46 +91,28 @@ public class ScheduledRunExecutor {
      */
     @Transactional
     public void recordFailure(UUID scheduleId, Instant runAt, String error) {
-        repository.lockForResult(scheduleId, runAt).ifPresent(s -> {
-            s.setLastError(truncate(error));
-            if (s.getScheduleType() == ScheduleType.ONCE) {
-                s.setStatus(ScheduleStatus.FAILED);
-                return;
-            }
-            s.setConsecutiveFailures(s.getConsecutiveFailures() + 1);
-            advance(s, runAt, clock.instant());
-            if (s.getStatus() == ScheduleStatus.ACTIVE && s.getConsecutiveFailures() >= properties.pauseAfterFailures()) {
-                s.setStatus(ScheduleStatus.PAUSED);
-            }
-        });
+        repository.lockForResult(scheduleId, runAt).ifPresent(s ->
+                s.recordFailure(truncate(error), nextOccurrence(s, runAt, clock.instant()), properties.pauseAfterFailures()));
     }
 
     /** The run is known to be done already (uq_tx_sched_run): move on without counting it again. */
     @Transactional
     public void skipRun(UUID scheduleId, Instant runAt, String note) {
-        repository.lockForResult(scheduleId, runAt).ifPresent(s -> {
-            s.setLastError(truncate(note));
-            if (s.getScheduleType() == ScheduleType.ONCE) {
-                s.setStatus(ScheduleStatus.COMPLETED);
-            } else {
-                advance(s, runAt, clock.instant());
-            }
-        });
+        repository.lockForResult(scheduleId, runAt).ifPresent(s ->
+                s.skipRun(truncate(note), nextOccurrence(s, runAt, clock.instant())));
     }
 
     /**
      * Next occurrence strictly after max(now, runAt): a schedule that was late by many periods ran
-     * ONCE (for runAt) and now jumps to the next future time, no catch-up burst. COMPLETED when the
-     * cron never fires again or the next time is past end_at.
+     * ONCE (for runAt) and now jumps to the next future time, no catch-up burst. Null for a ONCE
+     * schedule. The entity turns a null or a time past end_at into COMPLETED.
      */
-    private void advance(ScheduledTransfer s, Instant runAt, Instant now) {
-        Instant from = now.isAfter(runAt) ? now : runAt;
-        Instant next = ScheduleCalendar.next(ScheduleCalendar.parse(s.getCronExpression()), from, properties.zoneId());
-        if (next == null || (s.getEndAt() != null && next.isAfter(s.getEndAt()))) {
-            s.setStatus(ScheduleStatus.COMPLETED);
-            return;
+    private Instant nextOccurrence(ScheduledTransfer s, Instant runAt, Instant now) {
+        if (!s.isRecurring()) {
+            return null;
         }
-        s.setNextRunAt(next);
+        Instant from = now.isAfter(runAt) ? now : runAt;
+        return ScheduleCalendar.next(ScheduleCalendar.parse(s.getCronExpression()), from, properties.zoneId());
     }
 
     /** "CODE: message" for last_error. Only safe details are kept (an insufficient-funds detail has the balance). */

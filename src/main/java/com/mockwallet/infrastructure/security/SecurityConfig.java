@@ -18,6 +18,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.REPLAYED_HEADER;
 
 @Configuration
 @EnableMethodSecurity // enables @PreAuthorize on controllers/services
@@ -45,8 +47,8 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(properties.origins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Idempotency-Key"));
-        config.setExposedHeaders(List.of("Retry-After", "X-Idempotency-Replayed"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", IDEMPOTENCY_HEADER));
+        config.setExposedHeaders(List.of("Retry-After", REPLAYED_HEADER));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

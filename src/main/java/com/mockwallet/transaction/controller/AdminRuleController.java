@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.IDEMPOTENCY_HEADER;
 
 /** Minimal admin API for fee_rules and limit_rules. Rules are never deleted: set active=false. */
 @RestController
@@ -46,7 +47,7 @@ public class AdminRuleController {
     @PostMapping("/fee-rules")
     @ApiData(value = FeeRuleView.class, status = 201)
     public ResponseEntity<JsonNode> createFeeRule(@AuthenticationPrincipal AuthenticatedUser admin,
-                                                  @RequestHeader("X-Idempotency-Key") String key,
+                                                  @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                   @Valid @RequestBody FeeRuleRequest request) {
         return service.createFeeRule(admin.userId(), request, key).toResponseEntity();
     }
@@ -54,7 +55,7 @@ public class AdminRuleController {
     @PutMapping("/fee-rules/{id}")
     @ApiData(FeeRuleView.class)
     public ResponseEntity<JsonNode> updateFeeRule(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                                  @RequestHeader("X-Idempotency-Key") String key,
+                                                  @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                   @Valid @RequestBody FeeRuleRequest request) {
         return service.updateFeeRule(admin.userId(), id, request, key).toResponseEntity();
     }
@@ -68,7 +69,7 @@ public class AdminRuleController {
     @PostMapping("/limit-rules")
     @ApiData(value = LimitRuleView.class, status = 201)
     public ResponseEntity<JsonNode> createLimitRule(@AuthenticationPrincipal AuthenticatedUser admin,
-                                                    @RequestHeader("X-Idempotency-Key") String key,
+                                                    @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                     @Valid @RequestBody LimitRuleRequest request) {
         return service.createLimitRule(admin.userId(), request, key).toResponseEntity();
     }
@@ -76,7 +77,7 @@ public class AdminRuleController {
     @PutMapping("/limit-rules/{id}")
     @ApiData(LimitRuleView.class)
     public ResponseEntity<JsonNode> updateLimitRule(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
-                                                    @RequestHeader("X-Idempotency-Key") String key,
+                                                    @RequestHeader(IDEMPOTENCY_HEADER) String key,
                                                     @Valid @RequestBody LimitRuleRequest request) {
         return service.updateLimitRule(admin.userId(), id, request, key).toResponseEntity();
     }

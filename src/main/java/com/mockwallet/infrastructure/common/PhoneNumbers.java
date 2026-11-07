@@ -3,6 +3,9 @@ package com.mockwallet.infrastructure.common;
 /** Shared by auth (register/login) and transaction (receiver lookup + request hash). */
 public final class PhoneNumbers {
 
+    /** Vietnamese mobile number, local (0...) or international (+84...) form. Shared by every module's DTOs. */
+    public static final String REGEX = "^(\\+84|0)[35789]\\d{8}$";
+
     private PhoneNumbers() {
     }
 

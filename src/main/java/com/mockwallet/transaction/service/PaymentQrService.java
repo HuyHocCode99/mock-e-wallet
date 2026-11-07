@@ -1,6 +1,5 @@
 package com.mockwallet.transaction.service;
 
-import com.mockwallet.auth.dto.RegisterRequest;
 import com.mockwallet.auth.service.UserQueryService;
 import com.mockwallet.infrastructure.common.PhoneNumbers;
 import com.mockwallet.infrastructure.exception.BusinessException;
@@ -42,7 +41,7 @@ public class PaymentQrService {
 
     static final String PREFIX = "mockwallet:pay?";
     static final int MAX_NOTE = 100;
-    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile(RegisterRequest.PHONE_REGEX);
+    private static final java.util.regex.Pattern PHONE = java.util.regex.Pattern.compile(PhoneNumbers.REGEX);
     private static final java.util.regex.Pattern EPOCH_SECONDS = java.util.regex.Pattern.compile("[1-9]\\d{0,11}");
 
     private final UserQueryService userQueryService;

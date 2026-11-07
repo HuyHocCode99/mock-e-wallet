@@ -5,8 +5,6 @@ import com.mockwallet.infrastructure.audit.AuditActions;
 import com.mockwallet.infrastructure.common.Paging;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.common.response.PageResponse;
-import com.mockwallet.infrastructure.exception.BusinessException;
-import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.infrastructure.exception.NotFoundException;
 import com.mockwallet.infrastructure.idempotency.IdempotencyService;
 import com.mockwallet.infrastructure.idempotency.IdempotentResponse;
@@ -64,12 +62,8 @@ public class AdminScheduledTransferService {
         return idempotencyService.execute(adminId, idempotencyKey, hash, 200, () -> {
             ScheduledTransfer s = repository.findByIdForUpdate(scheduleId)   // waits for a run in progress
                     .orElseThrow(() -> new NotFoundException("Scheduled transfer not found"));
-            if (s.getStatus() != ScheduleStatus.ACTIVE && s.getStatus() != ScheduleStatus.PAUSED) {
-                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION,
-                        "Only an ACTIVE or PAUSED schedule can be cancelled");
-            }
             ScheduleStatus old = s.getStatus();
-            s.setStatus(ScheduleStatus.CANCELLED);
+            s.cancel();   // the entity enforces ACTIVE | PAUSED -> CANCELLED
             repository.flush();
             audit.record(adminId, AuditActions.SCHEDULE_CANCEL, AuditActions.TARGET_SCHEDULE, scheduleId, reason,
                     Map.of("from", old.name(), "userId", s.getUserId().toString()));

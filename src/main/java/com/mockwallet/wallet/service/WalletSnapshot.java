@@ -11,4 +11,9 @@ public record WalletSnapshot(UUID id, UUID userId, String currency, WalletStatus
     public boolean isActive() {
         return status == WalletStatus.ACTIVE;
     }
+
+    /** CLOSED is final: no money may move in or out, not even by an admin reversal (FROZEN may). */
+    public boolean isClosed() {
+        return status == WalletStatus.CLOSED;
+    }
 }

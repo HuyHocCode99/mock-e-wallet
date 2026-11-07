@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import static com.mockwallet.infrastructure.idempotency.IdempotentResult.REPLAYED_HEADER;
 
 /**
  * OpenAPI 3 contract generated from the controllers by springdoc. Served only when
@@ -44,7 +45,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OpenApiConfig {
 
     static final String BEARER = "bearerAuth";
-    static final String REPLAYED_HEADER = "X-Idempotency-Replayed";
 
     static {
         // Money is a JSON string everywhere (@JsonFormat(shape = STRING)), never a float.

@@ -227,6 +227,7 @@ flutter analyze && flutter test
 |---|---|
 | [architecture.md](docs/architecture.md) | Module, ERD, sơ đồ tuần tự chuyển tiền, sơ đồ trạng thái |
 | [design-decisions.md](docs/design-decisions.md) | Các quyết định thiết kế: vấn đề, phương án, lý do, đánh đổi |
+| [architecture-review.md](docs/architecture-review.md) | Rà soát SOLID, design pattern, Clean Architecture: số đo, các vi phạm đã sửa |
 | [known-limitations.md](docs/known-limitations.md) | Hạn chế đã biết và hướng cải tiến |
 | [api.md](docs/api.md) | Header, mã lỗi, xác thực |
 | [demo-script.md](docs/demo-script.md) | Kịch bản demo 10 phút |

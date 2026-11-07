@@ -1,6 +1,6 @@
 package com.mockwallet.transaction.dto;
 
-import com.mockwallet.auth.dto.RegisterRequest;
+import com.mockwallet.infrastructure.common.PhoneNumbers;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 /** HTTP body. The sender is NOT here: it comes from the JWT (prevents IDOR). */
 public record TransferRequest(
         @NotBlank
-        @Pattern(regexp = RegisterRequest.PHONE_REGEX, message = "must be a Vietnamese mobile number")
+        @Pattern(regexp = PhoneNumbers.REGEX, message = "must be a Vietnamese mobile number")
         String receiverPhone,
 
         @NotNull
