@@ -1,5 +1,6 @@
 package com.mockwallet.infrastructure.outbox;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.common.response.PageResponse;
@@ -44,12 +45,14 @@ public class AdminOutboxController {
     }
 
     @PostMapping("/{id}/requeue")
+    @ApiData(AdminOutboxView.class)
     public ResponseEntity<JsonNode> requeue(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                             @RequestHeader("X-Idempotency-Key") String key) {
         return service.requeue(admin.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/requeue-failed")
+    @ApiData
     public ResponseEntity<JsonNode> requeueAllFailed(@AuthenticationPrincipal AuthenticatedUser admin,
                                                      @RequestHeader("X-Idempotency-Key") String key) {
         return service.requeueAllFailed(admin.userId(), key).toResponseEntity();

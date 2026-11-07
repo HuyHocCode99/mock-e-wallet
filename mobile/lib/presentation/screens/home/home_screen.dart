@@ -43,6 +43,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await ref.read(historyProvider.future);
   }
 
+  /// For a lost or shared phone: ends the session on every device, this one included.
+  Future<void> _logoutEverywhere() async {
+    final ok =
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Đăng xuất mọi thiết bị?'),
+            content: const Text(
+              'Mọi điện thoại và trình duyệt đang đăng nhập tài khoản này sẽ phải đăng nhập lại '
+              '(chậm nhất sau 15 phút).',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Giữ lại')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Đăng xuất hết')),
+            ],
+          ),
+        ) ??
+        false;
+    if (!ok) return;
+    try {
+      await ref.read(authControllerProvider.notifier).logoutEverywhere();
+    } on ApiError catch (e) {
+      if (mounted) showAppSnack(context, e.message, error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -90,6 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           if (v == 'pin') context.push('/pin?mode=change');
                           if (v == 'setpin') context.push('/pin');
                           if (v == 'logout') ref.read(authControllerProvider.notifier).logout();
+                          if (v == 'logoutAll') _logoutEverywhere();
                         },
                         itemBuilder: (_) => const [
                           PopupMenuItem(
@@ -107,6 +134,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           PopupMenuItem(
                             value: 'logout',
                             child: ListTile(leading: Icon(Icons.logout_rounded), title: Text('Đăng xuất')),
+                          ),
+                          PopupMenuItem(
+                            value: 'logoutAll',
+                            child: ListTile(
+                              leading: Icon(Icons.devices_other_rounded),
+                              title: Text('Đăng xuất mọi thiết bị'),
+                            ),
                           ),
                         ],
                       ),

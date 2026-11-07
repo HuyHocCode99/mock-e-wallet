@@ -19,6 +19,9 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Phone number or password is incorrect"),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "Access token has expired"),
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "Access token is invalid"),
+    // Refresh tokens: distinct codes so a client knows "refresh again" (TOKEN_EXPIRED) from "log in again" (these).
+    REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "Refresh token is invalid or has been revoked: log in again"),
+    REFRESH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "Refresh token has expired: log in again"),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "Access denied"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error"),
     RESOURCE_BUSY(HttpStatus.CONFLICT, "Resource is busy, please retry"),

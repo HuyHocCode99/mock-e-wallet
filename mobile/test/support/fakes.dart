@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:mock_wallet/core/money.dart';
+import 'package:mock_wallet/data/api/api_client.dart';
 import 'package:mock_wallet/data/api/api_error.dart';
 import 'package:mock_wallet/data/repositories/repositories.dart';
+import 'package:mock_wallet/data/storage/token_storage.dart';
 import 'package:mock_wallet/domain/models/models.dart';
 
 /// Unsigned JWT with the claims the app reads (the app never verifies signatures).
@@ -11,6 +13,15 @@ String fakeJwt({String sub = 'user-1', String role = 'USER', Duration validFor =
   final exp = DateTime.now().add(validFor).millisecondsSinceEpoch ~/ 1000;
   return '${b64({'alg': 'HS256'})}.${b64({'sub': sub, 'role': role, 'exp': exp})}.sig';
 }
+
+/// A stored session as login/refresh would produce it.
+StoredSession session({String phone = '0912345678', Duration accessValidFor = const Duration(minutes: 15)}) =>
+    StoredSession(
+      token: fakeJwt(validFor: accessValidFor),
+      refreshToken: 'rt-${DateTime.now().microsecondsSinceEpoch}',
+      refreshExpiresAt: DateTime.now().add(const Duration(days: 7)),
+      phone: phone,
+    );
 
 const timeout = ApiError(status: 0, code: 'TIMEOUT', detail: 'Request timed out');
 
@@ -110,9 +121,16 @@ class FakeWallet implements WalletRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(invocation.memberName.toString());
 }
 
-/// Register/login always succeed; records the PINs that were set.
+/// Register/login always succeed; records the PINs that were set and the tokens logged out.
 class FakeAuth implements AuthRepository {
+  FakeAuth({this.refreshResult = RefreshResult.ok, this.storage});
+
+  /// What a refresh returns; on `ok` a fresh pair is written to [storage], like ApiClient does.
+  final RefreshResult refreshResult;
+  final TokenStorage? storage;
   final List<String> pinsSet = [];
+  final List<String> loggedOut = [];
+  int refreshCalls = 0;
 
   @override
   Future<void> register({
@@ -123,7 +141,19 @@ class FakeAuth implements AuthRepository {
   }) async {}
 
   @override
-  Future<String> login({required String phone, required String password}) async => fakeJwt();
+  Future<StoredSession> login({required String phone, required String password}) async => session(phone: phone);
+
+  @override
+  Future<RefreshResult> refreshSession() async {
+    refreshCalls++;
+    final current = await storage?.read();
+    if (refreshResult == RefreshResult.ok && current != null) await storage!.save(session(phone: current.phone));
+    if (refreshResult == RefreshResult.rejected) await storage?.clear();
+    return refreshResult;
+  }
+
+  @override
+  Future<void> logout(String refreshToken) async => loggedOut.add(refreshToken);
 
   @override
   Future<void> setPin({String? currentPin, required String newPin}) async => pinsSet.add(newPin);

@@ -1,5 +1,6 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.audit.AdminReasonRequest;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
@@ -45,6 +46,7 @@ public class AdminScheduledTransferController {
     }
 
     @PostMapping("/{id}/cancel")
+    @ApiData(AdminScheduleView.class)
     public ResponseEntity<JsonNode> cancel(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {

@@ -117,9 +117,14 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 - Vì vậy app giữ OTP đã nhập: người dùng chỉ cần nhập lại PIN, không phải xin OTP mới (mỗi 5 phút chỉ được xin 3 lần).
 
 **Token:**
-- JWT lưu trong `flutter_secure_storage`: Keychain trên iOS, Keystore trên Android, libsecret trên Linux. **Không** lưu trong SharedPreferences, vì đó là file thường.
-- Lúc mở app, nếu token đã hết hạn thì xóa token và chuyển về màn đăng nhập.
-- Khi nhận 401: xóa token, rồi router tự chuyển về `/login` với thông báo "phiên đã hết hạn". Lỗi 403 (ví dụ sai PIN) thì **không** đăng xuất.
+- Access token (JWT, 15 phút) và refresh token (7 ngày, dùng một lần) lưu trong `flutter_secure_storage`: Keychain trên iOS, Keystore trên Android, libsecret trên Linux. **Không** lưu trong SharedPreferences, vì đó là file thường.
+- `ApiClient` tự làm mới phiên:
+  - Access token còn dưới 30 giây thì refresh **trước** khi gửi.
+  - Server trả 401 `TOKEN_EXPIRED` thì refresh rồi gửi lại **một lần** (cùng idempotency key, cùng body).
+  - Nhiều request cùng lúc chỉ gửi **một** `/refresh` (single-flight).
+- Lúc mở app: access token còn hạn thì vào thẳng. Hết hạn mà còn refresh token thì refresh trước. Refresh bị từ chối thì về màn đăng nhập với thông báo "phiên đã hết hạn". Mất mạng thì vẫn vào app, lần gọi sau thử lại.
+- Refresh bị từ chối (401: token đã bị thu hồi, hết hạn hoặc bị dùng lại) thì xóa phiên và về `/login`. Lỗi 403 (ví dụ sai PIN) thì **không** đăng xuất.
+- **Đăng xuất** gọi `/auth/logout` để thu hồi refresh token ở server (mất mạng thì vẫn đăng xuất trên máy). Menu có thêm **Đăng xuất mọi thiết bị** (`/auth/logout-all`), dùng khi mất điện thoại.
 
 **Router guard (`app/router.dart`):**
 - Chuyển hướng (redirect) dựa theo trạng thái đăng nhập: đang tải → `/splash`, chưa đăng nhập → `/login`, mới đăng ký → bắt buộc `/pin`.
@@ -129,6 +134,5 @@ Formatter dùng độ rộng dòng 120, cấu hình trong `analysis_options.yaml
 
 - **Linux desktop không có camera:** `mobile_scanner` không hỗ trợ Linux, nên dùng cách dán chuỗi mã.
 - **Web:** `flutter_secure_storage` mã hóa dữ liệu bằng WebCrypto rồi lưu vào localStorage, nên yếu hơn Keychain/Keystore (XSS vẫn đọc được). Bản web chỉ để demo.
-- **Không có refresh token:** token sống 15 phút, hết hạn thì phải đăng nhập lại (đúng thiết kế backend).
 - **Chưa chạy trên điện thoại/emulator thật**: APK debug build được nhưng chưa cài lên máy nào, nên quét QR bằng camera chưa được thử. Đã kiểm thử bằng `flutter test` và bản web với backend thật (chuyển tiền, rút tiền có OTP, tạo/tạm dừng/hủy lịch, QR có hạn).
 - **iOS** cần macOS + Xcode, máy dev là Linux nên không build được.

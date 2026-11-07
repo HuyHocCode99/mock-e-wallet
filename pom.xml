@@ -26,6 +26,8 @@
              version it uses; 1.21.4 is the last 1.x and works with current Docker. -->
         <testcontainers.version>1.21.4</testcontainers.version>
         <archunit.version>1.5.1</archunit.version>
+        <!-- OpenAPI 3 spec + Swagger UI (2.6.x is the line built for Spring Boot 3.3). Approved: missing-parts review. -->
+        <springdoc.version>2.6.0</springdoc.version>
     </properties>
 
     <dependencies>
@@ -129,6 +131,11 @@
             <scope>test</scope>
         </dependency>
         <!-- Task 20: architecture rules (module boundaries, ledger/balance writers) checked as unit tests -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>

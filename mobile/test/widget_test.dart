@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mock_wallet/app/app.dart';
+import 'package:mock_wallet/data/api/api_client.dart';
 import 'package:mock_wallet/data/storage/token_storage.dart';
 import 'package:mock_wallet/presentation/state/providers.dart';
 
@@ -14,8 +15,9 @@ void main() {
     StoredSession? session,
     FakeWallet? wallet,
     FakeAuth? auth,
+    InMemoryTokenStorage? storage,
   }) async {
-    final storage = InMemoryTokenStorage();
+    storage ??= InMemoryTokenStorage();
     if (session != null) await storage.save(session);
     await tester.pumpWidget(
       ProviderScope(
@@ -47,6 +49,48 @@ void main() {
     );
     expect(find.text('Chào mừng trở lại'), findsOneWidget);
     expect(await storage.read(), isNull);
+  });
+
+  testWidgets('expired access token + valid refresh token -> refreshed at startup, straight to home', (tester) async {
+    final storage = InMemoryTokenStorage();
+    final auth = FakeAuth(storage: storage);
+    await pumpApp(
+      tester,
+      storage: storage,
+      session: session(accessValidFor: const Duration(minutes: -5)),
+      wallet: FakeWallet(),
+      auth: auth,
+    );
+    expect(auth.refreshCalls, 1);
+    expect(find.text('1.250.000 ₫'), findsOneWidget);
+  });
+
+  testWidgets('refresh token revoked -> login screen says the session expired', (tester) async {
+    final storage = InMemoryTokenStorage();
+    final auth = FakeAuth(storage: storage, refreshResult: RefreshResult.rejected);
+    await pumpApp(
+      tester,
+      storage: storage,
+      session: session(accessValidFor: const Duration(minutes: -5)),
+      auth: auth,
+    );
+    expect(find.text('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'), findsOneWidget);
+    expect(await storage.read(), isNull);
+  });
+
+  testWidgets('logout revokes the refresh token on the server and wipes the device', (tester) async {
+    final storage = InMemoryTokenStorage();
+    final auth = FakeAuth(storage: storage);
+    final stored = session();
+    await pumpApp(tester, storage: storage, session: stored, wallet: FakeWallet(), auth: auth);
+    final container = ProviderScope.containerOf(tester.element(find.byType(MockWalletApp)));
+
+    await container.read(authControllerProvider.notifier).logout();
+    await tester.pumpAndSettle();
+
+    expect(auth.loggedOut, [stored.refreshToken]);
+    expect(await storage.read(), isNull);
+    expect(find.text('Chào mừng trở lại'), findsOneWidget);
   });
 
   testWidgets('valid session -> home with balance; scrolling loads the next cursor page', (tester) async {

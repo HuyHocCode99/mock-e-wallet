@@ -4,6 +4,7 @@ import '../../app/config.dart';
 import '../../core/jwt.dart';
 import '../../core/money.dart';
 import '../../data/api/api_client.dart';
+import '../../data/api/api_error.dart';
 import '../../data/repositories/repositories.dart';
 import '../../data/storage/token_storage.dart';
 import '../../domain/models/models.dart';
@@ -61,9 +62,24 @@ class AuthController extends Notifier<AuthState> {
   TokenStorage get _storage => ref.read(tokenStorageProvider);
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
+  /// App start: a valid access token signs in at once; an expired one is renewed with the refresh
+  /// token first. Offline with an expired token: stay signed in, the next call refreshes again.
   Future<void> _restore() async {
-    final session = await _storage.read();
-    final claims = session == null ? null : JwtClaims.decode(session.token);
+    var session = await _storage.read();
+    var claims = session == null ? null : JwtClaims.decode(session.token);
+    if (session != null && claims != null && claims.isExpired && session.canRefresh) {
+      final result = await _repo.refreshSession();
+      if (result == RefreshResult.ok) {
+        session = await _storage.read();
+        claims = session == null ? null : JwtClaims.decode(session.token);
+      } else if (result == RefreshResult.network) {
+        state = SignedIn(userId: claims.subject, phone: session.phone);
+        return;
+      } else {
+        state = const SignedOut(sessionExpired: true);
+        return;
+      }
+    }
     if (session == null || claims == null || claims.isExpired) {
       await _storage.clear();
       state = const SignedOut();
@@ -74,10 +90,10 @@ class AuthController extends Notifier<AuthState> {
 
   /// Throws ApiError (e.g. INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS); the screen shows it.
   Future<void> login(String phone, String password, {bool needsPin = false}) async {
-    final token = await _repo.login(phone: phone, password: password);
-    final claims = JwtClaims.decode(token);
+    final session = await _repo.login(phone: phone, password: password);
+    final claims = JwtClaims.decode(session.token);
     if (claims == null) throw StateError('Malformed token from server');
-    await _storage.save(StoredSession(token: token, phone: phone));
+    await _storage.save(session);
     state = SignedIn(userId: claims.subject, phone: phone, needsPin: needsPin);
   }
 
@@ -96,9 +112,26 @@ class AuthController extends Notifier<AuthState> {
     if (s is SignedIn) state = SignedIn(userId: s.userId, phone: s.phone);
   }
 
+  /// Revokes this device's refresh token on the server (best effort: offline still logs out locally).
   Future<void> logout() async {
+    final refreshToken = (await _storage.read())?.refreshToken;
     await _storage.clear();
     state = const SignedOut();
+    if (refreshToken != null) {
+      try {
+        await _repo.logout(refreshToken);
+      } on ApiError {
+        // Offline or server down: the token still expires on its own.
+      }
+    }
+  }
+
+  /// Ends the sessions on every device (e.g. a lost phone), then this one.
+  Future<int> logoutEverywhere() async {
+    final count = await _repo.logoutAll();
+    await _storage.clear();
+    state = const SignedOut();
+    return count;
   }
 
   void sessionExpired() {

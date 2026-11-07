@@ -1,5 +1,7 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.transaction.dto.CashResponse;
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
@@ -37,6 +39,7 @@ public class WalletCashController {
     private final CashFacade cashFacade;
 
     @PostMapping("/cash-in")
+    @ApiData(value = CashResponse.class, status = 201)
     public ResponseEntity<JsonNode> cashIn(@AuthenticationPrincipal AuthenticatedUser user,
                                            @RequestHeader(IDEMPOTENCY_HEADER) String idempotencyKey,
                                            @Valid @RequestBody CashInRequest request) {
@@ -46,6 +49,7 @@ public class WalletCashController {
     }
 
     @PostMapping("/cash-out")
+    @ApiData(value = CashResponse.class, status = 201)
     public ResponseEntity<JsonNode> cashOut(@AuthenticationPrincipal AuthenticatedUser user,
                                             @RequestHeader(IDEMPOTENCY_HEADER) String idempotencyKey,
                                             @Valid @RequestBody CashOutRequest request) {

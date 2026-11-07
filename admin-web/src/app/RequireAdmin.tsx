@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { getToken, isAdminToken } from '../lib/auth'
+import { isAdminSession } from '../lib/auth'
 
 /**
  * Client-side gate: UX only. The real protection is on the backend (URL rule + hasRole +
@@ -8,8 +8,7 @@ import { getToken, isAdminToken } from '../lib/auth'
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const token = getToken()
-  if (!token || !isAdminToken(token)) {
+  if (!isAdminSession()) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   return children

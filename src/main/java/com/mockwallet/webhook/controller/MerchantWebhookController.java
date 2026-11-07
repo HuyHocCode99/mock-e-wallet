@@ -1,5 +1,7 @@
 package com.mockwallet.webhook.controller;
 
+import com.mockwallet.webhook.dto.WebhookSecretResponse;
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.idempotency.IdempotentResponse;
@@ -45,6 +47,7 @@ public class MerchantWebhookController {
     }
 
     @PostMapping
+    @ApiData(value = WebhookSecretResponse.class, status = 201)
     public ResponseEntity<JsonNode> create(@AuthenticationPrincipal AuthenticatedUser merchant,
                                            @RequestHeader("X-Idempotency-Key") String key,
                                            @Valid @RequestBody CreateWebhookRequest request) {
@@ -52,6 +55,7 @@ public class MerchantWebhookController {
     }
 
     @PostMapping("/{id}/rotate-secret")
+    @ApiData(WebhookSecretResponse.class)
     public ResponseEntity<JsonNode> rotateSecret(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
                                                  @RequestHeader("X-Idempotency-Key") String key,
                                                  @RequestParam(defaultValue = "24") int graceHours) {
@@ -60,12 +64,14 @@ public class MerchantWebhookController {
 
     /** Re-enables an endpoint (e.g. after it switched itself off following repeated failures). */
     @PostMapping("/{id}/enable")
+    @ApiData(WebhookEndpointView.class)
     public ResponseEntity<JsonNode> enable(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key) {
         return facade.enable(merchant.userId(), id, key).toResponseEntity();
     }
 
     @DeleteMapping("/{id}")
+    @ApiData
     public ResponseEntity<JsonNode> delete(@AuthenticationPrincipal AuthenticatedUser merchant, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key) {
         return service.delete(merchant.userId(), id, key).toResponseEntity();

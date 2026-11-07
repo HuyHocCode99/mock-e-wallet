@@ -28,15 +28,17 @@ public class LoginService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginAttemptGuard attemptGuard;
+    private final RefreshTokenService refreshTokens;
     /** Hash of a random secret, same cost as real hashes: compared when the phone is unknown. */
     private final String dummyHash;
 
     public LoginService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                        LoginAttemptGuard attemptGuard) {
+                        LoginAttemptGuard attemptGuard, RefreshTokenService refreshTokens) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.attemptGuard = attemptGuard;
+        this.refreshTokens = refreshTokens;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -62,8 +64,18 @@ public class LoginService {
             throw new BusinessException(ErrorCode.ACCOUNT_NOT_ACTIVE);
         }
 
-        JwtService.IssuedToken token = jwtService.issue(user.getId(), user.getRole().name());
-        long expiresIn = Duration.between(Instant.now(), token.expiresAt()).toSeconds();
-        return new LoginResponse(token.token(), "Bearer", expiresIn, token.expiresAt());
+        return tokens(refreshTokens.issueForLogin(user));   // short transaction of its own
+    }
+
+    /** Refresh: rotates the refresh token, and the new access token carries the role read from the DB. */
+    public LoginResponse refresh(String refreshToken) {
+        return tokens(refreshTokens.rotate(refreshToken));
+    }
+
+    private LoginResponse tokens(RefreshTokenService.Issued refresh) {
+        JwtService.IssuedToken access = jwtService.issue(refresh.userId(), refresh.role());
+        long expiresIn = Duration.between(Instant.now(), access.expiresAt()).toSeconds();
+        return new LoginResponse(access.token(), "Bearer", expiresIn, access.expiresAt(),
+                refresh.rawToken(), refresh.expiresAt());
     }
 }

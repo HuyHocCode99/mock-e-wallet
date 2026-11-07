@@ -1,5 +1,6 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.security.AuthenticatedUser;
@@ -33,6 +34,7 @@ public class ScheduledTransferController {
     private final ScheduledTransferService service;
 
     @PostMapping
+    @ApiData(value = ScheduleView.class, status = 201)
     public ResponseEntity<JsonNode> create(@AuthenticationPrincipal AuthenticatedUser user,
                                            @RequestHeader("X-Idempotency-Key") String key,
                                            @Valid @RequestBody CreateScheduleRequest request) {
@@ -50,18 +52,21 @@ public class ScheduledTransferController {
     }
 
     @PostMapping("/{id}/pause")
+    @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> pause(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
                                           @RequestHeader("X-Idempotency-Key") String key) {
         return service.pause(user.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/{id}/resume")
+    @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> resume(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key) {
         return service.resume(user.userId(), id, key).toResponseEntity();
     }
 
     @PostMapping("/{id}/cancel")
+    @ApiData(ScheduleView.class)
     public ResponseEntity<JsonNode> cancel(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key) {
         return service.cancel(user.userId(), id, key).toResponseEntity();

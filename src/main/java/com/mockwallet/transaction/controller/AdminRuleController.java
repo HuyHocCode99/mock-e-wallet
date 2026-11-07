@@ -1,5 +1,6 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
 import com.mockwallet.infrastructure.security.AdminOnly;
@@ -43,6 +44,7 @@ public class AdminRuleController {
     }
 
     @PostMapping("/fee-rules")
+    @ApiData(value = FeeRuleView.class, status = 201)
     public ResponseEntity<JsonNode> createFeeRule(@AuthenticationPrincipal AuthenticatedUser admin,
                                                   @RequestHeader("X-Idempotency-Key") String key,
                                                   @Valid @RequestBody FeeRuleRequest request) {
@@ -50,6 +52,7 @@ public class AdminRuleController {
     }
 
     @PutMapping("/fee-rules/{id}")
+    @ApiData(FeeRuleView.class)
     public ResponseEntity<JsonNode> updateFeeRule(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                                   @RequestHeader("X-Idempotency-Key") String key,
                                                   @Valid @RequestBody FeeRuleRequest request) {
@@ -63,6 +66,7 @@ public class AdminRuleController {
     }
 
     @PostMapping("/limit-rules")
+    @ApiData(value = LimitRuleView.class, status = 201)
     public ResponseEntity<JsonNode> createLimitRule(@AuthenticationPrincipal AuthenticatedUser admin,
                                                     @RequestHeader("X-Idempotency-Key") String key,
                                                     @Valid @RequestBody LimitRuleRequest request) {
@@ -70,6 +74,7 @@ public class AdminRuleController {
     }
 
     @PutMapping("/limit-rules/{id}")
+    @ApiData(LimitRuleView.class)
     public ResponseEntity<JsonNode> updateLimitRule(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                                     @RequestHeader("X-Idempotency-Key") String key,
                                                     @Valid @RequestBody LimitRuleRequest request) {

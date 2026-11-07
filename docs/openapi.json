@@ -1,0 +1,4856 @@
+{
+  "openapi" : "3.0.1",
+  "info" : {
+    "description" : "Learning project, no real money.\n- Success: ApiResponse {code, message, data}. Errors: application/problem+json with a stable `code` and, for validation, `errors` (field -> message).\n- Money is a string with up to 4 decimals (NUMERIC(19,4)), never a JSON number.\n- Every money-moving or admin write needs `X-Idempotency-Key`; a replay returns the stored status and body with `X-Idempotency-Replayed: true`.\n- Access token: JWT, 15 minutes. Renew it with POST /api/v1/auth/refresh (single-use refresh token, rotated on every call).",
+    "title" : "Mock E-Wallet API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "http://localhost:8080",
+    "description" : "Local development"
+  } ],
+  "security" : [ {
+    "bearerAuth" : [ ]
+  } ],
+  "paths" : {
+    "/api/v1/admin/audit-log" : {
+      "get" : {
+        "operationId" : "search_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "adminId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "targetId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "action",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminAuditView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-audit-controller" ]
+      }
+    },
+    "/api/v1/admin/fee-rules" : {
+      "get" : {
+        "operationId" : "feeRules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListFeeRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      },
+      "post" : {
+        "operationId" : "createFeeRule",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeeRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/FeeRuleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      }
+    },
+    "/api/v1/admin/fee-rules/{id}" : {
+      "put" : {
+        "operationId" : "updateFeeRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeeRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/FeeRuleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      }
+    },
+    "/api/v1/admin/limit-rules" : {
+      "get" : {
+        "operationId" : "limitRules",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListLimitRuleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      },
+      "post" : {
+        "operationId" : "createLimitRule",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LimitRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/LimitRuleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      }
+    },
+    "/api/v1/admin/limit-rules/{id}" : {
+      "put" : {
+        "operationId" : "updateLimitRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LimitRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/LimitRuleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-rule-controller" ]
+      }
+    },
+    "/api/v1/admin/outbox" : {
+      "get" : {
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "FAILED",
+            "enum" : [ "PENDING", "PROCESSING", "PUBLISHED", "FAILED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminOutboxView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-outbox-controller" ]
+      }
+    },
+    "/api/v1/admin/outbox/requeue-failed" : {
+      "post" : {
+        "operationId" : "requeueAllFailed",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "type" : "object"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-outbox-controller" ]
+      }
+    },
+    "/api/v1/admin/outbox/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringMapStringLong"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-outbox-controller" ]
+      }
+    },
+    "/api/v1/admin/outbox/{id}/requeue" : {
+      "post" : {
+        "operationId" : "requeue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminOutboxView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-outbox-controller" ]
+      }
+    },
+    "/api/v1/admin/reconciliation" : {
+      "get" : {
+        "operationId" : "reconcile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseReconciliationReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-reconciliation-controller" ]
+      }
+    },
+    "/api/v1/admin/scheduled-transfers" : {
+      "get" : {
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", "FAILED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminScheduleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/admin/scheduled-transfers/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminScheduleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/admin/transactions" : {
+      "get" : {
+        "operationId" : "search_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CASH_IN", "CASH_OUT", "TRANSFER", "REVERSAL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "COMPLETED", "FAILED", "REVERSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "walletId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minAmount",
+          "required" : false,
+          "schema" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxAmount",
+          "required" : false,
+          "schema" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminTransactionView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-transaction-controller" ]
+      }
+    },
+    "/api/v1/admin/transactions/stats" : {
+      "get" : {
+        "operationId" : "stats",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminStats"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-transaction-controller" ]
+      }
+    },
+    "/api/v1/admin/transactions/{id}" : {
+      "get" : {
+        "operationId" : "detail_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminTransactionDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-transaction-controller" ]
+      }
+    },
+    "/api/v1/admin/transactions/{id}/reverse" : {
+      "post" : {
+        "operationId" : "reverse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReverseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ReversalResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-transaction-controller" ]
+      }
+    },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "phone",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "LOCKED", "CLOSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminUserView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}" : {
+      "get" : {
+        "operationId" : "get_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminUserDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/lock" : {
+      "post" : {
+        "operationId" : "lock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminUserView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/role" : {
+      "post" : {
+        "operationId" : "changeRole",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminUserView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-user-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/unlock" : {
+      "post" : {
+        "operationId" : "unlock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminUserView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-user-controller" ]
+      }
+    },
+    "/api/v1/admin/wallets/{id}" : {
+      "get" : {
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminWalletView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-wallet-controller" ]
+      }
+    },
+    "/api/v1/admin/wallets/{id}/freeze" : {
+      "post" : {
+        "operationId" : "freeze",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminWalletView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-wallet-controller" ]
+      }
+    },
+    "/api/v1/admin/wallets/{id}/unfreeze" : {
+      "post" : {
+        "operationId" : "unfreeze",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReasonRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/AdminWalletView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "admin-wallet-controller" ]
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/logout-all" : {
+      "post" : {
+        "operationId" : "logoutAll",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringInteger"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/pin" : {
+      "post" : {
+        "operationId" : "setPin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetPinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRegisterResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/fees/quote" : {
+      "get" : {
+        "operationId" : "quote",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "TRANSFER"
+          }
+        }, {
+          "in" : "query",
+          "name" : "amount",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }, {
+          "in" : "query",
+          "name" : "currency",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "VND"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseFeeQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "fee-quote-controller" ]
+      }
+    },
+    "/api/v1/merchant/webhooks" : {
+      "get" : {
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListWebhookEndpointView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "merchant-webhook-controller" ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateWebhookRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/WebhookSecretResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "merchant-webhook-controller" ]
+      }
+    },
+    "/api/v1/merchant/webhooks/{id}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "type" : "object"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "merchant-webhook-controller" ]
+      }
+    },
+    "/api/v1/merchant/webhooks/{id}/enable" : {
+      "post" : {
+        "operationId" : "enable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/WebhookEndpointView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "merchant-webhook-controller" ]
+      }
+    },
+    "/api/v1/merchant/webhooks/{id}/rotate-secret" : {
+      "post" : {
+        "operationId" : "rotateSecret",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "graceHours",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 24
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/WebhookSecretResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "merchant-webhook-controller" ]
+      }
+    },
+    "/api/v1/otp/request" : {
+      "post" : {
+        "operationId" : "request",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OtpRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseOtpRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "otp-controller" ]
+      }
+    },
+    "/api/v1/scheduled-transfers" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListScheduleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateScheduleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ScheduleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/scheduled-transfers/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseScheduleView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/scheduled-transfers/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ScheduleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/scheduled-transfers/{id}/pause" : {
+      "post" : {
+        "operationId" : "pause",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ScheduleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/scheduled-transfers/{id}/resume" : {
+      "post" : {
+        "operationId" : "resume",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ScheduleView"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "OK. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "scheduled-transfer-controller" ]
+      }
+    },
+    "/api/v1/transactions/{id}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTransactionDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "transaction-query-controller" ]
+      }
+    },
+    "/api/v1/transfers" : {
+      "post" : {
+        "operationId" : "transfer",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/TransferResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "transfer-controller" ]
+      }
+    },
+    "/api/v1/wallet" : {
+      "get" : {
+        "operationId" : "myWallet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWalletView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "wallet-controller" ]
+      }
+    },
+    "/api/v1/wallet/cash-in" : {
+      "post" : {
+        "operationId" : "cashIn",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashInRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/CashResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "wallet-cash-controller" ]
+      }
+    },
+    "/api/v1/wallet/cash-out" : {
+      "post" : {
+        "operationId" : "cashOut",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashOutRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string",
+                      "example" : "SUCCESS"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/CashResponse"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Created. A retry with the same key returns this same status and body.",
+            "headers" : {
+              "X-Idempotency-Replayed" : {
+                "description" : "\"true\" when this is the stored response of an earlier request with the same key",
+                "schema" : {
+                  "type" : "string",
+                  "enum" : [ "true" ]
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "wallet-cash-controller" ]
+      }
+    },
+    "/api/v1/wallet/qr" : {
+      "get" : {
+        "operationId" : "myQr",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "amount",
+          "required" : false,
+          "schema" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }, {
+          "in" : "query",
+          "name" : "note",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseQrPayloadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "payment-qr-controller" ]
+      }
+    },
+    "/api/v1/wallet/qr/verify" : {
+      "post" : {
+        "operationId" : "verify",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QrVerifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseQrVerifyResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "payment-qr-controller" ]
+      }
+    },
+    "/api/v1/wallet/transactions" : {
+      "get" : {
+        "operationId" : "history",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CASH_IN", "CASH_OUT", "TRANSFER", "REVERSAL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "direction",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseHistoryPage"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "$ref" : "#/components/responses/Problem"
+          },
+          "5XX" : {
+            "$ref" : "#/components/responses/Problem"
+          }
+        },
+        "tags" : [ "transaction-query-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "responses" : {
+      "Problem" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "RFC 9457 problem details; `code` is the stable error code (see ErrorCode)"
+      }
+    },
+    "schemas" : {
+      "AdminAuditView" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "adminId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "details" : {
+            "type" : "object"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "targetType" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminOutboxView" : {
+        "type" : "object",
+        "properties" : {
+          "aggregateId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "aggregateType" : {
+            "type" : "string"
+          },
+          "attempts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "destination" : {
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastError" : {
+            "type" : "string"
+          },
+          "nextAttemptAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "routingKey" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "webhookEndpointId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AdminReasonRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "AdminScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "consecutiveFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cron" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastError" : {
+            "type" : "string"
+          },
+          "lastRunAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxRuns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextRunAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ownerPhone" : {
+            "type" : "string"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "runCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scheduleType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AdminStats" : {
+        "type" : "object",
+        "properties" : {
+          "daily" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Daily"
+            }
+          },
+          "fromDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "snapshotAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "toDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "transactions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TypeStatusCount"
+            }
+          },
+          "users" : {
+            "$ref" : "#/components/schemas/Users"
+          },
+          "wallets" : {
+            "$ref" : "#/components/schemas/Wallets"
+          },
+          "zone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminTransactionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "ledger" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Line"
+            }
+          },
+          "reversedByTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "transaction" : {
+            "$ref" : "#/components/schemas/AdminTransactionView"
+          }
+        }
+      },
+      "AdminTransactionView" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "destinationWalletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "feeAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "initiatedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reversalOfId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sourceWalletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminUserDetail" : {
+        "type" : "object",
+        "properties" : {
+          "pinSet" : {
+            "type" : "boolean"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/AdminUserView"
+          },
+          "wallet" : {
+            "$ref" : "#/components/schemas/WalletView"
+          }
+        }
+      },
+      "AdminUserView" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AdminWalletView" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "systemCode" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "walletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "walletType" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseAdminStats" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminStats"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseAdminTransactionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminTransactionDetail"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseAdminUserDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminUserDetail"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseAdminWalletView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminWalletView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseFeeQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/FeeQuoteResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseHistoryPage" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/HistoryPage"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseListFeeRuleView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FeeRuleView"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseListLimitRuleView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LimitRuleView"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseListScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleView"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseListWebhookEndpointView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WebhookEndpointView"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseLoginResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/LoginResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseMapStringInteger" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseMapStringMapStringLong" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "object",
+              "additionalProperties" : {
+                "type" : "integer",
+                "format" : "int64"
+              }
+            }
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseOtpRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/OtpRequestResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseAdminAuditView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminAuditView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseAdminOutboxView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminOutboxView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseAdminScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminScheduleView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseAdminTransactionView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminTransactionView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePageResponseAdminUserView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminUserView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseQrPayloadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/QrPayloadResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseQrVerifyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/QrVerifyResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseReconciliationReport" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ReconciliationReport"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseRegisterResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RegisterResponse"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ScheduleView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseTransactionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TransactionDetail"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseVoid" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseWalletView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WalletView"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CashInRequest" : {
+        "required" : [ "amount" ],
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "pattern" : "^[A-Z]{3}$",
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "expectedFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }
+      },
+      "CashOutRequest" : {
+        "required" : [ "amount", "pin" ],
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "pattern" : "^[A-Z]{3}$",
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "expectedFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "otp" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          },
+          "pin" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          }
+        }
+      },
+      "CashResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "balanceAfter" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "feeAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ChangeRoleRequest" : {
+        "required" : [ "role" ],
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "pattern" : "USER|MERCHANT",
+            "type" : "string"
+          }
+        }
+      },
+      "CreateScheduleRequest" : {
+        "required" : [ "amount", "pin", "receiverPhone", "scheduleType" ],
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "cron" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxRuns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "otp" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "runAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "scheduleType" : {
+            "pattern" : "ONCE|RECURRING",
+            "type" : "string"
+          }
+        }
+      },
+      "CreateWebhookRequest" : {
+        "required" : [ "url" ],
+        "type" : "object",
+        "properties" : {
+          "url" : {
+            "maxLength" : 2048,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "Daily" : {
+        "type" : "object",
+        "properties" : {
+          "completedVolume" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "transactionCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FeeQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "fee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "total" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "transactionType" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FeeRuleRequest" : {
+        "required" : [ "feeType", "transactionType" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "currency" : {
+            "pattern" : "[A-Z]{3}",
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "effectiveTo" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "feeType" : {
+            "pattern" : "FLAT|PERCENT|FLAT_PLUS_PERCENT",
+            "type" : "string"
+          },
+          "flatAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "maxAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "maxFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "minAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "minFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "percentRate" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "transactionType" : {
+            "pattern" : "CASH_IN|CASH_OUT|TRANSFER",
+            "type" : "string"
+          }
+        }
+      },
+      "FeeRuleView" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "effectiveTo" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "feeType" : {
+            "type" : "string"
+          },
+          "flatAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "maxFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "minAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "minFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "percentRate" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "transactionType" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "HistoryItem" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "balanceAfter" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "counterparty" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "type" : "string"
+          },
+          "entryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HistoryPage" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LimitRuleRequest" : {
+        "required" : [ "limitType", "maxAmount", "transactionType" ],
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "currency" : {
+            "pattern" : "[A-Z]{3}",
+            "type" : "string"
+          },
+          "limitType" : {
+            "pattern" : "PER_TRANSACTION|DAILY|MONTHLY",
+            "type" : "string"
+          },
+          "maxAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "maxCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "transactionType" : {
+            "pattern" : "CASH_IN|CASH_OUT|TRANSFER|ALL",
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "LimitRuleView" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "limitType" : {
+            "type" : "string"
+          },
+          "maxAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "maxCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "transactionType" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "Line" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "balanceAfter" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "direction" : {
+            "type" : "string"
+          },
+          "walletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "LoginRequest" : {
+        "required" : [ "password", "phone" ],
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "maxLength" : 72,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "phone" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "LoginResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "refreshExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "tokenType" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OtpRequest" : {
+        "required" : [ "purpose" ],
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "purpose" : {
+            "type" : "string",
+            "enum" : [ "TRANSFER", "CASH_OUT" ]
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OtpRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiresInSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "purpose" : {
+            "type" : "string"
+          },
+          "sentTo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PageResponseAdminAuditView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminAuditView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseAdminOutboxView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminOutboxView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseAdminScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminScheduleView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseAdminTransactionView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminTransactionView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseAdminUserView" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Problem" : {
+        "required" : [ "status", "code" ],
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "example" : "INSUFFICIENT_FUNDS"
+          },
+          "detail" : {
+            "type" : "string",
+            "description" : "Human-readable; never SQL, table names or balances"
+          },
+          "errors" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Validation errors: field -> message"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        }
+      },
+      "QrPayloadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "payload" : {
+            "type" : "string"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "QrVerifyRequest" : {
+        "required" : [ "payload" ],
+        "type" : "object",
+        "properties" : {
+          "payload" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "QrVerifyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "receiverActive" : {
+            "type" : "boolean"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "receiverPhoneMasked" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReconciliationIssue" : {
+        "type" : "object",
+        "properties" : {
+          "actual" : {
+            "type" : "string"
+          },
+          "check" : {
+            "type" : "string",
+            "enum" : [ "WALLET_BALANCE_MISMATCH", "SYSTEM_UNBALANCED", "TRANSACTION_UNBALANCED", "NEGATIVE_USER_BALANCE", "LAST_BALANCE_AFTER_MISMATCH", "TRANSACTION_TOTAL_MISMATCH" ]
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "expected" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ReconciliationReport" : {
+        "type" : "object",
+        "properties" : {
+          "isolationLevel" : {
+            "type" : "string"
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconciliationIssue"
+            }
+          },
+          "ledgerEntriesChecked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ok" : {
+            "type" : "boolean"
+          },
+          "snapshotAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "transactionsChecked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "walletsChecked" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RefreshRequest" : {
+        "required" : [ "refreshToken" ],
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "RegisterRequest" : {
+        "required" : [ "fullName", "password", "phone" ],
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "fullName" : {
+            "maxLength" : 150,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "password" : {
+            "maxLength" : 72,
+            "minLength" : 8,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type" : "string"
+          },
+          "phone" : {
+            "pattern" : "^(\\+84|0)[35789]\\d{8}$",
+            "type" : "string"
+          }
+        }
+      },
+      "RegisterResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "walletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ReversalResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "originalStatus" : {
+            "type" : "string"
+          },
+          "originalTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "reversalTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reversedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reversedBy" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ReverseRequest" : {
+        "required" : [ "reason" ],
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "ScheduleView" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "consecutiveFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cron" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastError" : {
+            "type" : "string"
+          },
+          "lastRunAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxRuns" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextRunAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "runCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scheduleType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SetPinRequest" : {
+        "required" : [ "newPin" ],
+        "type" : "object",
+        "properties" : {
+          "currentPin" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          },
+          "newPin" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          }
+        }
+      },
+      "TransactionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "counterparty" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "type" : "string"
+          },
+          "feeAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TransferRequest" : {
+        "required" : [ "amount", "pin", "receiverPhone" ],
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "pattern" : "^[A-Z]{3}$",
+            "type" : "string"
+          },
+          "description" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "expectedFee" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "otp" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          },
+          "pin" : {
+            "pattern" : "^\\d{6}$",
+            "type" : "string"
+          },
+          "receiverPhone" : {
+            "pattern" : "^(\\+84|0)[35789]\\d{8}$",
+            "type" : "string"
+          }
+        }
+      },
+      "TransferResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "feeAmount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "senderBalanceAfter" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "TypeStatusCount" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Users" : {
+        "type" : "object",
+        "properties" : {
+          "byStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "WalletView" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "walletId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "Wallets" : {
+        "type" : "object",
+        "properties" : {
+          "frozenWallets" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sumOfAllWallets" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "systemCashBalance" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "systemFeeBalance" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "totalUserBalance" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "userWallets" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "WebhookEndpointView" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "consecutiveFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastFailureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastSuccessAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "previousSecretExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WebhookSecretResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "$ref" : "#/components/schemas/WebhookEndpointView"
+          },
+          "secret" : {
+            "type" : "string"
+          },
+          "secretNote" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "description" : "Access token from /api/v1/auth/login or /api/v1/auth/refresh",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

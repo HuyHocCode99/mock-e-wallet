@@ -1,6 +1,7 @@
 # Profile "dev" (local development only, NEVER in production):
 # - DevLogOtpSender prints OTP codes to the log instead of sending an SMS ("mock SMS").
 # - Merchant webhooks may use plain http (local merchant servers). Private addresses stay blocked.
+# - OpenAPI spec at /v3/api-docs and Swagger UI at /swagger-ui.html.
 spring:
   config:
     activate:
@@ -9,3 +10,9 @@ spring:
 app:
   webhook:
     allow-http: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

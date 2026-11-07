@@ -1,5 +1,7 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.transaction.dto.ReversalResponse;
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.security.AuthenticatedUser;
 import com.mockwallet.infrastructure.common.response.ApiResponse;
@@ -79,6 +81,7 @@ public class AdminTransactionController {
 
     @PostMapping("/{id}/reverse")
     @PreAuthorize(AdminOnly.EXPRESSION)
+    @ApiData(value = ReversalResponse.class, status = 201)
     public ResponseEntity<JsonNode> reverse(@AuthenticationPrincipal AuthenticatedUser admin,
                                             @PathVariable UUID id,
                                             @RequestHeader(IDEMPOTENCY_HEADER) String idempotencyKey,

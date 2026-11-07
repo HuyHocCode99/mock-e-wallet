@@ -36,6 +36,7 @@ public class AdminUserService {
     private final WalletService walletService;
     private final IdempotencyService idempotencyService;
     private final AdminAuditService audit;
+    private final RefreshTokenService refreshTokenService;
 
     /** phone: prefix match (0... or +84...), LIKE wildcards in the input are escaped. All values are bound parameters. */
     @Transactional(readOnly = true)
@@ -83,6 +84,10 @@ public class AdminUserService {
             }
             UserStatus old = u.getStatus();
             u.setStatus(newStatus);
+            if (newStatus == UserStatus.LOCKED) {
+                // Same transaction: a locked user can no longer obtain new access tokens.
+                refreshTokenService.revokeAllForLockedUser(targetId);
+            }
             audit.record(adminId, newStatus == UserStatus.LOCKED ? AuditActions.USER_LOCK : AuditActions.USER_UNLOCK,
                     AuditActions.TARGET_USER, targetId, reason, Map.of("from", old.name(), "to", newStatus.name()));
             return ApiResponse.success(newStatus == UserStatus.LOCKED ? "User locked" : "User unlocked", view(u));

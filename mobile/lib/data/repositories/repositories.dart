@@ -1,6 +1,7 @@
 import '../../core/money.dart';
 import '../../domain/models/models.dart';
 import '../api/api_client.dart';
+import '../storage/token_storage.dart';
 
 Map<String, dynamic> _map(Object? data) => (data as Map).cast<String, dynamic>();
 
@@ -16,13 +17,24 @@ class AuthRepository {
         parse: (_) {},
       );
 
-  /// Returns the access token.
-  Future<String> login({required String phone, required String password}) => _api.post(
+  /// Returns the access + refresh token pair, ready to store.
+  Future<StoredSession> login({required String phone, required String password}) => _api.post(
     '/api/v1/auth/login',
     auth: false,
     body: {'phone': phone, 'password': password},
-    parse: (d) => _map(d)['accessToken'] as String,
+    parse: (d) => StoredSession.fromAuthJson(_map(d), phone: phone),
   );
+
+  /// Trades the stored refresh token for a new pair (single-flight inside ApiClient).
+  Future<RefreshResult> refreshSession() => _api.refreshSession();
+
+  /// Revokes this device's refresh token on the server. Always 200, even for an unknown token.
+  Future<void> logout(String refreshToken) =>
+      _api.post('/api/v1/auth/logout', auth: false, body: {'refreshToken': refreshToken}, parse: (_) {});
+
+  /// Revokes the refresh tokens of every device; returns how many sessions were ended.
+  Future<int> logoutAll() =>
+      _api.post('/api/v1/auth/logout-all', parse: (d) => (_map(d)['revokedSessions'] as num).toInt());
 
   Future<void> setPin({String? currentPin, required String newPin}) =>
       _api.post('/api/v1/auth/pin', body: {'currentPin': ?currentPin, 'newPin': newPin}, parse: (_) {});

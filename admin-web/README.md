@@ -37,10 +37,14 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 ## Thiết kế (tóm tắt)
 - **Một API client** (`src/lib/apiClient.ts`):
   - Tự gắn Bearer token; đọc ProblemDetail rồi ném `ApiError`.
-  - **401 thì xóa token và về `/login`**; 403 thì không đăng xuất.
-  - Giữ `Retry-After`.
-- **Token trong `sessionStorage`** (`src/lib/auth.ts`):
-  - Giới hạn: XSS có thể lấy token và dùng tối đa 15 phút.
+  - **Refresh token:** access token còn dưới 30 giây thì gọi `POST /api/v1/auth/refresh` TRƯỚC khi gửi. Nếu server vẫn trả 401 `TOKEN_EXPIRED` (lệch đồng hồ) thì refresh rồi gửi lại **một lần**, giữ nguyên `X-Idempotency-Key` và body.
+  - **Single-flight:** nhiều request cùng gặp token hết hạn chỉ gửi **một** `/refresh`, các request khác chờ kết quả. Lý do: refresh token chỉ dùng được một lần, gửi hai lần thì lần sau bị coi là dùng lại token bị đánh cắp.
+  - Refresh thất bại (401) hoặc tài khoản không còn là ADMIN: xóa phiên, về `/login`. Lỗi mạng khi refresh thì **giữ** phiên.
+  - 403 thì không đăng xuất. Giữ `Retry-After`.
+- **Phiên trong `sessionStorage`** (`src/lib/auth.ts`): access token, refresh token và hạn của refresh token.
+  - Giới hạn: XSS đọc được cả hai token. Refresh token sống lâu hơn (7 ngày) nhưng chỉ dùng một lần: kẻ trộm dùng thì lần refresh kế tiếp của tab này bị phát hiện là dùng lại, server thu hồi cả "họ" token.
+  - **Đăng xuất** gọi `POST /api/v1/auth/logout` để thu hồi refresh token ở server, rồi mới xóa `sessionStorage`. Đăng nhập bằng tài khoản không phải ADMIN thì refresh token vừa cấp cũng bị thu hồi ngay.
+  - **"Duplicate tab"** chép `sessionStorage` sang tab mới: hai tab dùng chung một refresh token, tab refresh sau bị coi là dùng lại, nên cả hai phải đăng nhập lại. Hãy mở admin trong tab mới thay vì nhân bản tab.
   - Production nên dùng cookie `HttpOnly` qua BFF.
   - Route guard ở client chỉ là UX; bảo mật thật nằm ở backend (3 lớp).
 - **Idempotency:**

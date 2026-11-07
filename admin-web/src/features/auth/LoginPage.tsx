@@ -2,8 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ErrorBox } from '../../components/ui'
-import { ApiError, api } from '../../lib/apiClient'
-import { getToken, isAdminToken, saveToken } from '../../lib/auth'
+import { ApiError, api, logout } from '../../lib/apiClient'
+import { isAdminSession, isAdminToken, saveSession } from '../../lib/auth'
 import type { LoginResponse } from '../../lib/types'
 
 export function LoginPage() {
@@ -18,17 +18,17 @@ export function LoginPage() {
   const login = useMutation({
     mutationFn: () => api<LoginResponse>('/api/v1/auth/login', { method: 'POST', body: { phone, password }, auth: false }),
     onSuccess: data => {
+      saveSession(data)
       if (!isAdminToken(data.accessToken)) {
-        setNotAdmin(true) // valid user, but not an admin: do not keep the token
+        setNotAdmin(true) // valid user, but not an admin: revoke the refresh token just issued
+        void logout()
         return
       }
-      saveToken(data.accessToken)
       navigate(from, { replace: true })
     },
   })
 
-  const existing = getToken()
-  if (existing && isAdminToken(existing)) return <Navigate to="/" replace />
+  if (isAdminSession()) return <Navigate to="/" replace />
 
   function submit(e: FormEvent) {
     e.preventDefault()

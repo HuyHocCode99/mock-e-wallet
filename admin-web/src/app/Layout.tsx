@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router'
-import { clearToken, currentClaims } from '../lib/auth'
+import { logout as endSession } from '../lib/apiClient'
+import { currentClaims } from '../lib/auth'
 import { shortId } from '../lib/format'
 
 const NAV = [
@@ -19,7 +20,7 @@ export function Layout() {
   const claims = currentClaims()
 
   function logout() {
-    clearToken()
+    void endSession() // revokes the refresh token on the server, clears sessionStorage
     queryClient.clear() // no admin data left in memory after logout
     navigate('/login', { replace: true })
   }

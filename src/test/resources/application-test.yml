@@ -27,6 +27,9 @@ app:
   reconciliation:
     schedule:
       enabled: false   # tests call ReconciliationService directly
+  auth:
+    refresh-token:
+      cleanup-enabled: false
   notification:
     cleanup:
       enabled: false

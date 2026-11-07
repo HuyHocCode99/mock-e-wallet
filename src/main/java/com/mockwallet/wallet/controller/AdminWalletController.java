@@ -1,5 +1,6 @@
 package com.mockwallet.wallet.controller;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.security.AdminOnly;
 import com.mockwallet.infrastructure.audit.AdminReasonRequest;
@@ -33,6 +34,7 @@ public class AdminWalletController {
     }
 
     @PostMapping("/{id}/freeze")
+    @ApiData(AdminWalletView.class)
     public ResponseEntity<JsonNode> freeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {
@@ -41,6 +43,7 @@ public class AdminWalletController {
     }
 
     @PostMapping("/{id}/unfreeze")
+    @ApiData(AdminWalletView.class)
     public ResponseEntity<JsonNode> unfreeze(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                              @RequestHeader("X-Idempotency-Key") String key,
                                              @Valid @RequestBody(required = false) AdminReasonRequest body) {

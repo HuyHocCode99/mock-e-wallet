@@ -5,12 +5,45 @@ Kết quả ghi vào [performance.md](performance.md).
 
 ## 0. Chuẩn bị một lần
 
-```bash
-# JMeter 5.6.3 qua SDKMAN (đã có trên máy). Không dùng gói apt: bản đó rất cũ.
-sdk install jmeter 5.6.3
-jmeter --version
+**Cài JMeter 5.6.3** từ apache.org, đặt ngoài repo (máy dev: `~/tools/apache-jmeter-5.6.3`). Không dùng gói apt: bản đó rất cũ.
 
-# 500 luồng cần nhiều file descriptor
+```bash
+mkdir -p ~/tools/jmeter-download && cd ~/tools/jmeter-download
+```
+
+```bash
+curl -fLO https://dlcdn.apache.org/jmeter/binaries/apache-jmeter-5.6.3.tgz
+```
+
+```bash
+curl -fLO https://downloads.apache.org/jmeter/binaries/apache-jmeter-5.6.3.tgz.sha512
+```
+
+Kiểm tra checksum. Phải in `OK`; nếu không thì xóa file, đừng giải nén:
+
+```bash
+sha512sum -c apache-jmeter-5.6.3.tgz.sha512
+```
+
+```bash
+tar -xzf apache-jmeter-5.6.3.tgz -C ~/tools
+```
+
+**Trong mỗi terminal chạy load test:**
+
+```bash
+export PATH=$HOME/tools/apache-jmeter-5.6.3/bin:$PATH
+```
+
+Máy ít RAM thì giảm heap JMeter (mặc định 1 GB):
+
+```bash
+export HEAP="-Xms512m -Xmx768m -XX:MaxMetaspaceSize=256m"
+```
+
+500 luồng cần nhiều file descriptor:
+
+```bash
 ulimit -n 10000
 ```
 
@@ -31,6 +64,10 @@ java -jar target/mock-e-wallet-0.0.1-SNAPSHOT.jar
 
 - Đợi log `Load test seed done: 1000 users ...` (seed chạy **sau** dòng `Started`). App tiếp tục phục vụ request ngay sau khi seed xong.
 - `PIN_BCRYPT_COST=10` giống production: mỗi request chuyển tiền tốn khoảng 55 ms CPU cho BCrypt. Chạy thêm một vòng với `PIN_BCRYPT_COST=4` (seed lại) để đo riêng phần DB và khóa.
+- **Giới hạn thử PIN** (5 lần, đếm TRƯỚC BCrypt, Task 20 F2) được nới trong profile `loadtest`.
+  - Với giá trị production, C (200 luồng từ một ví) chỉ được kiểm PIN 5 lần: 5 × `201` và 195 × `429`. Đó là cơ chế bảo vệ chạy đúng (đã đo, xem performance.md), nhưng nó che mất phần khóa ví mà C và D muốn đo.
+  - Muốn đo lại với giá trị production thì thêm `LOADTEST_PIN_MAX_FAILURES=5`.
+- App nên chạy với `java -Xmx1g -jar ...` khi JMeter chạy cùng máy, để hai bên không tranh RAM.
 - Seed tạo `loadtest/data/` (**đã nằm trong `.gitignore`, vì chứa bearer token còn hạn 2 giờ**):
   - `users.csv`: `token,phone` của N người gửi.
   - `receivers.csv`: `receiverPhone`, được xoay nửa vòng so với `users.csv`.

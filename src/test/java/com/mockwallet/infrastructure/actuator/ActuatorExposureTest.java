@@ -65,4 +65,16 @@ class ActuatorExposureTest {
             assertThat(withToken).as("admin " + path).isEqualTo(404);
         }
     }
+
+    /** springdoc is OFF outside the dev profile: no spec (it maps every endpoint) and no Swagger UI. */
+    @Test
+    void theOpenApiSpecAndSwaggerUiDoNotExistOutsideTheDevProfile() throws Exception {
+        String admin = "Bearer " + jwtService.issue(UUID.randomUUID(), "ADMIN").token();
+        for (String path : List.of("/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui.html",
+                "/swagger-ui/index.html")) {
+            assertThat(mvc.perform(get(path)).andReturn().getResponse().getStatus()).as("anonymous " + path).isEqualTo(401);
+            assertThat(mvc.perform(get(path).header("Authorization", admin)).andReturn().getResponse().getStatus())
+                    .as("admin " + path).isEqualTo(404);
+        }
+    }
 }

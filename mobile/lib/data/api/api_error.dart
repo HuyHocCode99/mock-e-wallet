@@ -69,6 +69,12 @@ class ApiError implements Exception {
         return 'Máy chủ phản hồi chậm. Bấm "Thử lại": giao dịch sẽ không bị trừ tiền hai lần.';
       case 'INVALID_CREDENTIALS':
         return 'Số điện thoại hoặc mật khẩu không đúng.';
+      case 'TOKEN_EXPIRED':
+      case 'TOKEN_INVALID':
+      case 'UNAUTHORIZED':
+      case 'REFRESH_TOKEN_INVALID':
+      case 'REFRESH_TOKEN_EXPIRED':
+        return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       case 'TOO_MANY_ATTEMPTS':
         return 'Bạn đã thử sai quá nhiều lần. Thử lại sau ${_wait()}.';
       case 'ACCOUNT_NOT_ACTIVE':

@@ -1,5 +1,7 @@
 package com.mockwallet.transaction.controller;
 
+import com.mockwallet.transaction.dto.TransferResponse;
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
@@ -35,6 +37,7 @@ public class TransferController {
      * body unchanged, plus "X-Idempotency-Replayed: true". Missing header: 400 (Spring).
      */
     @PostMapping
+    @ApiData(value = TransferResponse.class, status = 201)
     public ResponseEntity<JsonNode> transfer(@AuthenticationPrincipal AuthenticatedUser user,
                                              @RequestHeader(IDEMPOTENCY_HEADER) String idempotencyKey,
                                              @Valid @RequestBody TransferRequest request) {

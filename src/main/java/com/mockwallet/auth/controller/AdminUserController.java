@@ -1,5 +1,6 @@
 package com.mockwallet.auth.controller;
 
+import com.mockwallet.infrastructure.common.response.ApiData;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mockwallet.auth.dto.AdminUserDetail;
 import com.mockwallet.auth.dto.AdminUserView;
@@ -47,6 +48,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/lock")
+    @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> lock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                          @RequestHeader("X-Idempotency-Key") String key,
                                          @Valid @RequestBody(required = false) AdminReasonRequest body) {
@@ -55,6 +57,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/role")
+    @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> changeRole(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                                @RequestHeader("X-Idempotency-Key") String key,
                                                @Valid @RequestBody ChangeRoleRequest request) {
@@ -63,6 +66,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/unlock")
+    @ApiData(AdminUserView.class)
     public ResponseEntity<JsonNode> unlock(@AuthenticationPrincipal AuthenticatedUser admin, @PathVariable UUID id,
                                            @RequestHeader("X-Idempotency-Key") String key,
                                            @Valid @RequestBody(required = false) AdminReasonRequest body) {

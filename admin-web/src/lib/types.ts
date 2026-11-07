@@ -28,6 +28,8 @@ export interface LoginResponse {
   tokenType: string
   expiresIn: number
   expiresAt: string
+  refreshToken: string
+  refreshExpiresAt: string
 }
 
 export interface PageResponse<T> {

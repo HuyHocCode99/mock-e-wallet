@@ -10,6 +10,11 @@ app:
     login:
       max-failures-per-phone-ip: 1000000
       max-failures-per-phone: 1000000
+    # PIN attempts are counted BEFORE BCrypt (Task 20, F2): with the production value (5), 200 parallel
+    # transfers from ONE wallet (scenarios C, D) get 5 PIN checks and 195 x 429. That is the guard
+    # working; relaxed here so C and D measure wallet locking and idempotency instead.
+    pin:
+      max-failures: ${LOADTEST_PIN_MAX_FAILURES:1000000}
   loadtest:
     seed-users: ${SEED_USERS:0}   # > 0: seed on startup, then keep serving
     initial-balance: 1000000

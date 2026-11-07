@@ -22,7 +22,7 @@ case "$SCENARIO" in
   *) echo "Unknown scenario $SCENARIO"; exit 1 ;;
 esac
 
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$(dirname "$REPORT")"   # JMeter refuses to create the report parent itself
 echo ">> Scenario $SCENARIO -> report: $REPORT/index.html"
 jmeter -n -t "$ROOT/loadtest/jmeter/wallet-load.jmx" \
        -q "$DATA/loadtest.properties" -Jdata.dir="$DATA" -Jrampup="${RAMPUP:-10}" "${ARGS[@]}" \

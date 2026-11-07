@@ -114,6 +114,11 @@ spring:
     baseline-on-migrate: false
 
 app:
+  auth:
+    refresh-token:
+      ttl: ${REFRESH_TOKEN_TTL:P7D}         # one refresh token's lifetime; each refresh issues a new one
+      reuse-grace: PT10S                    # a rotated token reused within 10s = same app racing, later = theft
+      cleanup-enabled: true                 # hourly delete of tokens expired > 1 day
   jwt:
     secret: ${JWT_SECRET}                   # Base64, >= 256 bits (checked at startup)
     expiration-ms: ${JWT_EXPIRATION:900000} # 15 minutes: also bounds how long a locked user's token works
@@ -209,3 +214,14 @@ logging:
   level:
     root: INFO
     com.mockwallet: DEBUG
+
+# OpenAPI contract + Swagger UI (springdoc): OFF here (production), ON in the dev profile.
+# The committed contract is docs/openapi.json (OpenApiContractTest keeps it in sync).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  writer-with-order-by-keys: true          # stable key order: the committed file diffs cleanly
+  writer-with-default-pretty-printer: true
+  default-produces-media-type: application/json
