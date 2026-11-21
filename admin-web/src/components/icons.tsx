@@ -111,3 +111,27 @@ export const IconBuilding = (p: IconProps) => (
 export const IconExternal = (p: IconProps) => (
   <Svg {...p}><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></Svg>
 )
+export const IconQueue = (p: IconProps) => (
+  <Svg {...p}><path d="M4 7h11" /><path d="M4 12h11" /><path d="M4 17h7" /><path d="M17 15l3 3-3 3" /><path d="M14 18h6" /></Svg>
+)
+export const IconSwap = (p: IconProps) => (
+  <Svg {...p}><circle cx="8" cy="8" r="3" /><path d="M2.5 19c0-3 2.5-5 5.5-5 1.2 0 2.3.3 3.2.9" /><path d="M15 11h6" /><path d="M18 8l3 3-3 3" /><path d="M21 18h-6" /><path d="M18 15l-3 3 3 3" /></Svg>
+)
+export const IconLedger = (p: IconProps) => (
+  <Svg {...p}><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z" /><path d="M5 17a3 3 0 0 1 3-3h11" /><path d="M12 4v10" /><path d="M8.5 8h1.5" /><path d="M14 8h2" /></Svg>
+)
+export const IconArrowRight = (p: IconProps) => (
+  <Svg {...p}><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></Svg>
+)
+export const IconClock = (p: IconProps) => (
+  <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>
+)
+export const IconSend = (p: IconProps) => (
+  <Svg {...p}><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4 18-7z" /></Svg>
+)
+export const IconFilter = (p: IconProps) => (
+  <Svg {...p}><path d="M4 5h16l-6 7.5V19l-4 1.5v-8L4 5z" /></Svg>
+)
+export const IconCommand = (p: IconProps) => (
+  <Svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.3-4.3" /><path d="M8.5 11h5" /></Svg>
+)

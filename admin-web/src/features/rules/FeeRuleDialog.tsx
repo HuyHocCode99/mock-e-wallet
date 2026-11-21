@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ConfirmDialog } from '../../components/ui'
+import { toast } from '../../components/toast'
 import { isoToLocalInput, localInputToIso } from '../../lib/format'
 import { formatRate, isValidMoneyInput, isValidRateInput } from '../../lib/money'
 import type { FeeRuleRequest, FeeRuleView, FeeType } from '../../lib/types'
@@ -55,7 +56,9 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
       minFee: f.minFee.trim(), maxFee: f.maxFee.trim() || null,
       active: f.active, effectiveFrom: instant(f.effectiveFrom, rule?.effectiveFrom), effectiveTo: instant(f.effectiveTo, rule?.effectiveTo),
     }
-    save.mutate({ id: rule?.id, body, idempotencyKey }, { onSuccess: onClose })
+    save.mutate({ id: rule?.id, body, idempotencyKey }, {
+      onSuccess: () => { toast('success', rule ? 'Đã lưu rule phí' : 'Đã tạo rule phí', 'Thay đổi đã ghi vào nhật ký admin.'); onClose() },
+    })
   }
 
   const text = (k: keyof Form, labelText: string, hint?: string) => (
@@ -63,7 +66,7 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
       <label className="field-label" htmlFor={`fee-${k}`}>{labelText}</label>
       <input id={`fee-${k}`} className="input" inputMode="decimal" disabled={locked} value={String(f[k])}
         onChange={e => set(k, e.target.value as never)} />
-      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="mt-0.5 text-xs text-stone-500">{hint}</p>}
     </div>
   )
 
@@ -101,7 +104,7 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
       </div>
       <label className="mt-3 flex items-center gap-2"><input type="checkbox" aria-label="Đang bật" disabled={locked} checked={f.active} onChange={e => set('active', e.target.checked)} /> Đang bật</label>
       {errors.length > 0 && <ul className="mt-2 list-inside list-disc text-xs text-red-700">{errors.map(e => <li key={e}>{e}</li>)}</ul>}
-      <p className="mt-2 text-xs text-slate-500">Phí áp cho giao dịch đọc rule sau khi lưu. Rule không bao giờ bị xóa: muốn ngừng thì bỏ chọn “Đang bật”.</p>
+      <p className="mt-2 text-xs text-stone-500">Phí áp cho giao dịch đọc rule sau khi lưu. Rule không bao giờ bị xóa: muốn ngừng thì bỏ chọn “Đang bật”.</p>
     </ConfirmDialog>
   )
 }

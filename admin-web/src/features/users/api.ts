@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/apiClient'
-import type { AdminUserDetail, AdminUserView, AdminWalletView, PageResponse, UserStatus } from '../../lib/types'
+import type { AdminUserDetail, AdminUserView, AdminWalletView, PageResponse, Role, UserStatus } from '../../lib/types'
 
 export interface UserFilters { phone: string; status: UserStatus | ''; page: number }
 
@@ -45,6 +45,18 @@ export function useSetWalletStatus() {
     mutationFn: (v: { walletId: string; action: 'freeze' | 'unfreeze'; reason?: string; idempotencyKey: string }) =>
       api<AdminWalletView>(`/api/v1/admin/wallets/${encodeURIComponent(v.walletId)}/${v.action}`, {
         method: 'POST', body: reasonBody(v.reason), idempotencyKey: v.idempotencyKey,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  })
+}
+
+/** USER <-> MERCHANT only: the API never grants ADMIN. reason is optional and goes to the audit log. */
+export function useChangeRole() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { userId: string; role: Exclude<Role, 'ADMIN'>; reason?: string; idempotencyKey: string }) =>
+      api<AdminUserView>(`/api/v1/admin/users/${encodeURIComponent(v.userId)}/role`, {
+        method: 'POST', body: { role: v.role, ...reasonBody(v.reason) }, idempotencyKey: v.idempotencyKey,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
   })

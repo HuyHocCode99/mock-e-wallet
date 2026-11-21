@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { IconLock, IconSearch, IconUnlock } from '../../components/icons'
 import { Avatar, Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
+import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { currentClaims } from '../../lib/auth'
 import { formatDateTime } from '../../lib/format'
@@ -36,11 +37,11 @@ export function UsersPage() {
 
   return (
     <div>
-      <PageHeader title="Người dùng" description="Tìm theo số điện thoại, xem chi tiết ví, khóa hoặc mở khóa tài khoản. Tài khoản ADMIN không khóa được qua API." />
+      <PageHeader eyebrow="Vận hành" title="Người dùng" description="Tìm theo số điện thoại (tiền tố), mở hồ sơ để xem ví, đổi vai trò, đóng băng ví. Tài khoản ADMIN không khóa được qua API." />
       <FilterBar onSubmit={search}>
         <Field label="Số điện thoại (tiền tố)" htmlFor="q-phone" className="w-full sm:w-64">
           <div className="relative">
-            <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
             <input id="q-phone" className="input pl-8" value={phone} onChange={e => setPhone(e.target.value)} placeholder="09…" />
           </div>
         </Field>
@@ -66,14 +67,14 @@ export function UsersPage() {
                         <Link to={`/users/${u.userId}`} className="group flex items-center gap-3">
                           <Avatar name={u.fullName} />
                           <span className="min-w-0">
-                            <span className="block truncate font-medium text-slate-900 group-hover:text-brand-700">{u.fullName}</span>
-                            <span className="block font-mono text-xs text-slate-500">{u.phone}</span>
+                            <span className="block truncate font-medium text-stone-900 group-hover:text-brand-700">{u.fullName}</span>
+                            <span className="block font-mono text-xs text-stone-500">{u.phone}</span>
                           </span>
                         </Link>
                       </td>
                       <td><Badge value={u.role} /></td>
                       <td><Badge value={u.status} /></td>
-                      <td className="whitespace-nowrap text-slate-500">{formatDateTime(u.createdAt)}</td>
+                      <td className="whitespace-nowrap text-stone-500">{formatDateTime(u.createdAt)}</td>
                       <td className="text-right">
                         {u.status === 'ACTIVE' && u.userId !== me && u.role !== 'ADMIN' &&
                           <button className="btn btn-sm" onClick={() => open(u, 'lock')}><IconLock />Khóa</button>}
@@ -101,7 +102,7 @@ export function UsersPage() {
         onCancel={() => setPending(null)}
         onConfirm={() => pending && setUserStatus.mutate(
           { userId: pending.user.userId, action: pending.action, reason, idempotencyKey: pending.key },
-          { onSuccess: () => setPending(null) })}>
+          { onSuccess: () => { toast('success', pending.action === 'lock' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản', pending.user.phone); setPending(null) } })}>
         {pending && (pending.action === 'lock'
           ? <p>Khóa <b>{pending.user.phone}</b> ({pending.user.fullName})? Người này không đăng nhập được nữa; mọi giao dịch ghi bị từ chối ngay (token cũ chỉ còn xem được tối đa 15 phút).</p>
           : <p>Mở khóa <b>{pending.user.phone}</b> ({pending.user.fullName})?</p>)}

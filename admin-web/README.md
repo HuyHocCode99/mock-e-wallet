@@ -24,33 +24,37 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 | Đường dẫn | Nội dung |
 |---|---|
 | `/login` | Đăng nhập. Từ chối tài khoản không phải ADMIN; báo 429 kèm số giây chờ |
-| `/` | Dashboard: số user, ví, tổng số dư, "tổng mọi ví = 0", biểu đồ cột theo ngày (SVG), bảng theo loại/trạng thái |
+| `/` | Bảng điều khiển: 4 chỉ số (người dùng, ví, tiền của người dùng, sổ cái), biểu đồ cột theo ngày (SVG), panel **Sức khỏe hệ thống** (tổng mọi ví = 0, sự kiện outbox lỗi/đang chờ, ví đóng băng, tài khoản khóa), ví hệ thống, bảng theo loại/trạng thái, giao dịch mới nhất |
 | `/users` | Tìm theo tiền tố số điện thoại và trạng thái (lưu trên URL), phân trang, khóa/mở khóa kèm lý do (không khóa được tài khoản ADMIN, kể cả chính mình) |
-| `/users/:id` | Chi tiết, ví, đóng băng/mở đóng băng kèm lý do, link tới giao dịch của ví, nhật ký admin và lịch chuyển tiền của người này |
+| `/users/:id` | Hồ sơ: khóa/mở khóa, **đổi vai trò USER ↔ MERCHANT**, ví (đóng băng/mở), giao dịch gần đây của ví, link tới lịch chuyển tiền, hạn mức riêng, nhật ký admin |
+| `/wallets/:id` | **Chi tiết ví**, kể cả ví hệ thống SYSTEM_CASH / SYSTEM_FEE: số dư, chủ ví, đóng băng/mở (trừ ví hệ thống), giao dịch của ví có chiều Ra/Vào |
 | `/transactions` | Lọc theo thời gian, loại, trạng thái, ví, khoảng tiền; phân trang theo trang (API admin trả tổng số) |
-| `/transactions/:id` | Chi tiết, bút toán ledger, liên kết hoàn tiền; nút **Reversal** có hộp thoại xác nhận và bắt buộc nhập lý do |
+| `/transactions/:id` | Bút toán vẽ dạng **tài khoản chữ T** (Nợ \| Có, tổng hai bên), diễn biến, thông tin; nút **Hoàn tiền** có hộp thoại xác nhận và bắt buộc nhập lý do |
 | `/schedules` | Lịch chuyển tiền của mọi người dùng (lọc theo user, trạng thái), cron hiển thị bằng chữ; **Hủy lệnh** kèm lý do |
-| `/rules` | Rule phí (tạo/sửa, tỉ lệ hiển thị dạng %, không bao giờ xóa: chỉ tắt) và hạn mức mặc định hoặc theo từng user |
+| `/rules` | Rule phí (tạo/sửa, tỉ lệ dạng %, không bao giờ xóa: chỉ tắt; rule đã tắt ẩn mặc định) và hạn mức mặc định hoặc theo từng user |
 | `/reconciliation` | Kết quả đối soát 6 kiểm tra trong một snapshot REPEATABLE READ |
-| `/audit` | Nhật ký admin: ai, lúc nào, làm gì, với đối tượng nào, vì sao, chi tiết trước/sau. Lọc theo admin, đối tượng, hành động |
+| `/outbox` | **Hàng đợi sự kiện**: ma trận trạng thái × đích (RabbitMQ / Webhook), danh sách theo trạng thái, lỗi gần nhất, gửi lại từng sự kiện FAILED hoặc gửi lại tất cả |
+| `/audit` | Nhật ký admin: ai, lúc nào, làm gì, với đối tượng nào (có link tới người dùng, ví, giao dịch…), vì sao, chi tiết trước/sau. Lọc theo admin, đối tượng, hành động |
 
-## Giao diện
+**Tra cứu nhanh** (thanh trên cùng, phím `/`): nhập số điện thoại để mở danh sách người dùng đã lọc; dán một UUID thì hệ thống thử lần lượt giao dịch, người dùng, ví và mở trang tìm thấy đầu tiên.
+
+## Giao diện: "Sổ cái"
 
 **Bố cục:**
-- Sidebar tối bên trái, chia 3 nhóm: Tổng quan / Vận hành / Kiểm soát. Mỗi mục có icon; cuối sidebar là thông tin admin và nút đăng xuất.
-- Dưới `lg` (1024px), sidebar thu thành thanh trên cùng với nút ☰ mở menu trượt.
-- Nội dung rộng tối đa `max-w-7xl`.
+- Thanh bên màu mực (ink) chia 3 nhóm: Tổng quan / Vận hành / Kiểm soát. Mục đang mở có vạch đồng thau bên trái; "Hàng đợi sự kiện" có huy hiệu đỏ số sự kiện lỗi (làm mới mỗi 60 giây).
+- Thanh trên cùng: ô tra cứu nhanh. Dưới `lg` (1024px), thanh bên thu thành menu trượt mở bằng nút ☰.
+- Nội dung rộng tối đa `max-w-7xl`. Sau mỗi thao tác ghi thành công hiện một thông báo (toast) ở góc dưới phải; lỗi vẫn hiện ngay trong hộp thoại.
 
-**Token màu** (`src/index.css`, khối `@theme`):
-- Màu thương hiệu `brand` (indigo); màu trung tính là `slate`.
+**Token** (`src/index.css`, khối `@theme`):
+- Nền giấy `paper`, màu trung tính `stone` (ấm), thanh bên `ink-*`, màu thương hiệu `brand-*` (cobalt), điểm nhấn `brass-*` (đồng thau) dùng tiết kiệm: mục đang chọn, vạch dưới tiêu đề trang, con số quan trọng.
 - Màu trạng thái chỉ dùng cho trạng thái: emerald = ổn, amber = cảnh báo, rose = nguy hiểm, sky = thông tin. Luôn đi kèm chữ hoặc icon, không bao giờ chỉ dựa vào màu.
-- Dùng font hệ thống, không tải web font (CSP của nginx chỉ cho `'self'`).
+- Font: tiêu đề dùng `.display` (serif sách: Palatino Linotype, Noto Serif, Georgia… có dấu tiếng Việt), chữ thường dùng font hệ thống, số tiền dùng `.figures` (chữ số đều cột). Không tải web font (CSP của nginx chỉ cho `'self'`).
 
 **Thành phần dùng chung** (`src/components/ui.tsx`):
 
 | Thành phần | Dùng cho |
 |---|---|
-| `PageHeader` | Tiêu đề, mô tả, nút thao tác, link quay lại |
+| `PageHeader` | Nhãn nhóm (eyebrow), tiêu đề serif kèm vạch đồng thau, mô tả, nút thao tác, link quay lại |
 | `Card` | Thẻ có tiêu đề và mô tả; `flush` cho bảng tràn viền |
 | `StatCard` | Thẻ KPI có icon |
 | `Badge` | Trạng thái: chấm màu + nhãn tiếng Việt |
@@ -60,6 +64,9 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 | `DetailList`, `DetailRow` | Cặp nhãn / giá trị ở trang chi tiết |
 | `EmptyRow`, `TableSkeleton`, `Spinner` | Trạng thái rỗng và đang tải |
 | `ConfirmDialog` | Hộp thoại xác nhận; Esc hoặc bấm nền để đóng khi không bận |
+| `ReasonField` | Ô lý do (≤ 255, có đếm ký tự); khóa lại sau lần gửi đầu vì nằm trong request hash |
+| `Segmented` | Nhóm nút chọn một (khoảng ngày, trạng thái) |
+| `Toaster` + `toast()` | Thông báo sau thao tác ghi; `toast()` ở `src/components/toast.ts` |
 
 **Icon:**
 - Tự vẽ bằng SVG trong `src/components/icons.tsx`: lưới 24px, nét 1,8px, màu `currentColor`.

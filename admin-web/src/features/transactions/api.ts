@@ -12,8 +12,9 @@ export interface TransactionFilters {
  * The admin search API is page-based (it returns totals for the table); the user-facing history
  * (/api/v1/wallet/transactions) is cursor-based.
  */
-export function useTransactions(f: TransactionFilters) {
+export function useTransactions(f: TransactionFilters, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['admin', 'transactions', f],
     queryFn: () => api<PageResponse<AdminTransactionView>>('/api/v1/admin/transactions', { query: { ...f, size: 20 } }),
     placeholderData: keepPreviousData,

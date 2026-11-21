@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ConfirmDialog } from '../../components/ui'
+import { toast } from '../../components/toast'
 import { isValidMoneyInput } from '../../lib/money'
 import type { LimitRuleRequest, LimitRuleView, LimitType } from '../../lib/types'
 import { useSaveLimitRule } from './api'
@@ -24,14 +25,16 @@ export function LimitRuleDialog({ rule, userId, idempotencyKey, onClose }: {
       userId: owner, transactionType, limitType, currency: 'VND', maxAmount: maxAmount.trim(),
       maxCount: maxCount.trim() === '' ? null : Number.parseInt(maxCount.trim(), 10), active,
     }
-    save.mutate({ id: rule?.id, body, idempotencyKey }, { onSuccess: onClose })
+    save.mutate({ id: rule?.id, body, idempotencyKey }, {
+      onSuccess: () => { toast('success', rule ? 'Đã lưu hạn mức' : 'Đã tạo hạn mức', 'Thay đổi đã ghi vào nhật ký admin.'); onClose() },
+    })
   }
 
   return (
     <ConfirmDialog open title={rule ? 'Sửa hạn mức' : 'Thêm hạn mức'} confirmLabel={rule ? 'Lưu' : 'Tạo'}
       pending={save.isPending} error={save.error} confirmDisabled={!amountOk || !countOk}
       onCancel={onClose} onConfirm={submit}>
-      <p className="mb-3 text-xs text-slate-500">
+      <p className="mb-3 text-xs text-stone-500">
         {owner ? <>Riêng cho user <span className="font-mono">{owner}</span>: thay thế rule mặc định cùng loại.</> : 'Rule mặc định cho mọi người dùng.'}
       </p>
       <div className="grid grid-cols-2 gap-3">
@@ -60,7 +63,7 @@ export function LimitRuleDialog({ rule, userId, idempotencyKey, onClose }: {
       <label className="mt-3 flex items-center gap-2"><input type="checkbox" aria-label="Đang bật" disabled={locked} checked={active} onChange={e => setActive(e.target.checked)} /> Đang bật</label>
       {!amountOk && maxAmount !== '' && <p className="mt-2 text-xs text-red-700">Số tiền phải lớn hơn 0, tối đa 4 chữ số thập phân.</p>}
       {!countOk && <p className="mt-2 text-xs text-red-700">Số lần phải là số nguyên dương.</p>}
-      <p className="mt-2 text-xs text-slate-500">Mỗi chỗ (user hoặc mặc định + loại + kiểu) chỉ có một rule đang bật; trùng thì máy chủ trả 409.</p>
+      <p className="mt-2 text-xs text-stone-500">Mỗi chỗ (user hoặc mặc định + loại + kiểu) chỉ có một rule đang bật; trùng thì máy chủ trả 409.</p>
     </ConfirmDialog>
   )
 }

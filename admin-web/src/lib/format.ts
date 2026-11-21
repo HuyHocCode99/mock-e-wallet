@@ -30,6 +30,7 @@ export const LABELS: Record<string, string> = {
   PENDING: 'Đang xử lý', COMPLETED: 'Hoàn tất', FAILED: 'Thất bại', REVERSED: 'Đã hoàn',
   CASH_IN: 'Nạp tiền', CASH_OUT: 'Rút tiền', TRANSFER: 'Chuyển tiền', REVERSAL: 'Hoàn tiền',
   USER: 'Người dùng', MERCHANT: 'Merchant', ADMIN: 'Quản trị', DEBIT: 'Nợ (DEBIT)', CREDIT: 'Có (CREDIT)',
+  PROCESSING: 'Đang gửi', PUBLISHED: 'Đã gửi', SYSTEM: 'Ví hệ thống', RABBITMQ: 'RabbitMQ', WEBHOOK: 'Webhook',
   PAUSED: 'Tạm dừng', CANCELLED: 'Đã hủy', ON: 'Đang bật', OFF: 'Đã tắt', ONCE: 'Một lần', RECURRING: 'Định kỳ', ALL: 'Mọi loại',
   FLAT: 'Cố định', PERCENT: 'Phần trăm', FLAT_PLUS_PERCENT: 'Cố định + %',
   PER_TRANSACTION: 'Mỗi giao dịch', DAILY: 'Theo ngày', MONTHLY: 'Theo tháng',

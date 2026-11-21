@@ -6,6 +6,7 @@ import { Layout } from './app/Layout'
 import { RequireAdmin } from './app/RequireAdmin'
 import { LoginPage } from './features/auth/LoginPage'
 import { AuditLogPage } from './features/audit/AuditLogPage'
+import { OutboxPage } from './features/outbox/OutboxPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { ReconciliationPage } from './features/reconciliation/ReconciliationPage'
 import { RulesPage } from './features/rules/RulesPage'
@@ -14,6 +15,7 @@ import { TransactionDetailPage } from './features/transactions/TransactionDetail
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { UserDetailPage } from './features/users/UserDetailPage'
 import { UsersPage } from './features/users/UsersPage'
+import { WalletDetailPage } from './features/wallets/WalletDetailPage'
 import { ApiError } from './lib/apiClient'
 import './index.css'
 
@@ -44,14 +46,17 @@ const router = createBrowserRouter([
       { path: 'reconciliation', element: <ReconciliationPage /> },
       { path: 'rules', element: <RulesPage /> },
       { path: 'schedules', element: <SchedulesPage /> },
+      { path: 'wallets/:id', element: <WalletDetailPage /> },
+      { path: 'outbox', element: <OutboxPage /> },
       { path: 'audit', element: <AuditLogPage /> },
       {
         path: '*',
         element: (
           <div className="py-24 text-center">
-            <p className="text-sm font-semibold text-brand-600">404</p>
-            <h1 className="mt-2 text-2xl font-semibold text-slate-900">Không tìm thấy trang</h1>
-            <Link className="btn btn-primary mt-6" to="/">Về Dashboard</Link>
+            <p className="eyebrow">Lỗi 404</p>
+            <h1 className="display mt-2 text-3xl text-ink-900">Trang này không có trong sổ</h1>
+            <p className="mt-2 text-sm text-stone-500">Đường dẫn sai hoặc đã đổi. Dùng ô tra cứu ở trên để tìm theo mã.</p>
+            <Link className="btn btn-primary mt-6" to="/">Về bảng điều khiển</Link>
           </div>
         ),
       },

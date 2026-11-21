@@ -21,8 +21,8 @@ function useWidth<T extends HTMLElement>() {
 
 const HEIGHT = 240
 const PAD = { top: 24, right: 8, bottom: 28, left: 56 }
-const BAR = '#4f46e5'        // brand-600, validated: contrast >= 3:1 on the white card
-const BAR_HOVER = '#6366f1'  // brand-500: the hovered mark lifts
+const BAR = '#2f4ac0'        // brand-600, contrast 7.6:1 on the white card (>= 3:1 for marks)
+const BAR_HOVER = '#b8862c'  // brass-500: the hovered mark is picked out in the accent
 
 /**
  * One series (completed volume per day): no legend, the card title names it.
@@ -33,7 +33,7 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
-  if (daily.length === 0) return <p className="py-10 text-center text-sm text-slate-500">Không có giao dịch trong khoảng này.</p>
+  if (daily.length === 0) return <p className="py-10 text-center text-sm text-stone-500">Không có giao dịch trong khoảng này.</p>
 
   const max = daily.reduce((m, d) => (compareMoney(d.completedVolume, m) > 0 ? d.completedVolume : m), '0')
   const axis = niceAxis(max)
@@ -64,8 +64,8 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
           <svg width={width} height={HEIGHT} role="img" aria-label="Giá trị giao dịch hoàn tất theo ngày" className="block">
             {axis.ticks.map(t => (
               <g key={t}>
-                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
-                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-[11px] tabular-nums">
+                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="#e7e5e4" strokeWidth={1} />
+                <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-stone-500 text-[11px] tabular-nums">
                   {formatMoneyCompact(t)}
                 </text>
               </g>
@@ -79,12 +79,12 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
                   <path d={column(x, Math.min(top, PAD.top + plotH - (d.transactionCount > 0 ? 2 : 0)))}
                     fill={isActive ? BAR_HOVER : BAR} />
                   {i === maxIndex && compareMoney(max, '0') > 0 && (
-                    <text x={x + barW / 2} y={top - 8} textAnchor="middle" className="fill-slate-700 text-[11px] font-semibold tabular-nums">
+                    <text x={x + barW / 2} y={top - 8} textAnchor="middle" className="fill-stone-700 text-[11px] font-semibold tabular-nums">
                       {formatMoneyCompact(d.completedVolume)}
                     </text>
                   )}
                   {i % labelEvery === 0 && (
-                    <text x={PAD.left + slot * i + slot / 2} y={HEIGHT - 8} textAnchor="middle" className="fill-slate-500 text-[11px]">
+                    <text x={PAD.left + slot * i + slot / 2} y={HEIGHT - 8} textAnchor="middle" className="fill-stone-500 text-[11px]">
                       {formatDay(d.day)}
                     </text>
                   )}
@@ -100,17 +100,17 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
           </svg>
         )}
         {tip && (
-          <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
+          <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs shadow-lg"
             style={{ left: Math.min(Math.max(tipX, 80), width - 80) }}>
-            <p className="text-sm font-semibold tabular-nums text-slate-900">{formatMoney(tip.completedVolume)}</p>
-            <p className="text-slate-500">{tip.transactionCount.toLocaleString('vi-VN')} giao dịch · {tip.day.split('-').reverse().join('/')}</p>
+            <p className="text-sm font-semibold tabular-nums text-stone-900">{formatMoney(tip.completedVolume)}</p>
+            <p className="text-stone-500">{tip.transactionCount.toLocaleString('vi-VN')} giao dịch · {tip.day.split('-').reverse().join('/')}</p>
           </div>
         )}
       </div>
 
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">Xem dạng bảng</summary>
-        <div className="table-wrap mt-2 rounded-lg border border-slate-200">
+        <summary className="cursor-pointer select-none text-xs font-medium text-stone-500 hover:text-stone-700">Xem dạng bảng</summary>
+        <div className="table-wrap mt-2 rounded-lg border border-stone-200">
           <table className="table">
             <thead><tr><th>Ngày</th><th className="num">Số giao dịch</th><th className="num">Giá trị hoàn tất</th></tr></thead>
             <tbody>

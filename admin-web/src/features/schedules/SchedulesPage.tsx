@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { IconSearch, IconX } from '../../components/icons'
 import { Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
+import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { formatDateTime, isUuid, label } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
@@ -41,7 +42,7 @@ export function SchedulesPage() {
 
   return (
     <div>
-      <PageHeader title="Lịch chuyển tiền" description="Lệnh hẹn giờ và định kỳ của mọi người dùng. Mỗi lần chạy vẫn qua đủ phí, khóa ví, hạn mức và số dư." />
+      <PageHeader eyebrow="Vận hành" title="Lịch chuyển tiền" description="Lệnh hẹn giờ và định kỳ của mọi người dùng. Mỗi lần chạy vẫn qua đủ phí, khóa ví, hạn mức và số dư." />
       <FilterBar onSubmit={search}>
         <Field label="User ID (chủ lệnh)" htmlFor="s-user" className="w-full sm:w-96">
           <input id="s-user" className="input font-mono" value={userId} onChange={e => setUserId(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
@@ -68,16 +69,16 @@ export function SchedulesPage() {
                     <tr key={s.id}>
                       <td className="whitespace-nowrap">
                         <Link className="link font-mono" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
-                        <span className="mx-1.5 text-slate-300">→</span><span className="font-mono text-slate-700">{s.receiverPhone ?? '—'}</span>
+                        <span className="mx-1.5 text-stone-300">→</span><span className="font-mono text-stone-700">{s.receiverPhone ?? '—'}</span>
                       </td>
-                      <td className="num font-semibold text-slate-900">{formatMoney(s.amount, s.currency)}</td>
+                      <td className="num font-semibold text-ink-900">{formatMoney(s.amount, s.currency)}</td>
                       <td>
-                        <span className="font-medium text-slate-800">{label(s.scheduleType)}</span>
-                        {s.cron && <span className="block text-xs text-slate-500" title={s.cron}>{describeCron(s.cron)}</span>}
+                        <span className="font-medium text-stone-800">{label(s.scheduleType)}</span>
+                        {s.cron && <span className="block text-xs text-stone-500" title={s.cron}>{describeCron(s.cron)}</span>}
                       </td>
-                      <td className="whitespace-nowrap text-xs text-slate-600">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
+                      <td className="whitespace-nowrap text-xs text-stone-600">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
                       <td className="text-xs">
-                        <span className="tabular-nums text-slate-700">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
+                        <span className="tabular-nums text-stone-700">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
                         {s.consecutiveFailures > 0 && <span className="block font-medium text-rose-700">{s.consecutiveFailures} lỗi liên tiếp</span>}
                         {s.lastError && <span className="block max-w-56 truncate text-rose-700" title={s.lastError}>{s.lastError}</span>}
                       </td>
@@ -100,7 +101,7 @@ export function SchedulesPage() {
 
       <ConfirmDialog open={pending !== null} title="Hủy lịch chuyển tiền" confirmLabel="Hủy lệnh" danger
         pending={cancel.isPending} error={cancel.error} onCancel={() => setPending(null)}
-        onConfirm={() => pending && cancel.mutate({ id: pending.schedule.id, reason, idempotencyKey: pending.key }, { onSuccess: () => setPending(null) })}>
+        onConfirm={() => pending && cancel.mutate({ id: pending.schedule.id, reason, idempotencyKey: pending.key }, { onSuccess: () => { toast('success', 'Đã hủy lịch chuyển tiền'); setPending(null) } })}>
         {pending && <p>Hủy lệnh {formatMoney(pending.schedule.amount, pending.schedule.currency)} của <b>{pending.schedule.ownerPhone}</b> gửi <b>{pending.schedule.receiverPhone}</b>? Các lần chạy sau sẽ không diễn ra; không thể khôi phục.</p>}
         <ReasonField value={reason} onChange={setReason} locked={cancel.isPending || cancel.isError} />
       </ConfirmDialog>

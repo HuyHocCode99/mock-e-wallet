@@ -264,3 +264,30 @@ export interface AdminAuditView {
   details: Record<string, unknown> | null
   createdAt: string
 }
+
+// ---------------------------------------------------------------- transactional outbox (Task 16/17)
+
+export type OutboxStatus = 'PENDING' | 'PROCESSING' | 'PUBLISHED' | 'FAILED'
+
+/** Admin view of an outbox row: no payload, the ids, status and error are enough to act. */
+export interface AdminOutboxView {
+  id: string
+  destination: 'RABBITMQ' | 'WEBHOOK'
+  webhookEndpointId: string | null
+  aggregateType: string
+  aggregateId: string
+  eventType: string
+  routingKey: string
+  status: OutboxStatus
+  attempts: number
+  nextAttemptAt: string
+  publishedAt: string | null
+  lastError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** {"PENDING": {"RABBITMQ": 3}, "FAILED": {"WEBHOOK": 1}}: statuses with no rows are absent. */
+export type OutboxSummary = Record<string, Record<string, number>>
+
+export interface RequeueAllResult { requeued: number; limit: number }

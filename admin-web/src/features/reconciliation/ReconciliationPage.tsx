@@ -27,10 +27,10 @@ export function ReconciliationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Đối soát sổ cái"
+      <PageHeader eyebrow="Kiểm soát" title="Đối soát sổ cái"
         description="Sáu kiểm tra chạy trong MỘT snapshot REPEATABLE READ (chỉ đọc, không khóa), nên giao dịch đang diễn ra không tạo cảnh báo giả. Job tự chạy lúc 02:30 mỗi đêm."
         actions={
-          <button className="btn btn-primary" onClick={() => report.refetch()} disabled={report.isFetching}>
+          <button className="btn btn-primary" onClick={() => void report.refetch()} disabled={report.isFetching}>
             <IconRefresh className={report.isFetching ? 'animate-spin' : ''} />{report.isFetching ? 'Đang chạy…' : 'Chạy lại đối soát'}
           </button>
         } />
@@ -38,12 +38,12 @@ export function ReconciliationPage() {
       {report.isPending && <Spinner text="Đang đối soát toàn bộ sổ cái…" />}
       {r && (
         <>
-          <div className={`flex items-center gap-4 rounded-2xl p-6 text-white shadow-card ${r.ok ? 'bg-gradient-to-r from-emerald-600 to-emerald-500' : 'bg-gradient-to-r from-rose-600 to-rose-500'}`}>
+          <div className={`flex items-center gap-4 rounded-2xl p-6 text-white shadow-card ${r.ok ? 'bg-emerald-800' : 'bg-rose-800'}`}>
             <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/20">
               {r.ok ? <IconShieldCheck className="size-7" /> : <IconXCircle className="size-7" />}
             </span>
             <div>
-              <p className="text-xl font-semibold">{r.ok ? 'Sổ cái khớp: không có điểm lệch' : `Phát hiện ${r.issues.length} điểm lệch`}</p>
+              <p className="display text-2xl">{r.ok ? 'Sổ cái khớp: không có điểm lệch' : `Phát hiện ${r.issues.length} điểm lệch`}</p>
               <p className="mt-0.5 text-sm text-white/85">
                 Snapshot {formatDateTime(r.snapshotAt)} · isolation “{r.isolationLevel}” · {r.walletsChecked.toLocaleString('vi-VN')} ví ·{' '}
                 {r.transactionsChecked.toLocaleString('vi-VN')} giao dịch · {r.ledgerEntriesChecked.toLocaleString('vi-VN')} dòng ledger
@@ -55,11 +55,11 @@ export function ReconciliationPage() {
             {CHECKS.map(c => {
               const n = issuesOf(c.check).length
               return (
-                <div key={c.check} className={`flex gap-3 rounded-xl border bg-white p-4 shadow-card ${n === 0 ? 'border-slate-200' : 'border-rose-300'}`}>
+                <div key={c.check} className={`flex gap-3 rounded-xl border bg-white p-4 shadow-card ${n === 0 ? 'border-stone-200' : 'border-rose-300'}`}>
                   {n === 0 ? <IconCheckCircle className="size-6 shrink-0 text-emerald-600" /> : <IconXCircle className="size-6 shrink-0 text-rose-600" />}
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">{c.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{c.detail}</p>
+                    <p className="text-sm font-semibold text-stone-900">{c.title}</p>
+                    <p className="mt-0.5 text-xs text-stone-500">{c.detail}</p>
                     <p className={`mt-1.5 text-xs font-medium ${n === 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{n === 0 ? 'Đạt' : `${n} điểm lệch`}</p>
                   </div>
                 </div>
@@ -79,7 +79,7 @@ export function ReconciliationPage() {
                         <td>{i.subjectId ? <IdChip id={i.subjectId} /> : 'toàn hệ thống'}</td>
                         <td className="num">{i.expected ? formatMoney(i.expected) : '—'}</td>
                         <td className="num text-rose-700">{i.actual ? formatMoney(i.actual) : '—'}</td>
-                        <td className="text-slate-600">{i.detail}</td>
+                        <td className="text-stone-600">{i.detail}</td>
                       </tr>
                     ))}
                   </tbody>
