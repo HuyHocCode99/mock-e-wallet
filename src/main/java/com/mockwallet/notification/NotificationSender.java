@@ -8,7 +8,8 @@ import java.util.UUID;
 /**
  * Mock push/SMS channel: logs instead of calling a provider. A real provider call (HTTP) belongs
  * exactly here, OUTSIDE any database transaction (rule 5), and should pass the eventId as the
- * provider's idempotency key so even a duplicate call does not reach the phone twice.
+ * provider's idempotency key together with the userId (eventId + ":" + userId): the listener is
+ * at-least-once per recipient, so a crash after a send can repeat that one call.
  */
 @Slf4j
 @Component

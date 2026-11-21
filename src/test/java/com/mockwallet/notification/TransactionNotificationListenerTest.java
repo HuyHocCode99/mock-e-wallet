@@ -93,12 +93,32 @@ class TransactionNotificationListenerTest {
 
         listener.onTransactionEvent(transferEvent(eventId, 1), channel);
         verify(channel).basicNack(1, false, true);
-        assertThat(markers(eventId)).isZero();        // marker removed: the retry is not a "duplicate"
+        assertThat(markers(eventId)).isZero();        // no marker: the retry is not a "duplicate"
 
         doNothing().when(sender).send(any(), any(), any());
         listener.onTransactionEvent(transferEvent(eventId, 2), channel);
         verify(channel).basicAck(2, false);
         assertThat(markers(eventId)).isEqualTo(1);
+    }
+
+    /** Review F04: Alice notified, Bob's send fails. The redelivery notifies Bob only, not Alice again. */
+    @Test
+    void partialFailureRedeliveryNotifiesOnlyTheRecipientsLeft() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        doThrow(new IllegalStateException("provider down")).doNothing()
+                .when(sender).send(eq(bob), any(), any());
+
+        listener.onTransactionEvent(transferEvent(eventId, 1), channel);
+        verify(channel).basicNack(1, false, true);
+        assertThat(markers(eventId)).isZero();                               // event not done yet
+        assertThat(recipientMarkers(eventId)).isEqualTo(1);                  // but Alice is
+
+        listener.onTransactionEvent(transferEvent(eventId, 2), channel);
+        verify(channel).basicAck(2, false);
+        verify(sender, times(1)).send(eq(alice), any(), eq(TransactionEvent.Direction.OUT));
+        verify(sender, times(2)).send(eq(bob), any(), eq(TransactionEvent.Direction.IN));
+        assertThat(markers(eventId)).isEqualTo(1);
+        assertThat(recipientMarkers(eventId)).isEqualTo(2);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -122,6 +142,11 @@ class TransactionNotificationListenerTest {
         props.setDeliveryTag(deliveryTag);
         props.setContentType(MessageProperties.CONTENT_TYPE_JSON);
         return new Message(body.getBytes(StandardCharsets.UTF_8), props);
+    }
+
+    private int recipientMarkers(UUID eventId) {
+        return jdbc.queryForObject("SELECT count(*) FROM processed_events WHERE consumer LIKE 'notification:%' AND event_id = ?",
+                Integer.class, eventId);
     }
 
     private int markers(UUID eventId) {

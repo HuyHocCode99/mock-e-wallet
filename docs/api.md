@@ -123,10 +123,10 @@ mvn test -Dtest=OpenApiContractTest -Dopenapi.write=true
 | `INVALID_PIN` | 403 | Sai PIN (403, không phải 401: token vẫn hợp lệ) | Nhập lại PIN; giữ OTP đã nhập |
 | `PIN_NOT_SET` | 403 | Chưa đặt PIN giao dịch | Chuyển tới màn đặt PIN |
 | `WEAK_PIN` | 400 | PIN quá dễ đoán (`123456`, `000000`…) hoặc trùng PIN cũ | Chọn PIN khác |
-| `OTP_REQUIRED` | 403 | Số tiền vượt ngưỡng (mặc định 5.000.000 đ) cần OTP | Gọi `/otp/request`, gửi lại **cùng key** kèm `otp` |
+| `OTP_REQUIRED` | 403 | Số tiền vượt ngưỡng (mặc định 5.000.000 đ) cần OTP | Gọi `/otp/request` (`purpose`: `TRANSFER` cho chuyển tiền, `SCHEDULE` cho tạo lịch, `CASH_OUT` cho rút tiền), gửi lại **cùng key** kèm `otp` |
 | `OTP_INVALID` | 403 | Sai OTP | Nhập lại; 5 lần sai thì bị khóa 15 phút |
 | `OTP_EXPIRED` | 403 | Chưa có OTP còn hạn (OTP sống 5 phút) | Xin OTP mới |
-| `OTP_ALREADY_USED` | 403 | OTP đã được dùng cho một giao dịch khác | Xin OTP mới |
+| `OTP_ALREADY_USED` | 403 | OTP đã được dùng cho một giao dịch khác, hoặc gửi lại cùng key nhưng đổi người nhận/số tiền | Xin OTP mới |
 | `TOO_MANY_ATTEMPTS` | 429 | Quá số lần thử (PIN 5 lần/30 phút, OTP, đăng nhập) | Chờ theo `Retry-After` |
 | `SECURITY_CHECK_UNAVAILABLE` | 503 | Không kiểm được số lần thử (Redis lỗi), nên từ chối luôn | Thử lại sau `Retry-After`; tiền chưa bị trừ |
 

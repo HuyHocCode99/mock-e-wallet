@@ -131,8 +131,8 @@ class _NewScheduleScreenState extends ConsumerState<NewScheduleScreen> {
           ('Phí', 'Theo biểu phí lúc chạy'),
         ],
         submit: (pin, otp, _) => schedules.create(idempotencyKey: key, draft: draft, pin: pin, otp: otp),
-        // Same OTP as a transfer of this amount to this receiver (purpose TRANSFER).
-        requestOtp: () => payments.requestTransferOtp(receiverPhone: draft.receiverPhone, amount: draft.amount),
+        // Purpose SCHEDULE: the server refuses a TRANSFER code for a standing order.
+        requestOtp: () => payments.requestScheduleOtp(receiverPhone: draft.receiverPhone, amount: draft.amount),
       ),
     );
     if (created == null || !mounted) return;

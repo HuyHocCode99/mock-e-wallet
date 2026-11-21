@@ -135,7 +135,7 @@ public class CashService {
         // 6c. The debited side pays amount + fee: the user on CASH_OUT (checked here), SYSTEM_CASH
         //     (the outside world, may go negative) on CASH_IN.
         if (type == TransactionType.CASH_OUT && userWallet.balance().compareTo(amount.add(fee)) < 0) {
-            throw new InsufficientFundsException(userWallet.id(), userWallet.balance(), amount.add(fee));
+            throw new InsufficientFundsException(userWallet.id());
         }
 
         // 7-9. Move the money, write the transaction row and the double-entry lines.

@@ -18,8 +18,10 @@ exchange topic  wallet.events  (durable)
                     │
 TransactionNotificationListener (ack thủ công)
   parse lỗi → reject → DLQ
-  INSERT processed_events ON CONFLICT DO NOTHING → trùng: ack, bỏ qua
-  gửi thông báo (log "[MOCK NOTIFICATION] Sent to user …") → ack
+  marker sự kiện ("notification", eventId) đã có → trùng: ack, bỏ qua
+  với từng người nhận: marker ("notification:<userId>", eventId) đã có → bỏ qua
+                       chưa có → gửi (log "[MOCK NOTIFICATION] …") rồi mới INSERT marker
+  INSERT marker sự kiện → ack
 ```
 
 - **Routing key:** `transaction.<type>.completed`, gồm `transfer`, `cash_in`, `cash_out`, `reversal`.
@@ -37,8 +39,9 @@ TransactionNotificationListener (ack thủ công)
 | Broker confirm xong, app chết trước bước 3 | Dòng kẹt PROCESSING. Sau 2 phút job phục hồi trả về PENDING, rồi publish **lại** (trùng, consumer tự loại) |
 | Message không vào được queue nào (unroutable) | Bị trả về (`mandatory`), tính là lỗi, thử lại theo backoff |
 | Broker sập | Mỗi lô ghi 1 dòng WARN, thử lại theo backoff 2s, 4s, 8s … tối đa 10 phút (±20% jitter). Sau 15 lần thì FAILED |
-| Consumer nhận trùng | `processed_events` đã có marker: chỉ ack, không gửi lại |
-| Consumer gửi lỗi | Xóa marker, `basicNack(requeue)`. Quá 5 lần giao lại thì queue chuyển sang DLQ |
+| Consumer nhận trùng | `processed_events` đã có marker sự kiện: chỉ ack, không gửi lại |
+| Gửi được cho A, lỗi ở B | `basicNack(requeue)`. A đã có marker riêng nên lần giao lại chỉ gửi B. Quá 5 lần giao lại thì queue chuyển sang DLQ |
+| Consumer chết sau khi gửi, trước khi ghi marker người nhận | Lần giao lại gửi **lại** cho đúng người đó (at-least-once theo từng người nhận, không bao giờ mất). Provider thật cần nhận `eventId:userId` làm idempotency key để chặn nốt lần trùng này |
 | Message hỏng | `basicReject(requeue=false)`, đi thẳng vào DLQ |
 
 **Fencing:** bước 3 chỉ update khi `status = 'PROCESSING' AND attempts = <giá trị lúc claim>`. Job phục hồi luôn tăng `attempts`, nên kết quả đến muộn của một instance chậm không ghi đè được trạng thái mới.

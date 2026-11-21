@@ -8,7 +8,8 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * Dedup markers in processed_events (PK consumer + event_id). Plain JDBC, each statement
+ * Dedup markers in processed_events (PK consumer + event_id; consumer is "notification" for the whole
+ * event or "notification:<userId>" for one recipient). Plain JDBC, each statement
  * auto-committed: the consumer must not hold a DB transaction while it sends the notification.
  *
  * Why a table rather than Redis SETNX: it is durable (a Redis flush or eviction would let old
@@ -29,9 +30,10 @@ class ProcessedEventStore {
                 """, consumer, eventId) == 1;
     }
 
-    /** Undo the marker when handling failed, so the redelivery is processed again. */
-    void unmark(String consumer, UUID eventId) {
-        jdbc.update("DELETE FROM processed_events WHERE consumer = ? AND event_id = ?", consumer, eventId);
+    boolean isProcessed(String consumer, UUID eventId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM processed_events WHERE consumer = ? AND event_id = ?)",
+                Boolean.class, consumer, eventId));
     }
 
     /** One cleanup batch, oldest first (idx_processed_events_processed_at), SKIP LOCKED. */

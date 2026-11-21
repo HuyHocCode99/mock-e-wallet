@@ -4068,7 +4068,7 @@
           },
           "purpose" : {
             "type" : "string",
-            "enum" : [ "TRANSFER", "CASH_OUT" ]
+            "enum" : [ "TRANSFER", "CASH_OUT", "SCHEDULE" ]
           },
           "receiverPhone" : {
             "type" : "string"

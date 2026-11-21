@@ -249,7 +249,7 @@ class WalletEndToEndTest {
         await("outbox row published to RabbitMQ", () -> "PUBLISHED".equals(jdbc.queryForObject(
                 "SELECT status FROM outbox_events WHERE id = ?::uuid", String.class, rabbitEventId)));
         await("notification consumer processed the event", () -> jdbc.queryForObject(
-                "SELECT count(*) FROM processed_events WHERE event_id = ?::uuid", Integer.class, rabbitEventId) == 1);
+                "SELECT count(*) FROM processed_events WHERE consumer = 'notification' AND event_id = ?::uuid", Integer.class, rabbitEventId) == 1);
 
         Received delivery = webhooks.poll(30, TimeUnit.SECONDS);
         assertThat(delivery).as("webhook delivered to the merchant").isNotNull();

@@ -139,8 +139,9 @@ Có, và đều có chủ đích:
 
 ### 17. Outbox là at-least-once. Consumer xử lý trùng thế nào?
 
-- **Consumer `TransactionNotificationListener`** ghi `(consumer, event_id)` vào `processed_events` (khóa chính) **trước** khi xử lý. Trùng thì bỏ qua.
-- **Gửi lỗi** thì xóa marker rồi nack để nhận lại.
+- **Consumer `TransactionNotificationListener`** chống trùng bằng `processed_events` (khóa chính `consumer + event_id`) ở hai mức: cả sự kiện (`notification`) và từng người nhận (`notification:<userId>`). Với mỗi người nhận: gửi xong **rồi** mới ghi marker.
+- **Gửi lỗi giữa chừng** thì nack để nhận lại; người đã nhận có marker nên không bị gửi lại.
+- **Đánh đổi:** chết sau khi gửi, trước khi ghi marker thì người đó nhận trùng một lần, nhưng thông báo không bao giờ mất. Không có exactly-once cho I/O ngoài; provider thật chặn trùng bằng idempotency key `eventId:userId`.
 - **Message hỏng** thì vào dead-letter queue.
 - **Merchant** nhận `X-Event-Id` để tự chống trùng.
 

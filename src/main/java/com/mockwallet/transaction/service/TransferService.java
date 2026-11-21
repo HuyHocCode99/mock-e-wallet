@@ -215,7 +215,7 @@ public class TransferService {
         // 7c. The sender pays the fee on top of the amount.
         BigDecimal total = amount.add(fee);
         if (source.balance().compareTo(total) < 0) {
-            throw new InsufficientFundsException(source.id(), source.balance(), total);
+            throw new InsufficientFundsException(source.id());
         }
 
         // 8-10. Move the money, write the transaction row (fee_amount, schedule run) and 2 or 3 ledger lines

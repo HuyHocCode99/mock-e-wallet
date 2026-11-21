@@ -90,7 +90,7 @@ Isolation mặc định là READ COMMITTED (PostgreSQL). Tính đúng của ti�
 |---|---|---|
 | `OutboxRelay.relayBatch` | claim tx ngắn (SKIP LOCKED) → publish **ngoài** tx → ghi kết quả tx ngắn, fence `attempts` | |
 | `WebhookDispatcher.dispatchBatch` | claim tx → HTTP **ngoài** tx (`Assert`) → ghi kết quả tx | `recordSuccess/Failure` là UPDATE có đích, không ghi đè cả dòng |
-| `TransactionNotificationListener` | marker auto-commit → gửi **ngoài** tx → xóa marker nếu lỗi | ack thủ công |
+| `TransactionNotificationListener` | với từng người nhận: gửi **ngoài** tx → marker auto-commit; xong hết thì marker sự kiện | ack thủ công |
 | `IdempotencyKeyCleaner`, `OutboxCleaner`, `ProcessedEventCleanupJob` | mỗi lô một tx, SKIP LOCKED | |
 | `ReconciliationService`, `AdminTransactionQueryService.stats` | `readOnly`, **REPEATABLE READ** (một snapshot cho mọi câu) | không khóa |
 

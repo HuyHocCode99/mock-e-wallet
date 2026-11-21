@@ -6,7 +6,6 @@ import com.mockwallet.infrastructure.exception.BusinessException;
 import com.mockwallet.infrastructure.exception.ErrorCode;
 import com.mockwallet.infrastructure.exception.NotFoundException;
 import com.mockwallet.infrastructure.exception.RetryableBusinessException;
-import com.mockwallet.infrastructure.idempotency.RequestHasher;
 import com.mockwallet.infrastructure.ratelimit.FailureCounter;
 import com.mockwallet.infrastructure.ratelimit.RateLimiterUnavailableException;
 import com.mockwallet.infrastructure.security.SecretKeys;
@@ -32,8 +31,12 @@ import java.util.regex.Pattern;
  *   <li>One active code per (user, purpose); a new request replaces it.</li>
  *   <li>Constant-time comparison; 5 wrong codes lock OTP checks for 15 min (FailureCounter, Task 7B)
  *       and discard the pending code.</li>
- *   <li>Consumed atomically (Lua compare-and-set): the hash is replaced by "used:&lt;hash(idempotency key)&gt;",
- *       so the code can never be used again, except by a retry of the very same request.</li>
+ *   <li>Consumed atomically (Lua compare-and-set): the hash is replaced by
+ *       "used:HMAC(user|purpose|context|idempotency key)", so the code can never be used again, except by
+ *       a retry of the very same request: same key AND same receiver/amount. The money transaction can
+ *       roll back after this step (FEE_CHANGED, insufficient funds), so the key alone is not enough:
+ *       it would let the key be reused for other content without a new code (review F01).</li>
+ *   <li>Issuing is rate limited by taking a slot BEFORE generating the code (review F02).</li>
  * </ul>
  * Redis down: fail CLOSED (503). Nothing here runs inside a database transaction.
  */
@@ -80,11 +83,16 @@ public class OtpService implements OtpVerifier {
         try {
             // Requesting a new code must not bypass a lock caused by wrong guesses.
             throwIfLocked(failuresKey(userId), props.maxFailures());
-            throwIfLocked(requestsKey(userId), props.maxRequests());
+            // Take a slot BEFORE issuing (review F02): "check, then count" let N parallel requests all
+            // pass the check; counting first in one Lua call means only max-requests of them get through.
+            FailureCounter.Attempt slot = counter.attempt(requestsKey(userId), props.maxRequests(),
+                    props.requestWindow(), props.requestWindow());
+            if (!slot.allowed()) {
+                throw RetryableBusinessException.tooManyAttempts(slot.retryAfter());
+            }
 
             String code = "%06d".formatted(random.nextInt(1_000_000)); // 000000..999999
             redis.opsForValue().set(otpKey(userId, purpose), digest(userId, purpose, context, code), props.ttl());
-            counter.recordFailure(requestsKey(userId), props.maxRequests(), props.requestWindow(), props.requestWindow());
             sender.send(phone, code, purpose, props.ttl());
         } catch (DataAccessException | RateLimiterUnavailableException e) {
             log.error("OTP store unavailable, failing closed");
@@ -106,7 +114,7 @@ public class OtpService implements OtpVerifier {
     @Override
     public void verifyAndConsume(UUID userId, OtpPurpose purpose, String context, String code, String consumerKey) {
         String key = otpKey(userId, purpose);
-        String usedMarker = USED_PREFIX + RequestHasher.sha256Hex(consumerKey == null ? "" : consumerKey);
+        String usedMarker = usedMarker(userId, purpose, context, consumerKey);
         try {
             throwIfLocked(failuresKey(userId), props.maxFailures());
 
@@ -116,7 +124,7 @@ public class OtpService implements OtpVerifier {
             }
             if (stored.startsWith(USED_PREFIX)) {
                 if (SecretKeys.constantTimeEquals(stored, usedMarker)) {
-                    return; // retry of the request that already used this code: let idempotency replay it
+                    return; // same key AND same content: a retry of the request that used this code
                 }
                 throw new BusinessException(ErrorCode.OTP_ALREADY_USED);
             }
@@ -157,6 +165,12 @@ public class OtpService implements OtpVerifier {
     /** Context (receiver + amount) is inside the MAC: a code issued for one transfer fails for another. */
     private String digest(UUID userId, OtpPurpose purpose, String context, String code) {
         return SecretKeys.hmacSha256(secret, userId + "|" + purpose + "|" + context + "|" + code);
+    }
+
+    /** Binds the consumed code to the content as well as the key: other content with the same key fails. */
+    private String usedMarker(UUID userId, OtpPurpose purpose, String context, String consumerKey) {
+        return USED_PREFIX + SecretKeys.hmacSha256(secret,
+                "used|" + userId + "|" + purpose + "|" + context + "|" + (consumerKey == null ? "" : consumerKey));
     }
 
     static String otpKey(UUID userId, OtpPurpose purpose) {

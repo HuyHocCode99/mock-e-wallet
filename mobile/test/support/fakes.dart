@@ -81,6 +81,10 @@ class FakePayments implements PaymentRepository {
       const OtpChallenge(expiresInSeconds: 300, sentTo: '091****678');
 
   @override
+  Future<OtpChallenge> requestScheduleOtp({required String receiverPhone, required Money amount}) async =>
+      const OtpChallenge(expiresInSeconds: 300, sentTo: '091****678');
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(invocation.memberName.toString());
 }
 

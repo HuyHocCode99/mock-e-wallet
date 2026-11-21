@@ -25,7 +25,7 @@ Ràng buộc khi tạo:
 
 ## PIN lúc tạo lệnh: ủy quyền đứng
 
-PIN (và OTP nếu số tiền lớn) chỉ kiểm **một lần** khi tạo lệnh. Các lần chạy sau tự trừ tiền, không có người xác nhận, giống lệnh chuyển tiền định kỳ ở ngân hàng.
+PIN (và OTP nếu số tiền lớn) chỉ kiểm **một lần** khi tạo lệnh. OTP tạo lịch có purpose riêng `SCHEDULE` (gắn người nhận + số tiền như `TRANSFER`): mã xin để chuyển một lần không tạo được lệnh định kỳ. Các lần chạy sau tự trừ tiền, không có người xác nhận, giống lệnh chuyển tiền định kỳ ở ngân hàng.
 
 - **Lợi:** kẻ chiếm được token mà không biết PIN thì không tạo được lệnh.
 - **Rủi ro:** lệnh tiếp tục chạy cho tới khi bị hủy, kể cả khi người dùng đổi PIN.

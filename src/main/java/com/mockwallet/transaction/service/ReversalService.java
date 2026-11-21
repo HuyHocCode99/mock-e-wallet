@@ -129,9 +129,9 @@ public class ReversalService {
             WalletSnapshot w = locked.get(e.getKey());
             BigDecimal after = w.balance().add(e.getValue());
             if (w.userId() != null && after.signum() < 0) {
-                // Amounts go to the log only: an API detail never carries a balance (Task 20, F6).
-                log.warn("Reversal of {} refused: wallet {} holds {} but needs {}", originalId, w.id(),
-                        w.balance().toPlainString(), e.getValue().negate().toPlainString());
+                // Ids only: balances stay out of both the API detail (Task 20, F6) and the log;
+                // an admin reads the wallet's balance in the admin UI.
+                log.warn("Reversal of {} refused: wallet {} no longer holds the reversed amount", originalId, w.id());
                 throw new BusinessException(ErrorCode.REVERSAL_INSUFFICIENT_FUNDS,
                         "Wallet " + w.id() + " no longer holds the money this transaction gave it");
             }

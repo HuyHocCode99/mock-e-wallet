@@ -18,7 +18,9 @@ public interface OtpVerifier {
 
     /**
      * Checks the code for (user, purpose, context) and consumes it atomically. consumerKey (the
-     * X-Idempotency-Key) lets a retry of the SAME request pass again, so idempotent replay still works.
+     * X-Idempotency-Key) lets a retry of the SAME request (same key, same context) pass again, so
+     * idempotent replay still works; the same key with another context is refused (OTP_ALREADY_USED).
+     * Callers whose operations share a purpose but grant different authority pass distinct keys.
      */
     void verifyAndConsume(UUID userId, OtpPurpose purpose, String context, String code, String consumerKey);
 
@@ -49,7 +51,7 @@ public interface OtpVerifier {
     /** Context of an OTP request, by purpose. */
     static String context(OtpPurpose purpose, String receiverPhone, BigDecimal amount) {
         return switch (purpose) {
-            case TRANSFER -> transferContext(receiverPhone, amount);
+            case TRANSFER, SCHEDULE -> transferContext(receiverPhone, amount);
             case CASH_OUT -> cashOutContext(amount);
         };
     }

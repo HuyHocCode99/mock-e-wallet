@@ -43,6 +43,16 @@ function isProblem(value: unknown): value is ProblemDetail {
   return typeof value === 'object' && value !== null && 'status' in value && 'code' in value
 }
 
+/**
+ * Deadlines (review F05): without them a connection the server never answers keeps a dialog
+ * spinning forever, and a hung /refresh holds every request waiting on the single flight.
+ */
+const REQUEST_TIMEOUT_MS = 20_000
+const REFRESH_TIMEOUT_MS = 10_000
+const LOGOUT_TIMEOUT_MS = 5_000
+
+const isTimeout = (e: unknown) => e instanceof DOMException && e.name === 'TimeoutError'
+
 type RefreshResult = 'ok' | 'rejected' | 'network'
 let refreshing: Promise<RefreshResult> | null = null
 
@@ -67,16 +77,22 @@ async function doRefresh(): Promise<RefreshResult> {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     })
   } catch {
-    return 'network' // the token may still be valid: keep the session
+    return 'network' // offline or timed out: the token may still be valid, keep the session
   }
   if (!res.ok) {
     // 401 = revoked/expired/reused: log in again. Other statuses (429, 5xx) keep the session.
     if (res.status === 401) clearSession()
     return res.status === 401 ? 'rejected' : 'network'
   }
-  const session = ((await res.json()) as ApiResponse<LoginResponse>).data
+  let session: LoginResponse | undefined
+  try {
+    session = ((await res.json()) as ApiResponse<LoginResponse>).data
+  } catch {
+    return 'network' // body cut off (timeout): we do not know the new token, try again later
+  }
   if (!session || !isAdminToken(session.accessToken)) {
     clearSession() // the role is read from the database on refresh: no longer an admin
     return 'rejected'
@@ -95,7 +111,17 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   const useAuth = opts.auth !== false
   // Refresh BEFORE sending when the access token is (almost) expired: saves a certain 401 round trip.
   if (useAuth && getToken(30) === null && getRefreshToken() !== null) {
-    await refreshSession()
+    const refreshed = await refreshSession()
+    if (refreshed === 'rejected') {
+      toLogin() // the server refused the refresh token: the session is really over
+      throw new ApiError({ status: 401, code: 'REFRESH_TOKEN_INVALID', detail: 'Phiên đăng nhập đã hết hạn' })
+    }
+    // 'network' (offline, 429, 5xx): keep the session. An access token still inside the 30 s margin
+    // is sent as is; an expired one is not sent at all (a request without a token would get a 401
+    // and log the user out although the refresh token is still valid).
+    if (refreshed === 'network' && getToken() === null) {
+      throw new ApiError({ status: 0, code: 'NETWORK_ERROR', detail: 'Không làm mới được phiên đăng nhập, thử lại sau' })
+    }
   }
   let res = await send(path, opts, useAuth)
   // Clock skew or a token that expired in flight: refresh once and retry once. A write retried this
@@ -109,7 +135,12 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
   }
 
   // Read the body once as text: success and error bodies are both JSON (or empty).
-  const text = await res.text()
+  let text: string
+  try {
+    text = await res.text()
+  } catch (e) {
+    throw transportError(e) // the deadline also covers reading the body
+  }
   let parsed: unknown
   try {
     parsed = text ? JSON.parse(text) : undefined
@@ -149,10 +180,21 @@ async function send(path: string, opts: ApiOptions, useAuth: boolean): Promise<R
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-  } catch {
-    throw new ApiError({ status: 0, code: 'NETWORK_ERROR', detail: 'Không kết nối được tới máy chủ API' })
+  } catch (e) {
+    throw transportError(e)
   }
+}
+
+/**
+ * A timeout does not prove the server did nothing: a write may have committed. The dialogs keep their
+ * idempotency key, so "try again" either replays the stored result or runs the action once.
+ */
+function transportError(e: unknown): ApiError {
+  return isTimeout(e)
+    ? new ApiError({ status: 0, code: 'TIMEOUT', detail: 'Máy chủ không phản hồi kịp. Thử lại: thao tác sẽ không bị thực hiện hai lần.' })
+    : new ApiError({ status: 0, code: 'NETWORK_ERROR', detail: 'Không kết nối được tới máy chủ API' })
 }
 
 /** Reads the error code without consuming the body (the caller still reads it). */
@@ -175,6 +217,7 @@ export async function logout(): Promise<void> {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
+      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
     })
   } catch {
     // Offline: the token still expires on its own; nothing else to do.

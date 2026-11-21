@@ -37,7 +37,8 @@ public class ScheduledTransferFacade {
         }
         pinVerifier.verify(userId, req.pin());
         if (needsOtp) {
-            otpVerifier.verifyAndConsume(userId, OtpPurpose.TRANSFER,
+            // Own purpose: a TRANSFER code (one payment) never authorizes a standing order.
+            otpVerifier.verifyAndConsume(userId, OtpPurpose.SCHEDULE,
                     OtpVerifier.transferContext(PhoneNumbers.normalize(req.receiverPhone()), req.amount()),
                     req.otp(), idempotencyKey);
         }

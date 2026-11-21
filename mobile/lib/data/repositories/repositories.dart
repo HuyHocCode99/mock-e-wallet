@@ -104,6 +104,13 @@ class PaymentRepository {
     parse: (d) => OtpChallenge.fromJson(_map(d)),
   );
 
+  /// Creating a schedule has its own purpose: a TRANSFER code (one payment) is refused there.
+  Future<OtpChallenge> requestScheduleOtp({required String receiverPhone, required Money amount}) => _api.post(
+    '/api/v1/otp/request',
+    body: {'purpose': 'SCHEDULE', 'receiverPhone': receiverPhone, 'amount': amount.toApi()},
+    parse: (d) => OtpChallenge.fromJson(_map(d)),
+  );
+
   Future<OtpChallenge> requestCashOutOtp({required Money amount}) => _api.post(
     '/api/v1/otp/request',
     body: {'purpose': 'CASH_OUT', 'amount': amount.toApi()},

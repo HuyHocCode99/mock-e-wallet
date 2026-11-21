@@ -70,11 +70,15 @@ class OtpAndQrTest {
     @TestConfiguration
     static class CapturingSender {
         static final Map<String, String> LAST_CODE = new ConcurrentHashMap<>();
+        static final Map<String, java.util.concurrent.atomic.AtomicInteger> SENT = new ConcurrentHashMap<>();
 
         @Bean
         @Primary
         OtpSender capturingOtpSender() {
-            return (phone, code, purpose, ttl) -> LAST_CODE.put(phone, code);
+            return (phone, code, purpose, ttl) -> {
+                LAST_CODE.put(phone, code);
+                SENT.computeIfAbsent(phone, p -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+            };
         }
     }
 
@@ -86,6 +90,7 @@ class OtpAndQrTest {
     @Autowired CashService cashService;
     @Autowired TransferFacade transferFacade;
     @Autowired com.mockwallet.auth.otp.OtpVerifier otpVerifier;
+    @Autowired com.mockwallet.auth.otp.OtpService otpService;
     @Autowired WalletRepository wallets;
     @Autowired JwtService jwt;
 
@@ -187,6 +192,81 @@ class OtpAndQrTest {
     void otpRequestsAreRateLimited() throws Exception {
         for (int i = 0; i < 3; i++) requestOtp(bob.phone(), "150").andExpect(status().isOk());
         requestOtp(bob.phone(), "150").andExpect(status().isTooManyRequests());
+    }
+
+    /**
+     * Review F01: the OTP is consumed BEFORE the money transaction, which then rolls back (FEE_CHANGED),
+     * so the idempotency claim is gone. The same key must not carry OTHER content past the OTP step on
+     * the strength of the consumed code; the same content retried must still go through.
+     */
+    @Test
+    void consumedOtpDoesNotAuthorizeOtherContentAfterARollback() throws Exception {
+        RegisterResponse carol = register("Carol Otp");
+        requestOtp(bob.phone(), "150").andExpect(status().isOk());
+        String code = CapturingSender.LAST_CODE.get(alice.phone());
+        String k = key();
+
+        transferTo(k, bob.phone(), "150", code, "5").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FEE_CHANGED"));          // code consumed, money tx rolled back
+
+        transferTo(k, carol.phone(), "150", "000000", null).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OTP_ALREADY_USED"));     // other receiver
+        transferTo(k, bob.phone(), "151", "000000", null).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OTP_ALREADY_USED"));     // other amount
+        assertThat(balance(carol)).isEqualByComparingTo("0");
+        assertThat(balance(bob)).isEqualByComparingTo("0");
+
+        transferTo(k, bob.phone(), "150", code, null).andExpect(status().isCreated()); // same content: retry works
+        assertThat(balance(bob)).isEqualByComparingTo("150");
+    }
+
+    /** A code asked for ONE transfer cannot create a standing order; a SCHEDULE code can. */
+    @Test
+    void scheduleNeedsItsOwnOtpPurpose() throws Exception {
+        String runAt = java.time.Instant.now().plus(2, java.time.temporal.ChronoUnit.DAYS)
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        requestOtp("TRANSFER", bob.phone(), "150").andExpect(status().isOk());
+        String transferCode = CapturingSender.LAST_CODE.get(alice.phone());
+        createSchedule(key(), runAt, transferCode).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OTP_EXPIRED"));            // no pending SCHEDULE code at all
+        transfer(key(), "150", PIN, transferCode).andExpect(status().isCreated()); // still fine for its own purpose
+
+        requestOtp("SCHEDULE", bob.phone(), "150").andExpect(status().isOk());
+        String created = createSchedule(key(), runAt, CapturingSender.LAST_CODE.get(alice.phone()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = com.jayway.jsonpath.JsonPath.read(created, "$.data.id");
+        mvc.perform(post("/api/v1/scheduled-transfers/" + id + "/cancel").header("Authorization", bearer)
+                .header("X-Idempotency-Key", key())).andExpect(status().isOk());
+    }
+
+    /** Review F02: 10 parallel OTP requests; only max-requests (3) are issued and sent, the rest get 429. */
+    @Test
+    void parallelOtpRequestsDoNotExceedTheQuota() throws Exception {
+        String context = com.mockwallet.auth.otp.OtpVerifier.transferContext(bob.phone(), new BigDecimal("150"));
+        CapturingSender.SENT.remove(alice.phone());
+        ExecutorService pool = Executors.newFixedThreadPool(10);
+        CountDownLatch go = new CountDownLatch(1);
+        List<ErrorCode> refused = new ArrayList<>();
+        int issued = 0;
+        try {
+            List<Future<?>> fs = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return otpService.request(alice.userId(), com.mockwallet.auth.otp.OtpPurpose.TRANSFER, context);
+                }));
+            }
+            go.countDown();
+            for (Future<?> f : fs) {
+                try { f.get(30, TimeUnit.SECONDS); issued++; }
+                catch (ExecutionException e) { refused.add(((BusinessException) e.getCause()).getErrorCode()); }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(issued).isEqualTo(3);
+        assertThat(refused).hasSize(7).containsOnly(ErrorCode.TOO_MANY_ATTEMPTS);
+        assertThat(CapturingSender.SENT.get(alice.phone())).hasValue(3);
     }
 
     /** Two different requests race with the same code: exactly one wins (atomic compare-and-set). */
@@ -356,8 +436,20 @@ class OtpAndQrTest {
     // ------------------------------------------------------------------ helpers
 
     private ResultActions requestOtp(String receiverPhone, String amount) throws Exception {
+        return requestOtp("TRANSFER", receiverPhone, amount);
+    }
+
+    private ResultActions requestOtp(String purpose, String receiverPhone, String amount) throws Exception {
         return mvc.perform(post("/api/v1/otp/request").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"purpose\":\"TRANSFER\",\"receiverPhone\":\"%s\",\"amount\":%s}".formatted(receiverPhone, amount)));
+                .content("{\"purpose\":\"%s\",\"receiverPhone\":\"%s\",\"amount\":%s}".formatted(purpose, receiverPhone, amount)));
+    }
+
+    private ResultActions createSchedule(String key, String runAt, String otp) throws Exception {
+        return mvc.perform(post("/api/v1/scheduled-transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"receiverPhone":"%s","amount":"150","scheduleType":"ONCE","runAt":"%s","pin":"%s","otp":"%s"}
+                        """.formatted(bob.phone(), runAt, PIN, otp)));
     }
 
     private ResultActions transfer(String key, String amount, String pin, String otp) throws Exception {
@@ -365,6 +457,14 @@ class OtpAndQrTest {
         return mvc.perform(post("/api/v1/transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"receiverPhone\":\"%s\",\"amount\":%s,\"pin\":\"%s\"%s}".formatted(bob.phone(), amount, pin, otpField)));
+    }
+
+    private ResultActions transferTo(String key, String phone, String amount, String otp, String expectedFee) throws Exception {
+        String extra = (otp == null ? "" : ",\"otp\":\"" + otp + "\"")
+                + (expectedFee == null ? "" : ",\"expectedFee\":\"" + expectedFee + "\"");
+        return mvc.perform(post("/api/v1/transfers").header("Authorization", bearer).header("X-Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"receiverPhone\":\"%s\",\"amount\":%s,\"pin\":\"%s\"%s}".formatted(phone, amount, PIN, extra)));
     }
 
     private ResultActions transferWithFee(String key, String amount, String expectedFee) throws Exception {

@@ -88,7 +88,7 @@ public class Wallet {
         requirePositive(amount);
         BigDecimal newBalance = this.balance.subtract(amount);
         if (walletType == WalletType.USER && newBalance.signum() < 0) {
-            throw new InsufficientFundsException(id, balance, amount);
+            throw new InsufficientFundsException(id);
         }
         this.balance = newBalance;
     }
