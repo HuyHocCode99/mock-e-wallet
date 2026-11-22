@@ -111,7 +111,7 @@ export function TransactionsPage() {
             </ul>
             <div className="table-wrap hidden sm:block">
               <table className="table table-hover">
-                <thead><tr><th>Thời điểm</th><th>Loại</th><th>Trạng thái</th><th>Nguồn, đích</th><th className="hidden xl:table-cell">Mô tả</th><th className="num">Số tiền</th></tr></thead>
+                <thead><tr><th>Thời điểm</th><th>Loại</th><th>Trạng thái</th><th className="hidden lg:table-cell">Nguồn, đích</th><th className="hidden xl:table-cell">Mô tả</th><th className="num">Số tiền</th></tr></thead>
                 <tbody>
                   {tx.data.items.map(t => (
                     <tr key={t.transactionId} className="cursor-pointer focus-visible:outline-offset-[-2px]" tabIndex={0}
@@ -120,7 +120,7 @@ export function TransactionsPage() {
                       <td className="figures whitespace-nowrap text-fg-2">{formatDateTime(t.createdAt)}</td>
                       <td><TxType type={t.type} /></td>
                       <td><Badge value={t.status} /></td>
-                      <td className="whitespace-nowrap">
+                      <td className="hidden whitespace-nowrap lg:table-cell">
                         <IdChip id={t.sourceWalletId} to={t.sourceWalletId ? `/wallets/${t.sourceWalletId}` : undefined} />
                         <IconArrowRight className="mx-1 inline size-3.5 text-fg-3" /><span className="sr-only">đến</span>
                         <IdChip id={t.destinationWalletId} to={t.destinationWalletId ? `/wallets/${t.destinationWalletId}` : undefined} />

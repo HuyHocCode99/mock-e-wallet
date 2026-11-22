@@ -1,6 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import {
   IconCalendar, IconClipboard, IconDashboard, IconLogout, IconMenu, IconMoon, IconQueue, IconScale, IconShieldCheck, IconSidebar,
   IconSliders, IconSun, IconTransfer, IconUsers, IconX,
@@ -148,13 +148,10 @@ function ThemeToggle() {
 
 export function Layout() {
   const navigate = useNavigate()
-  const location = useLocation()
   const queryClient = useQueryClient()
   const fetching = useIsFetching() > 0
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
-
-  useEffect(() => setDrawerOpen(false), [location.pathname])
 
   function toggleCollapsed() {
     setCollapsed(c => {

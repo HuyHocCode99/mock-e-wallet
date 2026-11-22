@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { IconLock, IconSearch, IconUnlock } from '../../components/icons'
-import { Avatar, Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
+import { Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
 import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { currentClaims } from '../../lib/auth'
@@ -64,8 +64,7 @@ export function UsersPage() {
                   {users.data.items.map(u => (
                     <tr key={u.userId}>
                       <td>
-                        <Link to={`/users/${u.userId}`} className="group flex items-center gap-3">
-                          <Avatar name={u.fullName} />
+                        <Link to={`/users/${u.userId}`} className="group block">
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-fg group-hover:text-accent">{u.fullName}</span>
                             <span className="figures block text-small text-fg-3">{u.phone}</span>
