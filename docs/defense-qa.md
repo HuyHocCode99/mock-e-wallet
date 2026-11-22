@@ -206,7 +206,7 @@ Có, và đều có chủ đích:
 - **Test E2E với Testcontainers:** PostgreSQL, Redis, RabbitMQ thật, job nền chạy thật.
 - **ArchUnit** cho kiến trúc; **test contract** cho API.
 - **JMeter 4 kịch bản**, mỗi lần chạy kết thúc bằng kiểm SQL trực tiếp và đối soát.
-- **Tổng cộng:** 336 test backend, 50 test mobile.
+- **Tổng cộng:** 340 test backend, 50 test mobile.
 
 ---
 

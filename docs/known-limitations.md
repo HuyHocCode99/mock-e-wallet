@@ -83,18 +83,13 @@ Danh sách này cố ý viết thẳng. Mỗi mục ghi: **hạn chế** → **h
 - **Hiện trạng:** đây là lựa chọn có chủ đích, vì không đếm được lượt thử PIN thì không được kiểm PIN.
 - **Hướng cải tiến:** Redis HA; pool kết nối riêng cho bộ đếm PIN; theo dõi tỉ lệ `SECURITY_CHECK_UNAVAILABLE`.
 
-### 2.5 Log có số dư khi thiếu tiền
-
-- **Hạn chế:** `InsufficientFundsException` ghi số dư và số tiền yêu cầu vào log WARN. Client không nhận các số này vì `detail` dùng thông báo mặc định.
-- **Hướng cải tiến:** bỏ số tiền khỏi message, chỉ giữ id ví; nếu cần điều tra thì ghi ở mức DEBUG.
-
 ## 3. Phạm vi nghiệp vụ (mô phỏng)
 
 | Hạn chế | Hiện trạng | Hướng cải tiến |
 |---|---|---|
 | **Không có tiền thật, không có ngân hàng:** nạp/rút là mô phỏng (`LINKED_BANK`) | Bút toán kép vẫn đầy đủ qua ví `SYSTEM_CASH` | Tích hợp cổng thanh toán qua outbox + saga: giao dịch `PENDING` → `COMPLETED`/`FAILED` (hai trạng thái này đã có sẵn trong schema) |
 | **OTP mô phỏng:** không gửi SMS; profile `dev` in mã ra log | Mã sinh bằng `SecureRandom`, Redis chỉ lưu HMAC, so sánh constant-time, 5 lần sai khóa 15 phút | Cài `OtpSender` thật (nhà cung cấp SMS), gửi qua outbox, không gửi trong transaction |
-| **Thông báo mô phỏng:** consumer RabbitMQ chỉ ghi log | Có chống trùng và DLQ | Push notification (FCM/APNs), email |
+| **Thông báo mô phỏng:** consumer RabbitMQ chỉ ghi log | Chống trùng theo từng người nhận (at-least-once, không mất), có DLQ | Push notification (FCM/APNs), email |
 | **QR tự định nghĩa** (`mockwallet:pay?...&sig=HMAC`), không theo chuẩn | Chữ ký chống sửa; QR có số tiền hết hạn sau 15 phút; `/transfers` không nhận QR (QR chỉ điền sẵn form) | Chuẩn EMVCo / VietQR |
 | **Một loại tiền (VND) trên thực tế** | Schema và API đã có `currency` | Bảng tỷ giá và giao dịch đổi tiền (4 bút toán) |
 | **Không có KYC, AML, khiếu nại** | Hạn mức mặc định và theo từng user | Luồng KYC, quy tắc phát hiện bất thường, quy trình tranh chấp |
