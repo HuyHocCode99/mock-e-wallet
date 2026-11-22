@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { IconCheckCircle, IconRefresh, IconShieldCheck, IconXCircle } from '../../components/icons'
+import { BalanceScale } from '../../components/BalanceScale'
+import { IconCheckCircle, IconRefresh, IconXCircle } from '../../components/icons'
 import { Card, ErrorBox, IdChip, PageHeader, Spinner } from '../../components/ui'
 import { api } from '../../lib/apiClient'
 import { formatDateTime } from '../../lib/format'
@@ -27,59 +28,58 @@ export function ReconciliationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Kiểm soát" title="Đối soát sổ cái"
-        description="Sáu kiểm tra chạy trong MỘT snapshot REPEATABLE READ (chỉ đọc, không khóa), nên giao dịch đang diễn ra không tạo cảnh báo giả. Job tự chạy lúc 02:30 mỗi đêm."
+      <PageHeader title="Đối soát sổ cái"
+        description="Sáu kiểm tra đọc cùng một thời điểm của cơ sở dữ liệu (snapshot chỉ đọc, không khóa), nên giao dịch đang chạy không gây cảnh báo giả. Hệ thống tự đối soát lúc 02:30 mỗi đêm."
         actions={
           <button className="btn btn-primary" onClick={() => void report.refetch()} disabled={report.isFetching}>
-            <IconRefresh className={report.isFetching ? 'animate-spin' : ''} />{report.isFetching ? 'Đang chạy…' : 'Chạy lại đối soát'}
+            <IconRefresh className={report.isFetching ? 'animate-spin' : ''} />{report.isFetching ? 'Đang đối soát…' : 'Đối soát lại'}
           </button>
         } />
       <ErrorBox error={report.error} />
       {report.isPending && <Spinner text="Đang đối soát toàn bộ sổ cái…" />}
       {r && (
         <>
-          <div className={`flex items-center gap-4 rounded-2xl p-6 text-white shadow-card ${r.ok ? 'bg-emerald-800' : 'bg-rose-800'}`}>
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/20">
-              {r.ok ? <IconShieldCheck className="size-7" /> : <IconXCircle className="size-7" />}
-            </span>
-            <div>
-              <p className="display text-2xl">{r.ok ? 'Sổ cái khớp: không có điểm lệch' : `Phát hiện ${r.issues.length} điểm lệch`}</p>
-              <p className="mt-0.5 text-sm text-white/85">
-                Snapshot {formatDateTime(r.snapshotAt)} · isolation “{r.isolationLevel}” · {r.walletsChecked.toLocaleString('vi-VN')} ví ·{' '}
-                {r.transactionsChecked.toLocaleString('vi-VN')} giao dịch · {r.ledgerEntriesChecked.toLocaleString('vi-VN')} dòng ledger
+          <BalanceScale debit={r.totalDebit} credit={r.totalCredit}
+            aside={
+              <p className="text-label text-fg-2">
+                Đối soát lúc <span className="figures text-fg">{formatDateTime(r.snapshotAt)}</span>, mức cô lập “{r.isolationLevel}”, trên{' '}
+                <span className="figures text-fg">{r.walletsChecked.toLocaleString('vi-VN')}</span> ví,{' '}
+                <span className="figures text-fg">{r.transactionsChecked.toLocaleString('vi-VN')}</span> giao dịch và{' '}
+                <span className="figures text-fg">{r.ledgerEntriesChecked.toLocaleString('vi-VN')}</span> dòng sổ cái.
               </p>
-            </div>
-          </div>
+            } />
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {CHECKS.map(c => {
-              const n = issuesOf(c.check).length
-              return (
-                <div key={c.check} className={`flex gap-3 rounded-xl border bg-white p-4 shadow-card ${n === 0 ? 'border-stone-200' : 'border-rose-300'}`}>
-                  {n === 0 ? <IconCheckCircle className="size-6 shrink-0 text-emerald-600" /> : <IconXCircle className="size-6 shrink-0 text-rose-600" />}
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-stone-900">{c.title}</p>
-                    <p className="mt-0.5 text-xs text-stone-500">{c.detail}</p>
-                    <p className={`mt-1.5 text-xs font-medium ${n === 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{n === 0 ? 'Đạt' : `${n} điểm lệch`}</p>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <Card title={r.ok ? 'Sáu kiểm tra đều đạt' : `${r.issues.length.toLocaleString('vi-VN')} điểm lệch cần xử lý`} tone={r.ok ? undefined : 'danger'} flush>
+            <ul className="divide-y divide-line">
+              {CHECKS.map(c => {
+                const n = issuesOf(c.check).length
+                return (
+                  <li key={c.check} className="flex items-start gap-3 px-5 py-3">
+                    {n === 0 ? <IconCheckCircle className="mt-0.5 size-5 shrink-0 text-ok" /> : <IconXCircle className="mt-0.5 size-5 shrink-0 text-danger" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-fg">{c.title}</p>
+                      <p className="text-label text-fg-2">{c.detail}</p>
+                    </div>
+                    <span className={`figures shrink-0 text-label font-medium ${n === 0 ? 'text-fg-2' : 'text-danger'}`}>{n === 0 ? 'Đạt' : `${n} điểm lệch`}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
 
           {!r.ok && (
-            <Card title="Chi tiết điểm lệch" flush>
+            <Card title="Chi tiết điểm lệch" description="Kỳ vọng là giá trị sổ cái tính ra; thực tế là giá trị đang lưu." flush>
               <div className="table-wrap">
                 <table className="table">
-                  <thead><tr><th>Kiểm tra</th><th>Đối tượng</th><th className="num">Kỳ vọng</th><th className="num">Thực tế</th><th>Ghi chú</th></tr></thead>
+                  <thead><tr><th>Kiểm tra</th><th>Đối tượng</th><th>Ghi chú</th><th className="num">Kỳ vọng</th><th className="num">Thực tế</th></tr></thead>
                   <tbody>
                     {r.issues.map((i, idx) => (
                       <tr key={idx}>
                         <td className="font-medium">{CHECKS.find(c => c.check === i.check)?.title ?? i.check}</td>
-                        <td>{i.subjectId ? <IdChip id={i.subjectId} /> : 'toàn hệ thống'}</td>
+                        <td>{i.subjectId ? <IdChip id={i.subjectId} /> : 'Toàn hệ thống'}</td>
+                        <td className="text-fg-2">{i.detail}</td>
                         <td className="num">{i.expected ? formatMoney(i.expected) : '—'}</td>
-                        <td className="num text-rose-700">{i.actual ? formatMoney(i.actual) : '—'}</td>
-                        <td className="text-stone-600">{i.detail}</td>
+                        <td className="num font-semibold text-danger">{i.actual ? formatMoney(i.actual) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>

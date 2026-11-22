@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { IconSearch, IconX } from '../../components/icons'
+import { IconArrowRight, IconSearch, IconX } from '../../components/icons'
 import { Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
 import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
@@ -42,10 +42,10 @@ export function SchedulesPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Vận hành" title="Lịch chuyển tiền" description="Lệnh hẹn giờ và định kỳ của mọi người dùng. Mỗi lần chạy vẫn qua đủ phí, khóa ví, hạn mức và số dư." />
+      <PageHeader title="Lịch chuyển tiền" description="Lệnh hẹn giờ và định kỳ của mọi người dùng. Mỗi lần chạy vẫn qua đủ phí, khóa ví, hạn mức và số dư." />
       <FilterBar onSubmit={search}>
         <Field label="User ID (chủ lệnh)" htmlFor="s-user" className="w-full sm:w-96">
-          <input id="s-user" className="input font-mono" value={userId} onChange={e => setUserId(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
+          <input id="s-user" className="input" value={userId} onChange={e => setUserId(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
         </Field>
         <Field label="Trạng thái" htmlFor="s-status">
           <select id="s-status" className="input" value={status} onChange={e => setStatus(e.target.value as ScheduleStatus | '')}>
@@ -54,7 +54,7 @@ export function SchedulesPage() {
           </select>
         </Field>
         <button className="btn btn-primary" type="submit" disabled={userId.trim() !== '' && !isUuid(userId)}><IconSearch />Tìm</button>
-        {userId.trim() !== '' && !isUuid(userId) && <span className="text-xs text-rose-700">User ID phải là UUID đầy đủ</span>}
+        {userId.trim() !== '' && !isUuid(userId) && <span className="text-small text-danger">User ID phải là UUID đầy đủ</span>}
       </FilterBar>
 
       <ErrorBox error={schedules.error} />
@@ -63,24 +63,24 @@ export function SchedulesPage() {
           <>
             <div className="table-wrap">
               <table className="table table-hover">
-                <thead><tr><th>Chủ lệnh → người nhận</th><th className="num">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th className="text-right">Thao tác</th></tr></thead>
+                <thead><tr><th>Chủ lệnh, người nhận</th><th className="num">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th className="text-right">Thao tác</th></tr></thead>
                 <tbody>
                   {schedules.data.items.map(s => (
                     <tr key={s.id}>
                       <td className="whitespace-nowrap">
-                        <Link className="link font-mono" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
-                        <span className="mx-1.5 text-stone-300">→</span><span className="font-mono text-stone-700">{s.receiverPhone ?? '—'}</span>
+                        <Link className="link" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
+                        <IconArrowRight className="mx-1.5 inline size-3.5 text-fg-3" /><span className="sr-only">chuyển cho</span><span className="figures text-fg-2">{s.receiverPhone ?? '—'}</span>
                       </td>
-                      <td className="num font-semibold text-ink-900">{formatMoney(s.amount, s.currency)}</td>
+                      <td className="num font-semibold text-fg">{formatMoney(s.amount, s.currency)}</td>
                       <td>
-                        <span className="font-medium text-stone-800">{label(s.scheduleType)}</span>
-                        {s.cron && <span className="block text-xs text-stone-500" title={s.cron}>{describeCron(s.cron)}</span>}
+                        <span className="font-medium text-fg">{label(s.scheduleType)}</span>
+                        {s.cron && <span className="block text-small text-fg-3" title={s.cron}>{describeCron(s.cron)}</span>}
                       </td>
-                      <td className="whitespace-nowrap text-xs text-stone-600">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
-                      <td className="text-xs">
-                        <span className="tabular-nums text-stone-700">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
-                        {s.consecutiveFailures > 0 && <span className="block font-medium text-rose-700">{s.consecutiveFailures} lỗi liên tiếp</span>}
-                        {s.lastError && <span className="block max-w-56 truncate text-rose-700" title={s.lastError}>{s.lastError}</span>}
+                      <td className="whitespace-nowrap text-small text-fg-2">{['ACTIVE', 'PAUSED'].includes(s.status) ? formatDateTime(s.nextRunAt) : '—'}</td>
+                      <td className="text-small">
+                        <span className="tabular-nums text-fg-2">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
+                        {s.consecutiveFailures > 0 && <span className="block font-medium text-danger">{s.consecutiveFailures} lỗi liên tiếp</span>}
+                        {s.lastError && <span className="block max-w-56 truncate text-danger" title={s.lastError}>{s.lastError}</span>}
                       </td>
                       <td><Badge value={s.status} /></td>
                       <td className="text-right">

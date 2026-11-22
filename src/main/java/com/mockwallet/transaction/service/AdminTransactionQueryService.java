@@ -127,6 +127,12 @@ public class AdminTransactionQueryService {
                        COALESCE(SUM(balance), 0)                                             AS all_total
                   FROM wallets""").get(0);
 
+        // Read model: totals over the ledger module's table in the same snapshot (full scan, admin only).
+        Tuple l = rows("""
+                SELECT COALESCE(SUM(amount) FILTER (WHERE direction = 'DEBIT'), 0)  AS debit,
+                       COALESCE(SUM(amount) FILTER (WHERE direction = 'CREDIT'), 0) AS credit
+                  FROM ledger_entries""").get(0);
+
         List<AdminStats.TypeStatusCount> byTypeStatus = rows("""
                         SELECT type AS type, status AS status, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount
                           FROM transactions
@@ -157,6 +163,7 @@ public class AdminTransactionQueryService {
                 new AdminStats.Wallets(((Number) w.get("user_wallets")).longValue(), ((Number) w.get("frozen")).longValue(),
                         (BigDecimal) w.get("user_total"), (BigDecimal) w.get("system_cash"),
                         (BigDecimal) w.get("system_fee"), (BigDecimal) w.get("all_total")),
+                new AdminStats.Ledger((BigDecimal) l.get("debit"), (BigDecimal) l.get("credit")),
                 byTypeStatus, daily);
     }
 

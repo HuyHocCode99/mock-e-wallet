@@ -1,114 +1,222 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
 
 /*
- * "Sổ cái" design system.
- * - Paper canvas (warm stone neutrals), ink-navy sidebar, cobalt brand, brass accent used sparingly
- *   (active navigation, the ledger rule under page titles, key figures).
- * - Status colors are reserved for state (emerald = ok, amber = warning, rose = danger, sky = info)
- *   and always come with a label or an icon.
- * - System fonts only: the production CSP allows 'self' and nothing else, so no web font download.
- *   Display = a book serif with Vietnamese glyphs (Palatino Linotype on Windows, Noto/Liberation on Linux).
+ * "Bàn cân" design system (docs/admin-web-redesign-plan.md).
+ *
+ * Two layers:
+ *  1. Raw values per theme as CSS variables on <html data-theme="dark|light">. Dark is the default.
+ *  2. `@theme inline` maps Tailwind utilities onto those variables (bg-surface, text-fg-2, border-line…),
+ *     so switching the theme only swaps variables: no rebuild, no `dark:` variant on every class.
+ *
+ * Tailwind's default palette, radii and shadows are reset below: a leftover `bg-white` or `text-stone-500`
+ * simply produces no CSS, which makes hard-coded colors impossible to miss.
+ *
+ * Depth comes from surface steps (canvas < surface < raised) and 1px lines, never from a shadow under
+ * every panel. The one shadow (`shadow-overlay`) is for things that float above the page.
  */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0f1b27;
+  --surface: #15222f;
+  --raised: #1c2b3a;
+  --line: #2a3c4f;
+  --line-strong: #5f7590;
+  --fg: #e4ebf3;
+  --fg-2: #a3b3c5;
+  --fg-3: #8597ac;
+  --accent: #6aa6f0;
+  --on-accent: #0b1a2b;
+  --debit: #e39a62;
+  --credit: #45c2b1;
+  --ok: #5bc98e;
+  --warn: #e8c547;
+  --danger: #f27d84;
+  --on-danger: #2a0c10;
+  --scrim: rgb(5 11 18 / 0.66);
+  --overlay-shadow: 0 18px 44px -14px rgb(2 8 14 / 0.7), 0 0 0 1px var(--line);
+  --soft: 16%;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #eef2f6;
+  --surface: #ffffff;
+  --raised: #e5ebf1;
+  --line: #d3dce6;
+  --line-strong: #8494a7;
+  --fg: #0e1a28;
+  --fg-2: #475769;
+  --fg-3: #56677b;
+  --accent: #1e66c6;
+  --on-accent: #ffffff;
+  --debit: #9e4f0c;
+  --credit: #0b7468;
+  --ok: #17703f;
+  --warn: #805800;
+  --danger: #be323b;
+  --on-danger: #ffffff;
+  --scrim: rgb(14 26 40 / 0.42);
+  --overlay-shadow: 0 18px 44px -14px rgb(14 26 40 / 0.32), 0 0 0 1px var(--line);
+  --soft: 11%;
+}
+
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Palatino Linotype", "Book Antiqua", "Noto Serif", "Source Serif 4", "Liberation Serif", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
 
-  --color-paper: #f6f5f0;
-  --color-ink-950: #0a111f;
-  --color-ink-900: #0f1a2e;
-  --color-ink-800: #18253f;
-  --color-ink-700: #24355a;
+  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, Consolas, monospace;
 
-  --color-brand-50: #eef3ff;
-  --color-brand-100: #dce6ff;
-  --color-brand-200: #bccdff;
-  --color-brand-500: #3d5fe0;
-  --color-brand-600: #2f4ac0;
-  --color-brand-700: #253b9c;
-  --color-brand-900: #18275f;
+  /* Type scale: few sizes, one job each. Labels are sentence case, never uppercase. */
+  --text-figure-xl: 2.5rem;
+  --text-figure-xl--line-height: 2.75rem;
+  --text-figure-xl--letter-spacing: -0.02em;
+  --text-title: 1.625rem;
+  --text-title--line-height: 2rem;
+  --text-title--letter-spacing: -0.015em;
+  --text-heading: 1.0625rem;
+  --text-heading--line-height: 1.5rem;
+  --text-figure: 1.25rem;
+  --text-figure--line-height: 1.625rem;
+  --text-figure--letter-spacing: -0.01em;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.3125rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-small: 0.75rem;
+  --text-small--line-height: 1.0625rem;
 
-  --color-brass-50: #fbf6e9;
-  --color-brass-100: #f3e5bf;
-  --color-brass-300: #dcb866;
-  --color-brass-500: #b8862c;
-  --color-brass-600: #9a6f1f;
-  --color-brass-700: #7a5718;
+  /* Radius by role, not one value for everything. */
+  --radius-xs: 4px;   /* badges, id chips */
+  --radius-sm: 6px;   /* buttons, inputs */
+  --radius-md: 10px;  /* panels, tables */
+  --radius-lg: 14px;  /* dialogs, drawer */
 
-  --shadow-card: 0 1px 0 0 rgb(28 25 23 / 0.04), 0 1px 2px 0 rgb(28 25 23 / 0.05);
-  --shadow-pop: 0 12px 32px -8px rgb(15 26 46 / 0.28), 0 2px 6px -2px rgb(15 26 46 / 0.12);
+  --shadow-overlay: var(--overlay-shadow);
 
-  --animate-rise: rise 160ms ease-out;
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-settle: cubic-bezier(0.3, 1.22, 0.5, 1);
+
+  --animate-pop: pop 160ms var(--ease-out);
+  --animate-toast: toast 180ms var(--ease-out);
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+  /* The dashboard's one entry sequence: the balance arms grow from the fulcrum, then the verdict appears. */
+  --animate-arm: arm 650ms var(--ease-settle) both;
+  --animate-verdict: verdict 260ms var(--ease-out) 480ms both;
+  @keyframes arm { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes verdict { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+  @keyframes toast { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+}
+
+@theme inline {
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-debit: var(--debit);
+  --color-credit: var(--credit);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-scrim: var(--scrim);
+  /* Tinted backgrounds for badges and callouts: the semantic color mixed into the surface. */
+  --color-accent-soft: color-mix(in oklab, var(--accent) var(--soft), var(--surface));
+  --color-ok-soft: color-mix(in oklab, var(--ok) var(--soft), var(--surface));
+  --color-warn-soft: color-mix(in oklab, var(--warn) var(--soft), var(--surface));
+  --color-danger-soft: color-mix(in oklab, var(--danger) var(--soft), var(--surface));
+  --color-debit-soft: color-mix(in oklab, var(--debit) var(--soft), var(--surface));
+  --color-credit-soft: color-mix(in oklab, var(--credit) var(--soft), var(--surface));
 }
 
 @layer base {
   html { -webkit-font-smoothing: antialiased; }
-  body { @apply bg-paper font-sans text-stone-900; font-feature-settings: "tnum" 0; }
+  body { @apply bg-canvas font-sans text-body text-fg; }
   /* Visible keyboard focus everywhere, invisible for mouse clicks. */
-  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
-  ::selection { @apply bg-brass-100 text-stone-900; }
+  :focus-visible { @apply rounded-xs outline-2 outline-offset-2 outline-accent; }
+  ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   }
 }
 
 @layer components {
-  /* Headings in the book serif. */
-  .display { font-family: var(--font-display); @apply font-semibold tracking-tight; }
-  /* Figures that must line up in columns. */
-  .figures { font-variant-numeric: tabular-nums lining-nums; }
+  /* Every amount and count: digits of equal width, so columns line up. */
+  .figures { font-variant-numeric: tabular-nums lining-nums slashed-zero; }
 
-  /* Buttons */
-  .btn {
-    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-3 py-1.5
-      text-sm font-medium text-stone-700 shadow-xs transition-colors
-      hover:border-stone-400 hover:bg-stone-50 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50;
+  /* The bookkeeper's rules under a total: single rule above the sum, double rule below the grand total. */
+  .rule-sum { @apply border-t border-line-strong pt-2; }
+  .rule-total { border-bottom: 3px double var(--line-strong); @apply pb-1.5; }
+
+  /* The missing part of an unbalanced arm. */
+  .hatch-gap {
+    background: repeating-linear-gradient(-45deg, var(--danger) 0 2px, transparent 2px 5px);
   }
-  .btn-primary { @apply border-ink-900 bg-ink-900 text-white hover:border-ink-800 hover:bg-ink-800 hover:text-white; }
-  .btn-brand { @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700 hover:text-white; }
-  .btn-danger { @apply border-rose-700 bg-rose-700 text-white hover:border-rose-800 hover:bg-rose-800 hover:text-white; }
-  .btn-ghost { @apply border-transparent bg-transparent shadow-none hover:border-transparent hover:bg-stone-200/60; }
-  .btn-sm { @apply px-2.5 py-1 text-xs; }
+
+  /* Buttons. Destructive actions on a page are outlined; the filled danger button only lives in the
+     confirmation dialog, next to the words that explain the consequence. */
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-line-strong bg-surface px-3.5
+      text-body font-medium text-fg transition-colors duration-150
+      hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply border-accent bg-accent text-on-accent hover:border-accent hover:bg-accent hover:brightness-110; }
+  .btn-danger { @apply border-danger bg-danger text-on-danger hover:border-danger hover:bg-danger hover:brightness-110; }
+  .btn-danger-outline { @apply border-danger/70 bg-transparent text-danger hover:bg-danger-soft; }
+  .btn-ghost { @apply border-transparent bg-transparent text-fg-2 hover:bg-raised hover:text-fg; }
+  .btn-sm { @apply min-h-8 gap-1.5 px-2.5 text-label; }
   .btn svg { @apply size-4 shrink-0; }
 
-  /* Form controls */
+  /* Form controls: 3:1 border against the surface (WCAG 1.4.11). */
   .input {
-    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 shadow-xs
-      placeholder:text-stone-400 transition-colors
-      focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-100
-      disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500;
+    @apply min-h-9 w-full rounded-sm border border-line-strong bg-canvas px-3 py-1.5 text-body text-fg
+      placeholder:text-fg-3 transition-colors
+      focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent
+      disabled:cursor-not-allowed disabled:opacity-60;
   }
-  .field-label { @apply mb-1 block text-xs font-medium text-stone-600; }
-  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500; }
+  select.input { @apply pr-8; }
+  .field-label { @apply mb-1.5 block text-label font-medium text-fg-2; }
 
-  /* Tables: live inside .table-wrap (scrolls horizontally on small screens). */
-  .table-wrap { @apply overflow-x-auto; }
-  .table { @apply w-full text-left text-sm; }
+  /* Tables live in .table-wrap: horizontal scroll on small screens; from lg the header sticks under the
+     top bar (overflow-x: clip does not create a scroll container, so sticky still works). */
+  .table-wrap { @apply overflow-x-auto lg:overflow-x-clip; }
+  .table { @apply w-full border-separate border-spacing-0 text-left text-body; }
   .table thead th {
-    @apply whitespace-nowrap border-b border-stone-200 bg-stone-50 px-4 py-2.5
-      text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500;
+    @apply whitespace-nowrap border-b border-line bg-raised px-4 py-2.5 text-label font-medium text-fg-2 lg:sticky lg:top-14 lg:z-10;
   }
-  .table tbody td { @apply border-b border-stone-100 px-4 py-3 align-middle; }
+  .table thead th:first-child { @apply rounded-tl-md; }
+  .table thead th:last-child { @apply rounded-tr-md; }
+  .table tbody td { @apply h-12 border-b border-line px-4 py-2 align-middle; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr { @apply transition-colors; }
-  .table-hover tbody tr:hover { @apply bg-brass-50/60; }
-  .num { @apply text-right whitespace-nowrap; font-variant-numeric: tabular-nums lining-nums; }
+  .table-hover tbody tr { @apply transition-colors duration-100; }
+  .table-hover tbody tr:hover { @apply bg-raised/60; }
+  .num { @apply whitespace-nowrap text-right; font-variant-numeric: tabular-nums lining-nums slashed-zero; }
 
-  .link { @apply font-medium text-brand-600 underline-offset-2 hover:text-brand-700 hover:underline; }
+  .link { @apply font-medium text-accent underline-offset-2 hover:underline; }
 
-  /* Segmented control / tabs */
-  .segmented { @apply inline-flex flex-wrap rounded-lg border border-stone-200 bg-white p-0.5 shadow-xs; }
+  /* Segmented control */
+  .segmented { @apply inline-flex flex-wrap rounded-sm border border-line bg-canvas p-0.5; }
   .segmented > button, .segmented > a {
-    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900;
+    @apply inline-flex min-h-8 items-center gap-1.5 rounded-xs px-3 text-label font-medium text-fg-2 transition-colors hover:text-fg;
   }
   .segmented > [aria-pressed="true"], .segmented > [aria-current="page"], .segmented > [aria-selected="true"] {
-    @apply bg-ink-900 text-white shadow-sm hover:bg-ink-900 hover:text-white;
+    @apply bg-raised text-fg ring-1 ring-line-strong;
   }
 
   /* Small count pill (sidebar, tabs) */
-  .count { @apply inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold leading-5; font-variant-numeric: tabular-nums; }
+  .count { @apply inline-flex min-w-5 items-center justify-center rounded-xs px-1.5 text-small font-semibold; font-variant-numeric: tabular-nums; }
 }

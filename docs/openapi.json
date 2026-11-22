@@ -2915,6 +2915,9 @@
             "type" : "string",
             "format" : "date"
           },
+          "ledger" : {
+            "$ref" : "#/components/schemas/Ledger"
+          },
           "snapshotAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -3916,6 +3919,23 @@
           }
         }
       },
+      "Ledger" : {
+        "type" : "object",
+        "properties" : {
+          "totalCredit" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "totalDebit" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          }
+        }
+      },
       "LimitRuleRequest" : {
         "required" : [ "limitType", "maxAmount", "transactionType" ],
         "type" : "object",
@@ -4363,6 +4383,18 @@
           "snapshotAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "totalCredit" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
+          },
+          "totalDebit" : {
+            "pattern" : "^-?\\d+(\\.\\d{1,4})?$",
+            "type" : "string",
+            "format" : "decimal",
+            "example" : "150000.0000"
           },
           "transactionsChecked" : {
             "type" : "integer",

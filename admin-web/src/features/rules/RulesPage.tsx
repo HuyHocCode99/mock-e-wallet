@@ -32,13 +32,13 @@ export function RulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Kiểm soát" title="Phí & hạn mức" description="Rule không bao giờ bị xóa: muốn ngừng thì tắt. Mọi thay đổi được ghi vào nhật ký admin và áp dụng cho giao dịch tiếp theo." />
+      <PageHeader title="Phí & hạn mức" description="Rule không bao giờ bị xóa: muốn ngừng thì tắt. Mọi thay đổi được ghi vào nhật ký admin và áp dụng cho giao dịch tiếp theo." />
 
       <Card title="Rule phí" flush
         description="Nhiều rule cùng khớp: rule có “số tiền từ” lớn nhất thắng. Không rule nào khớp: miễn phí. Người gửi trả phí, tính thêm vào số tiền."
         actions={<>
           {offCount > 0 && (
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-600">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-small text-fg-2">
               <input type="checkbox" className="size-4 accent-ink-900" checked={showOff} onChange={e => setShowOff(e.target.checked)} />
               Hiện {offCount} rule đã tắt
             </label>
@@ -53,18 +53,18 @@ export function RulesPage() {
               <tbody>
                 {shownFees.map(r => (
                   <tr key={r.id} className={r.active ? '' : 'opacity-60'}>
-                    <td className="font-medium text-stone-900">{label(r.transactionType)}</td>
-                    <td className="whitespace-nowrap tabular-nums">{formatMoney(r.minAmount)} → {r.maxAmount ? formatMoney(r.maxAmount) : '∞'}</td>
+                    <td className="font-medium text-fg">{label(r.transactionType)}</td>
+                    <td className="whitespace-nowrap figures">{formatMoney(r.minAmount)} – {r.maxAmount ? formatMoney(r.maxAmount) : 'không giới hạn'}</td>
                     <td className="whitespace-nowrap">
-                      <span className="text-xs text-stone-500">{label(r.feeType)}</span>
-                      <span className="block font-medium tabular-nums text-stone-900">
+                      <span className="text-small text-fg-3">{label(r.feeType)}</span>
+                      <span className="block font-medium figures text-fg">
                         {r.feeType !== 'PERCENT' && formatMoney(r.flatAmount)}
                         {r.feeType === 'FLAT_PLUS_PERCENT' && ' + '}
                         {r.feeType !== 'FLAT' && formatRate(r.percentRate)}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">{formatMoney(r.minFee)} / {r.maxFee ? formatMoney(r.maxFee) : '∞'}</td>
-                    <td className="whitespace-nowrap text-xs text-stone-500">{formatDateTime(r.effectiveFrom)}<br />→ {r.effectiveTo ? formatDateTime(r.effectiveTo) : 'không hạn'}</td>
+                    <td className="whitespace-nowrap figures">{formatMoney(r.minFee)} / {r.maxFee ? formatMoney(r.maxFee) : '∞'}</td>
+                    <td className="whitespace-nowrap text-small text-fg-3">Từ {formatDateTime(r.effectiveFrom)}<br />{r.effectiveTo ? `đến ${formatDateTime(r.effectiveTo)}` : 'không hạn'}</td>
                     <td><Badge value={r.active ? 'ON' : 'OFF'} /></td>
                     <td className="text-right"><button className="btn btn-sm" onClick={() => setEditFee({ rule: r, key: newIdempotencyKey() })}><IconEdit />Sửa</button></td>
                   </tr>
@@ -79,10 +79,10 @@ export function RulesPage() {
       <Card title={userId ? 'Hạn mức riêng của user' : 'Hạn mức mặc định'} flush
         description="Tính trên số tiền (không gồm phí), theo ngày/tháng giờ Việt Nam. Rule riêng của user thay thế rule mặc định cùng loại. Vượt hạn mức: 422 LIMIT_EXCEEDED."
         actions={<button className="btn btn-primary btn-sm" type="button" onClick={() => setEditLimit({ rule: null, key: newIdempotencyKey() })}><IconPlus />Thêm hạn mức</button>}>
-        <form onSubmit={showUser} className="flex flex-wrap items-end gap-2 border-b border-stone-100 px-5 py-4">
+        <form onSubmit={showUser} className="flex flex-wrap items-end gap-2 border-b border-line px-5 py-4">
           <div className="w-full sm:w-96">
             <label className="field-label" htmlFor="lim-user">User ID (trống = hạn mức mặc định)</label>
-            <input id="lim-user" className="input font-mono" value={userInput} onChange={e => setUserInput(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
+            <input id="lim-user" className="input" value={userInput} onChange={e => setUserInput(e.target.value)} placeholder="xxxxxxxx-xxxx-…" />
           </div>
           <button className="btn" type="submit" disabled={userInput.trim() !== '' && !isUuid(userInput)}><IconSearch />Xem</button>
         </form>
@@ -94,11 +94,11 @@ export function RulesPage() {
               <tbody>
                 {limits.data.map(r => (
                   <tr key={r.id}>
-                    <td className="font-medium text-stone-900">{label(r.transactionType)}</td><td>{label(r.limitType)}</td>
+                    <td className="font-medium text-fg">{label(r.transactionType)}</td><td>{label(r.limitType)}</td>
                     <td className="num font-medium">{formatMoney(r.maxAmount, r.currency)}</td>
                     <td className="num">{r.maxCount?.toLocaleString('vi-VN') ?? '—'}</td>
                     <td><Badge value={r.active ? 'ON' : 'OFF'} /></td>
-                    <td className="whitespace-nowrap text-xs text-stone-500">{formatDateTime(r.updatedAt)}</td>
+                    <td className="whitespace-nowrap text-small text-fg-3">{formatDateTime(r.updatedAt)}</td>
                     <td className="text-right"><button className="btn btn-sm" onClick={() => setEditLimit({ rule: r, key: newIdempotencyKey() })}><IconEdit />Sửa</button></td>
                   </tr>
                 ))}

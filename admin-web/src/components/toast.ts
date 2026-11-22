@@ -28,5 +28,5 @@ export function toast(tone: ToastTone, title: string, text?: ReactNode): void {
   const id = ++toastSeq
   toasts = [...toasts.slice(-3), { id, tone, title, text }]
   emit()
-  setTimeout(() => dismissToast(id), 5000)
+  if (tone !== 'error') setTimeout(() => dismissToast(id), 5000) // an error stays until it is read
 }
