@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { Layout } from './app/Layout'
+import { applyStoredTheme } from './app/theme'
 import { RequireAdmin } from './app/RequireAdmin'
 import { LoginPage } from './features/auth/LoginPage'
 import { AuditLogPage } from './features/audit/AuditLogPage'
@@ -53,9 +54,8 @@ const router = createBrowserRouter([
         path: '*',
         element: (
           <div className="py-24 text-center">
-            <p className="eyebrow">Lỗi 404</p>
-            <h1 className="display mt-2 text-3xl text-ink-900">Trang này không có trong sổ</h1>
-            <p className="mt-2 text-sm text-stone-500">Đường dẫn sai hoặc đã đổi. Dùng ô tra cứu ở trên để tìm theo mã.</p>
+            <h1 className="text-title font-semibold">Không tìm thấy trang này</h1>
+            <p className="mx-auto mt-2 max-w-[48ch] text-fg-2">Đường dẫn sai hoặc đã đổi. Tìm theo số điện thoại hoặc mã ở ô tra cứu phía trên.</p>
             <Link className="btn btn-primary mt-6" to="/">Về bảng điều khiển</Link>
           </div>
         ),
@@ -63,6 +63,8 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+applyStoredTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
