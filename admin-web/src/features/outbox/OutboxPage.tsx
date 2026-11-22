@@ -61,9 +61,9 @@ export function OutboxPage() {
               className={`rounded-sm border bg-surface p-4 text-left transition-colors hover:border-line-strong ${
                 status === st ? 'border-line-strong ring-1 ring-line-strong' : alarm ? 'border-danger/50' : 'border-line'}`}>
               <div className="flex items-center justify-between"><Badge value={st} text={STATUS_TEXT[st]} /><span className="text-small text-fg-3">{status === st ? 'đang xem' : ''}</span></div>
-              <p className={`figures mt-3 text-2xl font-semibold ${alarm ? 'text-danger' : 'text-fg'}`}>{summary.data ? n.toLocaleString('vi-VN') : '…'}</p>
+              <p className={`figures mt-3 text-figure font-semibold ${alarm ? 'text-danger' : 'text-fg'}`}>{summary.data ? n.toLocaleString('vi-VN') : '…'}</p>
               <p className="mt-1 text-small text-fg-3">
-                {DESTINATIONS.map(d => `${label(d)} ${(summary.data?.[st]?.[d] ?? 0).toLocaleString('vi-VN')}`).join(' · ')}
+                {DESTINATIONS.map(d => `${label(d)} ${(summary.data?.[st]?.[d] ?? 0).toLocaleString('vi-VN')}`).join(', ')}
               </p>
             </button>
           )

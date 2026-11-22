@@ -145,7 +145,7 @@ export function UserDetailPage() {
                     <TxType type={t.type} compact />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-body font-medium text-fg">{t.description || label(t.type)}</span>
-                      <span className="block text-small text-fg-3">{formatDateTime(t.createdAt)} · {label(t.status)}</span>
+                      <span className="figures block text-small text-fg-3">{formatDateTime(t.createdAt)}, {label(t.status).toLowerCase()}</span>
                     </span>
                     <span className={`figures text-body font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</span>
                     <IconArrowRight className="size-4 text-fg-3" />

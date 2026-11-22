@@ -54,17 +54,17 @@ export function RulesPage() {
                 {shownFees.map(r => (
                   <tr key={r.id} className={r.active ? '' : 'opacity-60'}>
                     <td className="font-medium text-fg">{label(r.transactionType)}</td>
-                    <td className="whitespace-nowrap tabular-nums">{formatMoney(r.minAmount)} → {r.maxAmount ? formatMoney(r.maxAmount) : '∞'}</td>
+                    <td className="whitespace-nowrap figures">{formatMoney(r.minAmount)} – {r.maxAmount ? formatMoney(r.maxAmount) : 'không giới hạn'}</td>
                     <td className="whitespace-nowrap">
                       <span className="text-small text-fg-3">{label(r.feeType)}</span>
-                      <span className="block font-medium tabular-nums text-fg">
+                      <span className="block font-medium figures text-fg">
                         {r.feeType !== 'PERCENT' && formatMoney(r.flatAmount)}
                         {r.feeType === 'FLAT_PLUS_PERCENT' && ' + '}
                         {r.feeType !== 'FLAT' && formatRate(r.percentRate)}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">{formatMoney(r.minFee)} / {r.maxFee ? formatMoney(r.maxFee) : '∞'}</td>
-                    <td className="whitespace-nowrap text-small text-fg-3">{formatDateTime(r.effectiveFrom)}<br />→ {r.effectiveTo ? formatDateTime(r.effectiveTo) : 'không hạn'}</td>
+                    <td className="whitespace-nowrap figures">{formatMoney(r.minFee)} / {r.maxFee ? formatMoney(r.maxFee) : '∞'}</td>
+                    <td className="whitespace-nowrap text-small text-fg-3">Từ {formatDateTime(r.effectiveFrom)}<br />{r.effectiveTo ? `đến ${formatDateTime(r.effectiveTo)}` : 'không hạn'}</td>
                     <td><Badge value={r.active ? 'ON' : 'OFF'} /></td>
                     <td className="text-right"><button className="btn btn-sm" onClick={() => setEditFee({ rule: r, key: newIdempotencyKey() })}><IconEdit />Sửa</button></td>
                   </tr>

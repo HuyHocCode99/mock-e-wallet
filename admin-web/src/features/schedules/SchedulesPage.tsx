@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { IconSearch, IconX } from '../../components/icons'
+import { IconArrowRight, IconSearch, IconX } from '../../components/icons'
 import { Badge, Card, ConfirmDialog, EmptyRow, ErrorBox, Field, FilterBar, PageHeader, Pagination, ReasonField, TableSkeleton } from '../../components/ui'
 import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
@@ -63,13 +63,13 @@ export function SchedulesPage() {
           <>
             <div className="table-wrap">
               <table className="table table-hover">
-                <thead><tr><th>Chủ lệnh → người nhận</th><th className="num">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th className="text-right">Thao tác</th></tr></thead>
+                <thead><tr><th>Chủ lệnh, người nhận</th><th className="num">Số tiền</th><th>Lịch</th><th>Lần chạy kế</th><th>Đã chạy</th><th>Trạng thái</th><th className="text-right">Thao tác</th></tr></thead>
                 <tbody>
                   {schedules.data.items.map(s => (
                     <tr key={s.id}>
                       <td className="whitespace-nowrap">
                         <Link className="link" to={`/users/${s.userId}`}>{s.ownerPhone ?? s.userId.slice(0, 8)}</Link>
-                        <span className="mx-1.5 text-fg-3">→</span><span className="text-fg-2">{s.receiverPhone ?? '—'}</span>
+                        <IconArrowRight className="mx-1.5 inline size-3.5 text-fg-3" /><span className="sr-only">chuyển cho</span><span className="figures text-fg-2">{s.receiverPhone ?? '—'}</span>
                       </td>
                       <td className="num font-semibold text-fg">{formatMoney(s.amount, s.currency)}</td>
                       <td>

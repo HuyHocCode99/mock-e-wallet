@@ -84,10 +84,10 @@ export function WalletDetailPage() {
                     const out = t.sourceWalletId === w.walletId
                     return (
                       <tr key={t.transactionId}>
-                        <td className="whitespace-nowrap text-small text-fg-3"><Link className="link font-normal" to={`/transactions/${t.transactionId}`}>{formatDateTime(t.createdAt)}</Link></td>
+                        <td className="figures whitespace-nowrap text-small text-fg-3"><Link className="link font-normal" to={`/transactions/${t.transactionId}`}>{formatDateTime(t.createdAt)}</Link></td>
                         <td><TxType type={t.type} /></td>
-                        <td className={`text-small font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? 'Ra · Nợ' : 'Vào · Có'}</td>
-                        <td className={`num font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</td>
+                        <td className={`text-label font-medium ${out ? 'text-debit' : 'text-credit'}`}>{out ? 'Nợ, tiền ra' : 'Có, tiền vào'}</td>
+                        <td className="num font-semibold">{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</td>
                         <td><Badge value={t.status} /></td>
                       </tr>
                     )
