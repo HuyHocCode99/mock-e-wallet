@@ -59,15 +59,15 @@ export function UserDetailPage() {
   }
 
   const dialog = !action ? null : {
-    lock: { title: 'Khóa tài khoản', confirm: 'Khóa', danger: true, icon: <IconLock />,
-      body: <p>Khóa <b>{u.phone}</b> ({u.fullName})? Mọi refresh token bị thu hồi ngay; mọi thao tác ghi bị từ chối. Access token cũ chỉ còn xem được tối đa 15 phút.</p> },
-    unlock: { title: 'Mở khóa tài khoản', confirm: 'Mở khóa', danger: false, icon: <IconUnlock />,
-      body: <p>Cho phép <b>{u.phone}</b> ({u.fullName}) đăng nhập và giao dịch trở lại?</p> },
-    freeze: { title: 'Đóng băng ví', confirm: 'Đóng băng', danger: true, icon: <IconSnowflake />,
-      body: <p>Ví đóng băng không gửi và không nhận tiền được. Admin vẫn có thể hoàn tiền ra khỏi ví này.</p> },
-    unfreeze: { title: 'Mở đóng băng ví', confirm: 'Mở đóng băng', danger: false, icon: <IconUnlock />,
-      body: <p>Cho phép ví giao dịch trở lại?</p> },
-    role: { title: 'Đổi vai trò', confirm: 'Đổi vai trò', danger: false, icon: <IconSwap />,
+    lock: { title: 'Khóa tài khoản này?', confirm: 'Khóa tài khoản', danger: true, icon: <IconLock />,
+      body: <p className="text-fg"><b>{u.fullName}</b> (<span className="figures">{u.phone}</span>) bị đăng xuất khỏi mọi thiết bị và mọi thao tác chuyển tiền bị từ chối ngay. Phiên đang mở chỉ còn xem được tối đa 15 phút. Mở khóa lại được bất cứ lúc nào.</p> },
+    unlock: { title: 'Mở khóa tài khoản này?', confirm: 'Mở khóa tài khoản', danger: false, icon: <IconUnlock />,
+      body: <p className="text-fg"><b>{u.fullName}</b> (<span className="figures">{u.phone}</span>) sẽ đăng nhập và giao dịch lại được.</p> },
+    freeze: { title: 'Đóng băng ví này?', confirm: 'Đóng băng ví', danger: true, icon: <IconSnowflake />,
+      body: <p className="text-fg">Ví sẽ không gửi và không nhận tiền được cho tới khi mở đóng băng. Quản trị viên vẫn hoàn tiền ra khỏi ví này được.</p> },
+    unfreeze: { title: 'Mở đóng băng ví này?', confirm: 'Mở đóng băng ví', danger: false, icon: <IconUnlock />,
+      body: <p className="text-fg">Ví sẽ gửi và nhận tiền lại được.</p> },
+    role: { title: 'Đổi vai trò người dùng?', confirm: 'Đổi vai trò', danger: false, icon: <IconSwap />,
       body: action.kind === 'role' && (action.to === 'MERCHANT'
         ? <p>Cấp vai trò <b>Merchant</b> cho {u.fullName}: người này được đăng ký webhook để nhận sự kiện giao dịch có chữ ký.</p>
         : <p>Đưa {u.fullName} về <b>Người dùng</b>: endpoint webhook vẫn còn nhưng không nhận sự kiện mới; sự kiện đang xếp hàng bị bỏ.</p>) },
@@ -78,7 +78,7 @@ export function UserDetailPage() {
       <PageHeader
         back={{ to: '/users', label: 'Danh sách người dùng' }}
         title={<span className="flex flex-wrap items-center gap-3"><Avatar name={u.fullName} size="lg" />{u.fullName}<Badge value={u.status} /></span>}
-        description={<span>{u.phone}</span>}
+        description={<span className="figures">{u.phone}</span>}
         actions={!isAdmin && u.userId !== me && <>
           {u.status === 'ACTIVE' && <button className="btn btn-danger-outline" onClick={() => open({ kind: 'lock', key: newIdempotencyKey() })}><IconLock />Khóa tài khoản</button>}
           {u.status === 'LOCKED' && <button className="btn" onClick={() => open({ kind: 'unlock', key: newIdempotencyKey() })}><IconUnlock />Mở khóa</button>}

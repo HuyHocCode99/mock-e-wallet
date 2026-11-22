@@ -38,7 +38,7 @@ export function WalletDetailPage() {
     <div className="space-y-6">
       <PageHeader
         back={w.userId ? { to: `/users/${w.userId}`, label: 'Chủ ví' } : { to: '/', label: 'Bảng điều khiển' }}
-        title={<span className="flex flex-wrap items-center gap-3">{system ? w.systemCode : <>Ví <span className="text-2xl">{id.slice(0, 8)}</span></>}<Badge value={w.status} /></span>}
+        title={<span className="flex flex-wrap items-center gap-3">{system ? w.systemCode : <>Ví <span className="figures">{id.slice(0, 8)}</span></>}<Badge value={w.status} /></span>}
         description={system ? SYSTEM_HELP[w.systemCode ?? ''] : 'Số dư chỉ thay đổi qua bút toán: giao dịch của người dùng hoặc hoàn tiền của admin.'}
         actions={!system && <>
           {w.status === 'ACTIVE' && <button className="btn btn-danger-outline" onClick={() => open('freeze')}><IconSnowflake />Đóng băng ví</button>}
@@ -103,16 +103,16 @@ export function WalletDetailPage() {
 
       <ConfirmDialog
         open={pending !== null}
-        title={pending?.action === 'freeze' ? 'Đóng băng ví' : 'Mở đóng băng ví'}
-        confirmLabel={pending?.action === 'freeze' ? 'Đóng băng' : 'Mở đóng băng'}
+        title={pending?.action === 'freeze' ? 'Đóng băng ví này?' : 'Mở đóng băng ví này?'}
+        confirmLabel={pending?.action === 'freeze' ? 'Đóng băng ví' : 'Mở đóng băng ví'}
         danger={pending?.action === 'freeze'} icon={pending?.action === 'freeze' ? <IconSnowflake /> : <IconUnlock />}
         pending={setStatus.isPending} error={setStatus.error} onCancel={() => setPending(null)}
         onConfirm={() => pending && setStatus.mutate(
           { walletId: w.walletId, action: pending.action, reason, idempotencyKey: pending.key },
           { onSuccess: () => { toast('success', pending.action === 'freeze' ? 'Đã đóng băng ví' : 'Đã mở đóng băng ví'); setPending(null) } })}>
         {pending?.action === 'freeze'
-          ? <p>Ví đóng băng sẽ không gửi và không nhận tiền được. Admin vẫn có thể hoàn tiền ra khỏi ví này.</p>
-          : <p>Cho phép ví giao dịch trở lại?</p>}
+          ? <p className="text-fg">Ví sẽ không gửi và không nhận tiền được cho tới khi mở đóng băng. Quản trị viên vẫn hoàn tiền ra khỏi ví này được.</p>
+          : <p className="text-fg">Ví sẽ gửi và nhận tiền lại được.</p>}
         <ReasonField value={reason} onChange={setReason} locked={setStatus.isPending || setStatus.isError} />
       </ConfirmDialog>
     </div>

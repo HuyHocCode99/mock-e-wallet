@@ -37,12 +37,12 @@ export function UsersPage() {
 
   return (
     <div>
-      <PageHeader title="Người dùng" description="Tìm theo số điện thoại (tiền tố), mở hồ sơ để xem ví, đổi vai trò, đóng băng ví. Tài khoản ADMIN không khóa được qua API." />
+      <PageHeader title="Người dùng" description="Tìm theo đầu số điện thoại. Mở hồ sơ để xem ví, đổi vai trò hoặc đóng băng ví. Tài khoản quản trị không khóa được qua API." />
       <FilterBar onSubmit={search}>
         <Field label="Số điện thoại (tiền tố)" htmlFor="q-phone" className="w-full sm:w-64">
           <div className="relative">
             <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-3" />
-            <input id="q-phone" className="input pl-8" value={phone} onChange={e => setPhone(e.target.value)} placeholder="09…" />
+            <input id="q-phone" className="input pl-8" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Ví dụ 0912" />
           </div>
         </Field>
         <Field label="Trạng thái" htmlFor="q-status">
@@ -59,7 +59,7 @@ export function UsersPage() {
           <>
             <div className="table-wrap">
               <table className="table table-hover">
-                <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th className="text-right">Thao tác</th></tr></thead>
+                <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái</th><th className="hidden md:table-cell">Ngày tạo</th><th className="text-right">Thao tác</th></tr></thead>
                 <tbody>
                   {users.data.items.map(u => (
                     <tr key={u.userId}>
@@ -68,21 +68,21 @@ export function UsersPage() {
                           <Avatar name={u.fullName} />
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-fg group-hover:text-accent">{u.fullName}</span>
-                            <span className="block text-small text-fg-3">{u.phone}</span>
+                            <span className="figures block text-small text-fg-3">{u.phone}</span>
                           </span>
                         </Link>
                       </td>
                       <td><Badge value={u.role} /></td>
                       <td><Badge value={u.status} /></td>
-                      <td className="whitespace-nowrap text-fg-3">{formatDateTime(u.createdAt)}</td>
+                      <td className="figures hidden whitespace-nowrap text-fg-2 md:table-cell">{formatDateTime(u.createdAt)}</td>
                       <td className="text-right">
                         {u.status === 'ACTIVE' && u.userId !== me && u.role !== 'ADMIN' &&
-                          <button className="btn btn-sm" onClick={() => open(u, 'lock')}><IconLock />Khóa</button>}
-                        {u.status === 'LOCKED' && <button className="btn btn-sm" onClick={() => open(u, 'unlock')}><IconUnlock />Mở khóa</button>}
+                          <button className="btn btn-sm btn-danger-outline" onClick={() => open(u, 'lock')} aria-label={`Khóa tài khoản ${u.phone}`}><IconLock />Khóa</button>}
+                        {u.status === 'LOCKED' && <button className="btn btn-sm" onClick={() => open(u, 'unlock')} aria-label={`Mở khóa tài khoản ${u.phone}`}><IconUnlock />Mở khóa</button>}
                       </td>
                     </tr>
                   ))}
-                  {users.data.items.length === 0 && <EmptyRow colSpan={5} title="Không có người dùng phù hợp" hint="Thử bỏ bớt điều kiện lọc." />}
+                  {users.data.items.length === 0 && <EmptyRow colSpan={5} title="Không có người dùng khớp bộ lọc" hint="Kiểm tra lại đầu số hoặc chọn trạng thái Tất cả rồi tìm lại." />}
                 </tbody>
               </table>
             </div>
@@ -94,8 +94,8 @@ export function UsersPage() {
 
       <ConfirmDialog
         open={pending !== null}
-        title={pending?.action === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-        confirmLabel={pending?.action === 'lock' ? 'Khóa' : 'Mở khóa'}
+        title={pending?.action === 'lock' ? 'Khóa tài khoản này?' : 'Mở khóa tài khoản này?'}
+        confirmLabel={pending?.action === 'lock' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
         danger={pending?.action === 'lock'}
         pending={setUserStatus.isPending}
         error={setUserStatus.error}
@@ -104,8 +104,8 @@ export function UsersPage() {
           { userId: pending.user.userId, action: pending.action, reason, idempotencyKey: pending.key },
           { onSuccess: () => { toast('success', pending.action === 'lock' ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản', pending.user.phone); setPending(null) } })}>
         {pending && (pending.action === 'lock'
-          ? <p>Khóa <b>{pending.user.phone}</b> ({pending.user.fullName})? Người này không đăng nhập được nữa; mọi giao dịch ghi bị từ chối ngay (token cũ chỉ còn xem được tối đa 15 phút).</p>
-          : <p>Mở khóa <b>{pending.user.phone}</b> ({pending.user.fullName})?</p>)}
+          ? <p className="text-fg"><b>{pending.user.fullName}</b> (<span className="figures">{pending.user.phone}</span>) sẽ không đăng nhập được nữa và mọi thao tác chuyển tiền bị từ chối ngay. Phiên đang mở chỉ còn xem được tối đa 15 phút. Mở khóa lại được bất cứ lúc nào.</p>
+          : <p className="text-fg"><b>{pending.user.fullName}</b> (<span className="figures">{pending.user.phone}</span>) sẽ đăng nhập và giao dịch lại được.</p>)}
         <ReasonField value={reason} onChange={setReason} locked={setUserStatus.isPending || setUserStatus.isError} />
       </ConfirmDialog>
     </div>
