@@ -104,6 +104,11 @@
   --animate-pop: pop 160ms var(--ease-out);
   --animate-toast: toast 180ms var(--ease-out);
   --animate-breathe: breathe 1.6s ease-in-out infinite;
+  /* The dashboard's one entry sequence: the balance arms grow from the fulcrum, then the verdict appears. */
+  --animate-arm: arm 650ms var(--ease-settle) both;
+  --animate-verdict: verdict 260ms var(--ease-out) 480ms both;
+  @keyframes arm { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes verdict { from { opacity: 0; } to { opacity: 1; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
   @keyframes toast { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -156,6 +161,11 @@
   /* The bookkeeper's rules under a total: single rule above the sum, double rule below the grand total. */
   .rule-sum { @apply border-t border-line-strong pt-2; }
   .rule-total { border-bottom: 3px double var(--line-strong); @apply pb-1.5; }
+
+  /* The missing part of an unbalanced arm. */
+  .hatch-gap {
+    background: repeating-linear-gradient(-45deg, var(--danger) 0 2px, transparent 2px 5px);
+  }
 
   /* Buttons. Destructive actions on a page are outlined; the filled danger button only lives in the
      confirmation dialog, next to the words that explain the consequence. */

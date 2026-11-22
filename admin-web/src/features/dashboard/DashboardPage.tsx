@@ -1,10 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import {
-  IconArrowRight, IconCheckCircle, IconCoins, IconQueue, IconShieldCheck, IconSnowflake, IconLock, IconUsers, IconWallet, IconXCircle,
-} from '../../components/icons'
-import { Badge, Card, EmptyRow, ErrorBox, PageHeader, Segmented, Skeleton, TxType } from '../../components/ui'
+import { BalanceScale } from '../../components/BalanceScale'
+import { IconCheckCircle, IconQueue, IconXCircle } from '../../components/icons'
+import { Badge, Card, EmptyRow, ErrorBox, PageHeader, Segmented, Skeleton, StatStrip, TxType } from '../../components/ui'
 import { api } from '../../lib/apiClient'
 import { formatDateTime, label } from '../../lib/format'
 import { compareMoney, formatMoney, sumMoney } from '../../lib/money'
@@ -34,25 +33,6 @@ function fillDays(stats: AdminStats): AdminStats['daily'] {
 
 const dmy = (iso: string) => iso.split('-').reverse().join('/')
 
-// Temporary until the dashboard is rebuilt in the next commit.
-function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string; to?: string }) {
-  return <section className="rounded-md border border-line bg-surface p-5"><p className="text-label text-fg-2">{label}</p><p className="figures mt-2 text-figure font-semibold">{value}</p>{hint && <div className="mt-1 text-small text-fg-3">{hint}</div>}</section>
-}
-
-/** One line of the health panel: icon, what, value, optional link to act on it. */
-function HealthRow({ ok, icon, title, value, to }: { ok: boolean; icon: ReactNode; title: string; value: ReactNode; to?: string }) {
-  const body = (
-    <>
-      <span className={`grid size-8 shrink-0 place-items-center rounded-lg [&>svg]:size-4 ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{icon}</span>
-      <span className="min-w-0 flex-1 text-sm text-stone-700">{title}</span>
-      <span className={`figures text-sm font-semibold ${ok ? 'text-ink-900' : 'text-rose-700'}`}>{value}</span>
-      {to && <IconArrowRight className="size-4 text-stone-400" />}
-    </>
-  )
-  const cls = 'flex items-center gap-3 py-2.5'
-  return <li>{to ? <Link to={to} className={`${cls} -mx-2 rounded-lg px-2 hover:bg-stone-50`}>{body}</Link> : <div className={cls}>{body}</div>}</li>
-}
-
 export function DashboardPage() {
   const [preset, setPreset] = useState<(typeof PRESETS)[number] | ''>('7')
   const [custom, setCustom] = useState({ from: vnDate(-6), to: vnDate() })
@@ -67,20 +47,28 @@ export function DashboardPage() {
   const s = stats.data
   const refetching = stats.isFetching && stats.isPlaceholderData // keep the frame, dim it
 
-  const balanced = s ? compareMoney(s.wallets.sumOfAllWallets, '0') === 0 : true
+  const walletsZero = s ? compareMoney(s.wallets.sumOfAllWallets, '0') === 0 : true
+  const ledgerBalanced = s ? compareMoney(s.ledger.totalDebit, s.ledger.totalCredit) === 0 : true
   const completed = s?.transactions.filter(t => t.status === 'COMPLETED') ?? []
   const completedCount = completed.reduce((n, t) => n + t.count, 0)
   const failedEvents = countOf(outbox.data, 'FAILED')
   const waitingEvents = countOf(outbox.data, 'PENDING') + countOf(outbox.data, 'PROCESSING')
   const locked = s?.users.byStatus.LOCKED ?? 0
 
+  const todo: { ok: boolean; icon: ReactNode; text: ReactNode; to: string; action: string }[] = s ? [
+    { ok: ledgerBalanced, icon: <IconXCircle />, text: 'Tổng Nợ khác tổng Có', to: '/reconciliation', action: 'Đối soát' },
+    { ok: walletsZero, icon: <IconXCircle />, text: <>Tổng mọi ví là <span className="figures">{formatMoney(s.wallets.sumOfAllWallets)}</span>, phải bằng 0</>, to: '/reconciliation', action: 'Đối soát' },
+    { ok: failedEvents === 0, icon: <IconQueue />, text: <><span className="figures">{failedEvents.toLocaleString('vi-VN')}</span> sự kiện gửi lỗi, thông báo chưa tới người dùng</>, to: '/outbox?status=FAILED', action: 'Xem' },
+  ] : []
+  const open = todo.filter(t => !t.ok)
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         title="Bảng điều khiển"
         description={s
-          ? <>Ảnh chụp số liệu lúc <b className="font-medium text-stone-800">{formatDateTime(s.snapshotAt)}</b> · từ {dmy(s.fromDate)} đến {dmy(s.toDate)} · mọi con số đọc trong một snapshot REPEATABLE READ nên luôn khớp nhau.</>
-          : 'Số liệu đọc trong một snapshot REPEATABLE READ.'}
+          ? <>Số liệu lúc <span className="figures text-fg">{formatDateTime(s.snapshotAt)}</span>, giao dịch từ {dmy(s.fromDate)} đến {dmy(s.toDate)}. Mọi con số đọc trong cùng một thời điểm nên luôn khớp nhau.</>
+          : 'Mọi con số đọc trong cùng một thời điểm nên luôn khớp nhau.'}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <Segmented ariaLabel="Khoảng thời gian" value={preset}
@@ -100,68 +88,61 @@ export function DashboardPage() {
 
       <ErrorBox error={stats.error} />
 
-      <div className={`space-y-6 transition-opacity ${refetching ? 'opacity-60' : ''}`}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {!s ? Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="rounded-xl border border-stone-200 bg-white p-5 shadow-card"><Skeleton className="h-3 w-24" /><Skeleton className="mt-4 h-7 w-32" /></div>
-          )) : (
-            <>
-              <StatCard label="Người dùng" value={s.users.total.toLocaleString('vi-VN')} icon={<IconUsers />} to="/users"
-                hint={Object.entries(s.users.byStatus).map(([k, v]) => `${label(k)} ${v.toLocaleString('vi-VN')}`).join(' · ')} />
-              <StatCard label="Ví người dùng" value={s.wallets.userWallets.toLocaleString('vi-VN')} icon={<IconWallet />} tone="sky"
-                hint={s.wallets.frozenWallets > 0 ? `${s.wallets.frozenWallets} ví đang đóng băng` : 'Không có ví đóng băng'} />
-              <StatCard label="Tiền của người dùng" value={formatMoney(s.wallets.totalUserBalance)} icon={<IconCoins />} tone="brass"
-                hint={`Phí đã thu: ${formatMoney(s.wallets.systemFeeBalance)}`} />
-              <StatCard label="Sổ cái" tone={balanced ? 'green' : 'red'} to="/reconciliation"
-                icon={balanced ? <IconShieldCheck /> : <IconXCircle />}
-                value={balanced ? 'Cân bằng' : 'Đang lệch'}
-                hint={<>Tổng mọi ví = {formatMoney(s.wallets.sumOfAllWallets)}{!balanced && ' · bấm để đối soát'}</>} />
-            </>
-          )}
-        </div>
+      {s ? (
+        <BalanceScale settle debit={s.ledger.totalDebit} credit={s.ledger.totalCredit}
+          action={<Link to="/reconciliation" className={ledgerBalanced ? 'btn btn-sm' : 'btn btn-sm btn-primary'}>Mở đối soát</Link>}
+          aside={
+            <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-3">
+              <div><dt className="text-label text-fg-2">Tiền người dùng đang giữ</dt><dd className="figures font-medium">{formatMoney(s.wallets.totalUserBalance)}</dd></div>
+              <div><dt className="text-label text-fg-2">Phí đã thu</dt><dd className="figures font-medium">{formatMoney(s.wallets.systemFeeBalance)}</dd></div>
+              <div>
+                <dt className="text-label text-fg-2" title="SYSTEM_CASH: đối ứng của mọi lần nạp và rút">Quỹ tiền mặt hệ thống</dt>
+                <dd className="figures font-medium">{formatMoney(s.wallets.systemCashBalance)}</dd>
+              </div>
+            </dl>
+          } />
+      ) : (
+        <div className="rounded-md border border-line bg-surface p-5"><Skeleton className="h-4 w-40" /><Skeleton className="mt-6 h-24 w-full" /></div>
+      )}
 
-        <div className="grid items-start gap-6 xl:grid-cols-3">
+      <div className="space-y-6">
+        {s ? (
+          <StatStrip items={[
+            { label: 'Người dùng', value: s.users.total.toLocaleString('vi-VN'), to: '/users' },
+            { label: 'Ví người dùng', value: s.wallets.userWallets.toLocaleString('vi-VN') },
+            { label: 'Ví đóng băng', value: s.wallets.frozenWallets.toLocaleString('vi-VN') },
+            { label: 'Tài khoản đang khóa', value: locked.toLocaleString('vi-VN'), to: '/users?status=LOCKED' },
+            { label: 'Giao dịch hoàn tất', value: completedCount.toLocaleString('vi-VN'), hint: 'trong khoảng đã chọn', to: '/transactions?status=COMPLETED' },
+            { label: 'Sự kiện chờ gửi', value: outbox.data ? waitingEvents.toLocaleString('vi-VN') : '…', to: '/outbox?status=PENDING' },
+          ]} />
+        ) : <Skeleton className="h-20 w-full rounded-md" />}
+
+        <div className={`grid items-start gap-6 xl:grid-cols-3 ${refetching ? 'opacity-70' : ''}`}>
           <Card title="Giá trị giao dịch hoàn tất theo ngày" className="xl:col-span-2"
-            description={s ? <>{completedCount.toLocaleString('vi-VN')} giao dịch hoàn tất · tổng {formatMoney(sumMoney(s.daily.map(d => d.completedVolume)))}</> : ' '}>
+            description={s ? <>Tổng <span className="figures">{formatMoney(sumMoney(s.daily.map(d => d.completedVolume)))}</span> trong khoảng đã chọn</> : ' '}>
             {s ? <DailyBarChart daily={fillDays(s)} /> : <Skeleton className="h-60 w-full" />}
           </Card>
 
-          <Card title="Sức khỏe hệ thống" description="Những gì cần người xử lý hiện ở màu đỏ.">
-            {s ? (
-              <>
-                <ul className="divide-y divide-stone-100">
-                  <HealthRow ok={balanced} icon={balanced ? <IconCheckCircle /> : <IconXCircle />} title="Tổng mọi ví bằng 0"
-                    value={balanced ? 'Đạt' : formatMoney(s.wallets.sumOfAllWallets)} to="/reconciliation" />
-                  <HealthRow ok={failedEvents === 0} icon={<IconQueue />} title="Sự kiện gửi lỗi (outbox)"
-                    value={outbox.data ? failedEvents.toLocaleString('vi-VN') : '…'} to="/outbox" />
-                  <HealthRow ok icon={<IconQueue />} title="Sự kiện đang chờ gửi"
-                    value={outbox.data ? waitingEvents.toLocaleString('vi-VN') : '…'} to="/outbox?status=PENDING" />
-                  <HealthRow ok={s.wallets.frozenWallets === 0} icon={<IconSnowflake />} title="Ví đang đóng băng"
-                    value={s.wallets.frozenWallets.toLocaleString('vi-VN')} />
-                  <HealthRow ok={locked === 0} icon={<IconLock />} title="Tài khoản đang khóa"
-                    value={locked.toLocaleString('vi-VN')} to="/users?status=LOCKED" />
+          <Card title="Cần xử lý">
+            {!s ? <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
+              : open.length === 0 ? (
+                <p className="flex items-start gap-2 text-fg-2"><IconCheckCircle className="mt-px size-5 shrink-0 text-ok" />Không có việc cần xử lý. Sổ cái cân bằng và mọi sự kiện đã gửi.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {open.map(t => (
+                    <li key={t.to + t.action + String(t.text)} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-danger-soft text-danger [&>svg]:size-4">{t.icon}</span>
+                      <span className="min-w-0 flex-1 text-fg">{t.text}</span>
+                      <Link to={t.to} className="btn btn-sm">{t.action}</Link>
+                    </li>
+                  ))}
                 </ul>
-                <div className="mt-4 rounded-xl bg-ink-950 p-4 text-white">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Ví hệ thống · đối ứng kế toán kép</p>
-                  <dl className="mt-3 space-y-2 text-sm">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <dt className="font-mono text-xs text-white/60">SYSTEM_CASH</dt>
-                      <dd className="figures whitespace-nowrap font-semibold">{formatMoney(s.wallets.systemCashBalance)}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <dt className="font-mono text-xs text-white/60">SYSTEM_FEE</dt>
-                      <dd className="figures whitespace-nowrap font-semibold text-brass-300">{formatMoney(s.wallets.systemFeeBalance)}</dd>
-                    </div>
-                  </dl>
-                  <p className="mt-3 text-xs leading-relaxed text-white/55">SYSTEM_CASH âm là bình thường: trị tuyệt đối bằng tổng tiền đã nạp ròng vào hệ thống.</p>
-                </div>
-              </>
-            ) : <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-24" /></div>}
+              )}
           </Card>
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-3">
-          <Card title="Giao dịch theo loại và trạng thái" description="Trong khoảng thời gian đã chọn." className="xl:col-span-2" flush>
+          <Card title="Giao dịch theo loại và trạng thái" description="Trong khoảng thời gian đã chọn" className="xl:col-span-2" flush>
             <div className="table-wrap">
               <table className="table">
                 <thead><tr><th>Loại</th><th>Trạng thái</th><th className="num">Số lượng</th><th className="num">Tổng tiền</th></tr></thead>
@@ -171,33 +152,33 @@ export function DashboardPage() {
                       <td><TxType type={t.type} /></td>
                       <td><Badge value={t.status} /></td>
                       <td className="num">{t.count.toLocaleString('vi-VN')}</td>
-                      <td className="num font-medium text-ink-900">{formatMoney(t.amount)}</td>
+                      <td className="num font-medium">{formatMoney(t.amount)}</td>
                     </tr>
                   ))}
-                  {s && s.transactions.length === 0 && <EmptyRow colSpan={4} title="Không có giao dịch trong khoảng này" />}
+                  {s && s.transactions.length === 0 && <EmptyRow colSpan={4} title="Không có giao dịch trong khoảng này" hint="Chọn khoảng thời gian dài hơn ở góc trên." />}
                 </tbody>
               </table>
               {!s && <div className="space-y-3 p-5"><Skeleton /><Skeleton /><Skeleton /></div>}
             </div>
           </Card>
 
-          <Card title="Giao dịch mới nhất" flush actions={<Link className="link text-xs" to="/transactions">Xem tất cả</Link>}>
+          <Card title="Giao dịch mới nhất" flush actions={<Link className="link text-label" to="/transactions">Xem tất cả</Link>}>
             <ErrorBox error={recent.error} />
-            <ul className="divide-y divide-stone-100">
+            <ul className="divide-y divide-line">
               {recent.data?.items.slice(0, 7).map(t => (
                 <li key={t.transactionId}>
-                  <Link to={`/transactions/${t.transactionId}`} className="flex items-center gap-3 px-5 py-3 hover:bg-brass-50/60">
+                  <Link to={`/transactions/${t.transactionId}`} className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-raised/60">
                     <TxType type={t.type} compact />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-stone-800">{t.description || label(t.type)}</span>
-                      <span className="block text-xs text-stone-500">{formatDateTime(t.createdAt)}</span>
+                      <span className="block truncate text-fg">{t.description || label(t.type)}</span>
+                      <span className="figures block text-small text-fg-3">{formatDateTime(t.createdAt)}</span>
                     </span>
-                    <span className="figures text-sm font-semibold text-ink-900">{formatMoney(t.amount, t.currency)}</span>
+                    <span className="figures font-medium">{formatMoney(t.amount, t.currency)}</span>
                   </Link>
                 </li>
               ))}
               {recent.isPending && Array.from({ length: 5 }, (_, i) => <li key={i} className="px-5 py-3.5"><Skeleton /></li>)}
-              {recent.data?.items.length === 0 && <li className="px-5 py-10 text-center text-sm text-stone-500">Chưa có giao dịch nào.</li>}
+              {recent.data?.items.length === 0 && <li className="px-5 py-10 text-center text-fg-2">Chưa có giao dịch nào.</li>}
             </ul>
           </Card>
         </div>

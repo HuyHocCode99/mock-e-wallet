@@ -21,8 +21,9 @@ function useWidth<T extends HTMLElement>() {
 
 const HEIGHT = 240
 const PAD = { top: 24, right: 8, bottom: 28, left: 56 }
-const BAR = '#2f4ac0'        // brand-600, contrast 7.6:1 on the white card (>= 3:1 for marks)
-const BAR_HOVER = '#b8862c'  // brass-500: the hovered mark is picked out in the accent
+// Theme tokens, so the marks follow dark/light: accent is >= 5.7:1 on the panel in both (>= 3:1 for marks).
+const BAR = 'var(--accent)'
+const BAR_HOVER = 'var(--fg)'   // the hovered mark is picked out in the text color
 
 /**
  * One series (completed volume per day): no legend, the card title names it.
@@ -33,7 +34,7 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
 
-  if (daily.length === 0) return <p className="py-10 text-center text-body text-fg-3">Không có giao dịch trong khoảng này.</p>
+  if (daily.length === 0) return <p className="py-10 text-center text-fg-2">Không có giao dịch hoàn tất trong khoảng này. Chọn khoảng thời gian dài hơn ở góc trên.</p>
 
   const max = daily.reduce((m, d) => (compareMoney(d.completedVolume, m) > 0 ? d.completedVolume : m), '0')
   const axis = niceAxis(max)
@@ -64,7 +65,7 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
           <svg width={width} height={HEIGHT} role="img" aria-label="Giá trị giao dịch hoàn tất theo ngày" className="block">
             {axis.ticks.map(t => (
               <g key={t}>
-                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="#e7e5e4" strokeWidth={1} />
+                <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
                 <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-fg-3 text-small tabular-nums">
                   {formatMoneyCompact(t)}
                 </text>
@@ -100,10 +101,10 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
           </svg>
         )}
         {tip && (
-          <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm border border-line bg-surface px-3 py-2 text-small"
+          <div className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm bg-raised px-3 py-2 text-small shadow-overlay"
             style={{ left: Math.min(Math.max(tipX, 80), width - 80) }}>
             <p className="text-body font-semibold tabular-nums text-fg">{formatMoney(tip.completedVolume)}</p>
-            <p className="text-fg-3">{tip.transactionCount.toLocaleString('vi-VN')} giao dịch · {tip.day.split('-').reverse().join('/')}</p>
+            <p className="text-fg-3">Ngày {tip.day.split('-').reverse().join('/')}, {tip.transactionCount.toLocaleString('vi-VN')} giao dịch</p>
           </div>
         )}
       </div>
