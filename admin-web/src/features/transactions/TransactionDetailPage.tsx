@@ -10,13 +10,16 @@ import type { LedgerLineView } from '../../lib/types'
 import { useReverse, useTransaction } from './api'
 
 /** One side of the T-account: every line of that direction, then its total. */
-function Side({ title, lines, currency, total, tone }: {
-  title: string; lines: LedgerLineView[]; currency: string; total: string; tone: 'debit' | 'credit'
+function Side({ title, term, lines, currency, total, tone }: {
+  title: string; term: string; lines: LedgerLineView[]; currency: string; total: string; tone: 'debit' | 'credit'
 }) {
-  const color = tone === 'debit' ? 'text-danger' : 'text-ok'
+  const color = tone === 'debit' ? 'text-debit' : 'text-credit'
   return (
     <div className="flex flex-col">
-      <p className={`border-b-2 border-line-strong pb-2 text-small font-semibold ${color}`}>{title}</p>
+      <p className="flex items-baseline justify-between border-b border-line-strong pb-2">
+        <span className={`font-semibold ${color}`} title={term}>{title}</span>
+        <span className="text-small text-fg-3">{term}</span>
+      </p>
       <ul className="flex-1 divide-y divide-line">
         {lines.map((l, i) => (
           <li key={i} className="flex items-start justify-between gap-3 py-3">
@@ -24,13 +27,13 @@ function Side({ title, lines, currency, total, tone }: {
               <IdChip id={l.walletId} to={`/wallets/${l.walletId}`} />
               <span className="figures block text-small text-fg-3">số dư sau {formatMoney(l.balanceAfter, currency)}</span>
             </span>
-            <span className={`figures text-body font-semibold ${color}`}>{formatMoney(l.amount, currency)}</span>
+            <span className="figures font-semibold">{formatMoney(l.amount, currency)}</span>
           </li>
         ))}
-        {lines.length === 0 && <li className="py-3 text-body text-fg-3">—</li>}
+        {lines.length === 0 && <li className="py-3 text-fg-3">Không có dòng nào</li>}
       </ul>
-      <p className="figures flex justify-between border-t border-line-strong pt-2 text-body font-semibold text-fg">
-        <span>Tổng</span><span>{formatMoney(total, currency)}</span>
+      <p className="rule-sum figures flex justify-between font-semibold">
+        <span>Tổng</span><span className="rule-total">{formatMoney(total, currency)}</span>
       </p>
     </div>
   )
@@ -81,33 +84,33 @@ export function TransactionDetailPage() {
       <PageHeader
         back={{ to: '/transactions', label: 'Danh sách giao dịch' }}
         title={<span className="flex flex-wrap items-center gap-3"><TxType type={t.type} compact /><span className="figures">{formatMoney(t.amount, t.currency)}</span><Badge value={t.status} /></span>}
-        description={<>{label(t.type)}{hasFee && <> · phí {formatMoney(t.feeAmount, t.currency)}</>}{t.description && <> · “{t.description}”</>}</>}
+        description={<>{label(t.type)}{hasFee && <>, phí <span className="figures">{formatMoney(t.feeAmount, t.currency)}</span></>}.{t.description && <> Mô tả: “{t.description}”.</>}</>}
         actions={reversible && <button className="btn btn-danger-outline" onClick={openDialog}><IconUndo />Hoàn tiền…</button>}
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" title="Bút toán kép"
-          description="Tài khoản chữ T: bên Nợ là tiền rời khỏi ví, bên Có là tiền vào ví. Hoàn tiền tạo các dòng ngược chiều; dòng gốc không bao giờ bị sửa hay xóa.">
+          description="Bên Nợ là tiền rời khỏi ví, bên Có là tiền vào ví. Hoàn tiền thêm các dòng ngược chiều; dòng gốc không bao giờ bị sửa hay xóa.">
           <div className="grid grid-cols-2 gap-x-6">
-            <Side title="Nợ · Debit" lines={debits} currency={t.currency} total={debit} tone="debit" />
+            <Side title="Nợ" term="DEBIT" lines={debits} currency={t.currency} total={debit} tone="debit" />
             <div className="border-l border-line-strong pl-6">
-              <Side title="Có · Credit" lines={credits} currency={t.currency} total={credit} tone="credit" />
+              <Side title="Có" term="CREDIT" lines={credits} currency={t.currency} total={credit} tone="credit" />
             </div>
           </div>
-          <p className={`mt-5 flex items-center gap-2 rounded-sm px-3 py-2.5 text-body font-medium ${balanced ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'}`}>
-            {balanced ? <IconCheckCircle className="size-5" /> : <IconXCircle className="size-5" />}
+          <p className={`mt-5 flex items-center gap-2 rounded-sm px-3 py-2.5 ${balanced ? 'bg-raised text-fg-2' : 'bg-danger-soft font-medium text-danger'}`}>
+            {balanced ? <IconCheckCircle className="size-5 text-ok" /> : <IconXCircle className="size-5" />}
             <span className="figures">Tổng Nợ {formatMoney(debit, t.currency)} {balanced ? '=' : '≠'} Tổng Có {formatMoney(credit, t.currency)}</span>
           </p>
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
           <Card title="Diễn biến">
-            <ol className="relative before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-raised">
+            <ol className="relative before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-line">
               <Step done title="Tạo giao dịch" time={t.createdAt} />
               <Step done={t.completedAt !== null} title={t.completedAt ? 'Ghi sổ, hoàn tất' : 'Chưa hoàn tất'} time={t.completedAt} />
               {reversedByTransactionId && (
                 <Step done title="Đã được hoàn tiền">
-                  <Link className="link text-small" to={`/transactions/${reversedByTransactionId}`}>Xem giao dịch hoàn →</Link>
+                  <Link className="link text-small" to={`/transactions/${reversedByTransactionId}`}>Xem giao dịch hoàn</Link>
                 </Step>
               )}
               {t.reversalOfId && (
@@ -137,7 +140,7 @@ export function TransactionDetailPage() {
 
       <ConfirmDialog
         open={dialog !== null}
-        title="Xác nhận hoàn tiền"
+        title="Hoàn tiền giao dịch này?"
         confirmLabel="Hoàn tiền"
         danger icon={<IconUndo />}
         pending={reverse.isPending}
@@ -146,11 +149,15 @@ export function TransactionDetailPage() {
         onCancel={() => setDialog(null)}
         onConfirm={() => dialog && reverse.mutate(
           { transactionId: t.transactionId, reason: reason.trim(), idempotencyKey: dialog.key },
-          { onSuccess: r => { toast('success', 'Đã hoàn tiền', <>Giao dịch đảo <span>{r.reversalTransactionId.slice(0, 8)}</span></>); setDialog(null) } })}>
-        <p className="mb-3">Hoàn <b className="figures">{formatMoney(t.amount, t.currency)}</b>{hasFee && <> (và phí {formatMoney(t.feeAmount, t.currency)})</>} của giao dịch {label(t.type).toLowerCase()} này? Hệ thống ghi {ledger.length} bút toán đảo chiều; thao tác không tự hủy được.</p>
+          { onSuccess: r => { toast('success', `Đã hoàn tiền giao dịch ${t.transactionId.slice(0, 8)}`, <>Giao dịch hoàn có mã <span className="figures">{r.reversalTransactionId.slice(0, 8)}</span>.</>); setDialog(null) } })}>
+        <p className="mb-3 text-fg">
+          Hoàn tiền tạo {ledger.length} bút toán đảo cho <b className="figures">{formatMoney(t.amount, t.currency)}</b>
+          {hasFee && <> và phí <span className="figures">{formatMoney(t.feeAmount, t.currency)}</span></>}. Tiền quay về ví nguồn ngay.
+          {' '}<b>Không thể thu hồi</b>: muốn đảo lại phải tạo một giao dịch mới.
+        </p>
         <label className="field-label" htmlFor="reason">Lý do (bắt buộc, lưu vào giao dịch hoàn và nhật ký)</label>
         <textarea id="reason" className="input" rows={3} maxLength={255} value={reason} onChange={e => setReason(e.target.value)}
-          disabled={reverse.isPending || reverse.isError} placeholder="vd: Khiếu nại #123, chuyển nhầm người nhận" />
+          disabled={reverse.isPending || reverse.isError} placeholder="Ví dụ: khiếu nại #123, chuyển nhầm người nhận" />
         <div className="mt-1 flex justify-between gap-3 text-small text-fg-3">
           <span>{reverse.isError ? 'Đã gửi một lần nên lý do được giữ nguyên khi thử lại.' : ''}</span>
           <span className="figures">{reason.length}/255</span>
