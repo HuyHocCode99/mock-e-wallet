@@ -139,7 +139,7 @@ public class ReconciliationService {
                 """).get(0);
         return new ReconciliationReport(issues.isEmpty(), (String) meta.get("iso"), toInstant(meta.get("snapshot_at")),
                 ((Number) meta.get("wallets")).longValue(), ((Number) meta.get("txs")).longValue(),
-                ((Number) totals.get("entries")).longValue(), List.copyOf(issues));
+                ((Number) totals.get("entries")).longValue(), debit, credit, List.copyOf(issues));
     }
 
     @SuppressWarnings("unchecked")

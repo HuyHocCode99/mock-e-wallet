@@ -275,6 +275,7 @@ class ReversalAndReconciliationTest {
                 report.ledgerEntriesChecked(), report.isolationLevel());
         assertThat(report.issues()).isEmpty();
         assertThat(report.isolationLevel()).isEqualTo("repeatable read");
+        assertThat(report.totalDebit()).isPositive().isEqualByComparingTo(report.totalCredit());
     }
 
     /** Someone edits a balance directly in SQL: reconciliation must point at that wallet. Rolled back. */

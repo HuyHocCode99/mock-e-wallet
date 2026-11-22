@@ -135,6 +135,8 @@ export interface AdminStats {
     systemFeeBalance: Money
     sumOfAllWallets: Money
   }
+  /** Sums over every ledger line in the same snapshot: double entry means they are equal. */
+  ledger: { totalDebit: Money; totalCredit: Money }
   transactions: { type: TransactionType; status: TransactionStatus; count: number; amount: Money }[]
   daily: { day: string; transactionCount: number; completedVolume: Money }[]
 }
@@ -162,6 +164,8 @@ export interface ReconciliationReport {
   walletsChecked: number
   transactionsChecked: number
   ledgerEntriesChecked: number
+  totalDebit: Money
+  totalCredit: Money
   issues: ReconciliationIssue[]
 }
 

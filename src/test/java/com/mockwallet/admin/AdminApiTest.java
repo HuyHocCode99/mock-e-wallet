@@ -292,6 +292,10 @@ class AdminApiTest {
         assertThat(new BigDecimal(d.at("/wallets/sumOfAllWallets").asText())).isEqualByComparingTo("0");
         assertThat(new BigDecimal(d.at("/wallets/systemCashBalance").asText()))
                 .isEqualByComparingTo(userTotal.add(new BigDecimal(d.at("/wallets/systemFeeBalance").asText())).negate());
+        BigDecimal debit = new BigDecimal(d.at("/ledger/totalDebit").asText());
+        assertThat(debit).isPositive().isEqualByComparingTo(new BigDecimal(d.at("/ledger/totalCredit").asText()));
+        assertThat(debit).isEqualByComparingTo((BigDecimal) em.createNativeQuery(
+                "SELECT SUM(amount) FROM ledger_entries WHERE direction = 'DEBIT'").getSingleResult());
         String today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString();
         JsonNode todayRow = null;
         for (JsonNode row : d.get("daily")) if (row.get("day").asText().equals(today)) todayRow = row;
