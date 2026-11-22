@@ -77,11 +77,10 @@ export function UserDetailPage() {
     <div className="space-y-6">
       <PageHeader
         back={{ to: '/users', label: 'Danh sách người dùng' }}
-        eyebrow={label(u.role)}
         title={<span className="flex flex-wrap items-center gap-3"><Avatar name={u.fullName} size="lg" />{u.fullName}<Badge value={u.status} /></span>}
-        description={<span className="font-mono">{u.phone}</span>}
+        description={<span>{u.phone}</span>}
         actions={!isAdmin && u.userId !== me && <>
-          {u.status === 'ACTIVE' && <button className="btn btn-danger" onClick={() => open({ kind: 'lock', key: newIdempotencyKey() })}><IconLock />Khóa tài khoản</button>}
+          {u.status === 'ACTIVE' && <button className="btn btn-danger-outline" onClick={() => open({ kind: 'lock', key: newIdempotencyKey() })}><IconLock />Khóa tài khoản</button>}
           {u.status === 'LOCKED' && <button className="btn" onClick={() => open({ kind: 'unlock', key: newIdempotencyKey() })}><IconUnlock />Mở khóa</button>}
           <button className="btn" onClick={() => open({ kind: 'role', key: newIdempotencyKey(), to: u.role === 'MERCHANT' ? 'USER' : 'MERCHANT' })}>
             <IconSwap />{u.role === 'MERCHANT' ? 'Đưa về Người dùng' : 'Cấp vai trò Merchant'}
@@ -89,27 +88,27 @@ export function UserDetailPage() {
         </>}
       />
       {isAdmin && (
-        <p className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
+        <p className="rounded-sm border border-accent/40 bg-accent-soft p-4 text-body text-fg">
           Tài khoản quản trị: không khóa và không đổi vai trò được qua API. ADMIN chỉ được tạo từ cấu hình khởi động (docs/admin-bootstrap.md).
         </p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-xl bg-ink-950 p-6 text-white shadow-card lg:col-span-2">
+        <section className="rounded-md border border-line bg-surface p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Ví {wallet?.currency ?? 'VND'}</p>
+            <p className="text-small text-fg-3">Ví {wallet?.currency ?? 'VND'}</p>
             {wallet && <Badge value={wallet.status} />}
           </div>
-          {!wallet ? <p className="mt-4 text-sm text-white/60">Tài khoản không có ví.</p> : (
+          {!wallet ? <p className="mt-4 text-body text-fg-2">Tài khoản không có ví.</p> : (
             <>
-              <p className="figures mt-4 text-4xl font-semibold tracking-tight">{formatMoney(wallet.balance, wallet.currency)}</p>
-              <p className="mt-2 text-xs text-white/50">Cập nhật {formatDateTime(wallet.updatedAt)}</p>
+              <p className="figures mt-4 text-figure-xl font-semibold">{formatMoney(wallet.balance, wallet.currency)}</p>
+              <p className="mt-2 text-small text-fg-3">Cập nhật {formatDateTime(wallet.updatedAt)}</p>
               <div className="mt-6 flex flex-wrap gap-2">
-                <Link className="btn btn-sm border-white/15 bg-white/10 text-white hover:border-white/25 hover:bg-white/15 hover:text-white" to={`/wallets/${wallet.walletId}`}><IconWallet />Chi tiết ví</Link>
-                {wallet.status === 'ACTIVE' && <button className="btn btn-sm border-white/15 bg-white/10 text-white hover:border-white/25 hover:bg-white/15 hover:text-white" onClick={() => open({ kind: 'freeze', key: newIdempotencyKey() })}><IconSnowflake />Đóng băng</button>}
-                {wallet.status === 'FROZEN' && <button className="btn btn-sm border-white/15 bg-white/10 text-white hover:border-white/25 hover:bg-white/15 hover:text-white" onClick={() => open({ kind: 'unfreeze', key: newIdempotencyKey() })}><IconUnlock />Mở đóng băng</button>}
+                <Link className="btn btn-sm" to={`/wallets/${wallet.walletId}`}><IconWallet />Chi tiết ví</Link>
+                {wallet.status === 'ACTIVE' && <button className="btn btn-sm" onClick={() => open({ kind: 'freeze', key: newIdempotencyKey() })}><IconSnowflake />Đóng băng</button>}
+                {wallet.status === 'FROZEN' && <button className="btn btn-sm" onClick={() => open({ kind: 'unfreeze', key: newIdempotencyKey() })}><IconUnlock />Mở đóng băng</button>}
               </div>
-              <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-white/55">
+              <p className="mt-5 border-t border-line pt-4 text-small text-fg-2">
                 Không có chức năng sửa số dư: mọi thay đổi phải đi qua bút toán (giao dịch hoặc hoàn tiền).
               </p>
             </>
@@ -119,13 +118,13 @@ export function UserDetailPage() {
         <Card title="Tài khoản" className="lg:col-span-3">
           <DetailList>
             <DetailRow label="Vai trò"><Badge value={u.role} /></DetailRow>
-            <DetailRow label="Email">{u.email ?? <span className="text-stone-400">—</span>}</DetailRow>
-            <DetailRow label="PIN giao dịch">{pinSet ? 'Đã đặt' : <span className="font-medium text-amber-700">Chưa đặt: chưa giao dịch được</span>}</DetailRow>
+            <DetailRow label="Email">{u.email ?? <span className="text-fg-3">—</span>}</DetailRow>
+            <DetailRow label="PIN giao dịch">{pinSet ? 'Đã đặt' : <span className="font-medium text-warn">Chưa đặt: chưa giao dịch được</span>}</DetailRow>
             <DetailRow label="Ngày tạo">{formatDateTime(u.createdAt)}</DetailRow>
             <DetailRow label="User ID"><IdChip id={u.userId} /></DetailRow>
             {wallet && <DetailRow label="Mã ví"><IdChip id={wallet.walletId} to={`/wallets/${wallet.walletId}`} /></DetailRow>}
           </DetailList>
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
             <Link className="btn btn-sm" to={`/schedules?userId=${u.userId}`}><IconCalendar />Lịch chuyển tiền</Link>
             <Link className="btn btn-sm" to={`/rules?userId=${u.userId}`}><IconSliders />Hạn mức riêng</Link>
             <Link className="btn btn-sm" to={`/audit?targetId=${u.userId}`}><IconClipboard />Nhật ký admin</Link>
@@ -137,25 +136,25 @@ export function UserDetailPage() {
         <Card title="Giao dịch gần đây của ví" flush
           actions={<Link className="btn btn-sm" to={`/transactions?walletId=${wallet.walletId}`}><IconTransfer />Tất cả giao dịch</Link>}>
           <ErrorBox error={recent.error} />
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line">
             {recent.data?.items.slice(0, 6).map(t => {
               const out = t.sourceWalletId === wallet.walletId
               return (
                 <li key={t.transactionId}>
-                  <Link to={`/transactions/${t.transactionId}`} className="flex items-center gap-3 px-5 py-3 hover:bg-brass-50/60">
+                  <Link to={`/transactions/${t.transactionId}`} className="flex items-center gap-3 px-5 py-3 hover:bg-raised/60">
                     <TxType type={t.type} compact />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-stone-800">{t.description || label(t.type)}</span>
-                      <span className="block text-xs text-stone-500">{formatDateTime(t.createdAt)} · {label(t.status)}</span>
+                      <span className="block truncate text-body font-medium text-fg">{t.description || label(t.type)}</span>
+                      <span className="block text-small text-fg-3">{formatDateTime(t.createdAt)} · {label(t.status)}</span>
                     </span>
-                    <span className={`figures text-sm font-semibold ${out ? 'text-rose-700' : 'text-emerald-700'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</span>
-                    <IconArrowRight className="size-4 text-stone-300" />
+                    <span className={`figures text-body font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</span>
+                    <IconArrowRight className="size-4 text-fg-3" />
                   </Link>
                 </li>
               )
             })}
             {recent.isPending && Array.from({ length: 3 }, (_, i) => <li key={i} className="px-5 py-3.5"><Skeleton /></li>)}
-            {recent.data?.items.length === 0 && <li className="px-5 py-10 text-center text-sm text-stone-500">Ví chưa có giao dịch nào.</li>}
+            {recent.data?.items.length === 0 && <li className="px-5 py-10 text-center text-body text-fg-3">Ví chưa có giao dịch nào.</li>}
           </ul>
         </Card>
       )}

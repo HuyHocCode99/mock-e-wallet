@@ -27,7 +27,7 @@ export function ReconciliationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Kiểm soát" title="Đối soát sổ cái"
+      <PageHeader title="Đối soát sổ cái"
         description="Sáu kiểm tra chạy trong MỘT snapshot REPEATABLE READ (chỉ đọc, không khóa), nên giao dịch đang diễn ra không tạo cảnh báo giả. Job tự chạy lúc 02:30 mỗi đêm."
         actions={
           <button className="btn btn-primary" onClick={() => void report.refetch()} disabled={report.isFetching}>

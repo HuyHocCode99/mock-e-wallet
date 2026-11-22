@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import {
   IconArrowRight, IconCheckCircle, IconCoins, IconQueue, IconShieldCheck, IconSnowflake, IconLock, IconUsers, IconWallet, IconXCircle,
 } from '../../components/icons'
-import { Badge, Card, EmptyRow, ErrorBox, PageHeader, Segmented, Skeleton, StatCard, TxType } from '../../components/ui'
+import { Badge, Card, EmptyRow, ErrorBox, PageHeader, Segmented, Skeleton, TxType } from '../../components/ui'
 import { api } from '../../lib/apiClient'
 import { formatDateTime, label } from '../../lib/format'
 import { compareMoney, formatMoney, sumMoney } from '../../lib/money'
@@ -33,6 +33,11 @@ function fillDays(stats: AdminStats): AdminStats['daily'] {
 }
 
 const dmy = (iso: string) => iso.split('-').reverse().join('/')
+
+// Temporary until the dashboard is rebuilt in the next commit.
+function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string; to?: string }) {
+  return <section className="rounded-md border border-line bg-surface p-5"><p className="text-label text-fg-2">{label}</p><p className="figures mt-2 text-figure font-semibold">{value}</p>{hint && <div className="mt-1 text-small text-fg-3">{hint}</div>}</section>
+}
 
 /** One line of the health panel: icon, what, value, optional link to act on it. */
 function HealthRow({ ok, icon, title, value, to }: { ok: boolean; icon: ReactNode; title: string; value: ReactNode; to?: string }) {
@@ -72,7 +77,6 @@ export function DashboardPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Tổng quan"
         title="Bảng điều khiển"
         description={s
           ? <>Ảnh chụp số liệu lúc <b className="font-medium text-stone-800">{formatDateTime(s.snapshotAt)}</b> · từ {dmy(s.fromDate)} đến {dmy(s.toDate)} · mọi con số đọc trong một snapshot REPEATABLE READ nên luôn khớp nhau.</>

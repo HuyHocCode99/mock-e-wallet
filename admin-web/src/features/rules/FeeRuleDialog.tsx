@@ -35,7 +35,7 @@ function problems(f: Form): string[] {
   return out
 }
 
-/** The input only has minutes: an untouched field sends the exact stored instant back, not a rounded one. */
+/** The input only has minutes: an untouched field sends the exact stored instant back, not a rounded-xs one. */
 function instant(input: string, original: string | null | undefined): string | null {
   if (original && input === isoToLocalInput(original)) return original
   return localInputToIso(input) ?? null
@@ -66,7 +66,7 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
       <label className="field-label" htmlFor={`fee-${k}`}>{labelText}</label>
       <input id={`fee-${k}`} className="input" inputMode="decimal" disabled={locked} value={String(f[k])}
         onChange={e => set(k, e.target.value as never)} />
-      {hint && <p className="mt-0.5 text-xs text-stone-500">{hint}</p>}
+      {hint && <p className="mt-0.5 text-small text-fg-3">{hint}</p>}
     </div>
   )
 
@@ -103,8 +103,8 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
         </div>
       </div>
       <label className="mt-3 flex items-center gap-2"><input type="checkbox" aria-label="Đang bật" disabled={locked} checked={f.active} onChange={e => set('active', e.target.checked)} /> Đang bật</label>
-      {errors.length > 0 && <ul className="mt-2 list-inside list-disc text-xs text-red-700">{errors.map(e => <li key={e}>{e}</li>)}</ul>}
-      <p className="mt-2 text-xs text-stone-500">Phí áp cho giao dịch đọc rule sau khi lưu. Rule không bao giờ bị xóa: muốn ngừng thì bỏ chọn “Đang bật”.</p>
+      {errors.length > 0 && <ul className="mt-2 list-inside list-disc text-small text-danger">{errors.map(e => <li key={e}>{e}</li>)}</ul>}
+      <p className="mt-2 text-small text-fg-3">Phí áp cho giao dịch đọc rule sau khi lưu. Rule không bao giờ bị xóa: muốn ngừng thì bỏ chọn “Đang bật”.</p>
     </ConfirmDialog>
   )
 }

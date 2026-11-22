@@ -19,24 +19,24 @@ const TARGET_LINKS: Record<string, (id: string) => string> = {
 
 /** Write actions that remove money or access stand out; the rest are neutral. */
 const ACTION_TONE: Record<string, string> = {
-  USER_LOCK: 'bg-rose-50 text-rose-700 ring-rose-600/20', WALLET_FREEZE: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-  TRANSACTION_REVERSE: 'bg-amber-50 text-amber-800 ring-amber-600/25', USER_ROLE_CHANGE: 'bg-brass-50 text-brass-700 ring-brass-500/30',
-  USER_UNLOCK: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20', WALLET_UNFREEZE: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20', SCHEDULE_CANCEL: 'bg-stone-100 text-stone-700 ring-stone-500/20',
+  USER_LOCK: 'bg-danger-soft text-danger ring-line', WALLET_FREEZE: 'bg-accent-soft text-accent ring-line',
+  TRANSACTION_REVERSE: 'bg-warn-soft text-warn ring-line', USER_ROLE_CHANGE: 'bg-raised text-fg-2 ring-line',
+  USER_UNLOCK: 'bg-ok-soft text-ok ring-line', WALLET_UNFREEZE: 'bg-ok-soft text-ok ring-line', SCHEDULE_CANCEL: 'bg-raised text-fg-2 ring-line',
 }
 
 /** Details are small flat objects (from/to statuses, ids, rule values): render them as "key: value". */
 function Details({ value }: { value: Record<string, unknown> | null }) {
   if (!value) return null
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-small">
       {Object.entries(value).map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-stone-400">{k}</dt>
-          <dd className="min-w-0 text-stone-700">
+          <dt className="text-fg-3">{k}</dt>
+          <dd className="min-w-0 text-fg-2">
             {typeof v === 'object' && v !== null ? (
               <details>
-                <summary className="cursor-pointer select-none text-brand-600 hover:underline">{Object.keys(v).length} trường</summary>
-                <pre className="mt-1 max-w-80 overflow-x-auto rounded-md bg-stone-50 p-2 text-[11px] leading-relaxed">{JSON.stringify(v, null, 2)}</pre>
+                <summary className="cursor-pointer select-none text-accent hover:underline">{Object.keys(v).length} trường</summary>
+                <pre className="mt-1 max-w-80 overflow-x-auto rounded-sm bg-raised p-2 text-small leading-relaxed">{JSON.stringify(v, null, 2)}</pre>
               </details>
             ) : String(v)}
           </dd>
@@ -65,14 +65,14 @@ export function AuditLogPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Kiểm soát" title="Nhật ký admin"
+      <PageHeader title="Nhật ký admin"
         description="Mọi thao tác ghi của admin: ai, lúc nào, làm gì, vì sao. Chỉ thêm, không sửa và không xóa được, kể cả ở tầng cơ sở dữ liệu." />
       <FilterBar onSubmit={search}>
         <Field label="Đối tượng (ID)" htmlFor="a-target" className="w-full sm:w-80">
-          <input id="a-target" className="input font-mono" value={form.targetId} onChange={e => setForm({ ...form, targetId: e.target.value })} />
+          <input id="a-target" className="input" value={form.targetId} onChange={e => setForm({ ...form, targetId: e.target.value })} />
         </Field>
         <Field label="Admin (ID)" htmlFor="a-admin" className="w-full sm:w-80">
-          <input id="a-admin" className="input font-mono" value={form.adminId} onChange={e => setForm({ ...form, adminId: e.target.value })} />
+          <input id="a-admin" className="input" value={form.adminId} onChange={e => setForm({ ...form, adminId: e.target.value })} />
         </Field>
         <Field label="Hành động" htmlFor="a-action">
           <select id="a-action" className="input" value={form.action} onChange={e => setForm({ ...form, action: e.target.value })}>
@@ -95,18 +95,18 @@ export function AuditLogPage() {
                     const link = e.targetId ? TARGET_LINKS[e.targetType]?.(e.targetId) : undefined
                     return (
                       <tr key={e.id} className="align-top">
-                        <td className="whitespace-nowrap text-xs text-stone-500">{formatDateTime(e.createdAt)}</td>
+                        <td className="whitespace-nowrap text-small text-fg-3">{formatDateTime(e.createdAt)}</td>
                         <td>
-                          <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${ACTION_TONE[e.action] ?? 'bg-brand-50 text-brand-700 ring-brand-600/20'}`}>
+                          <span className={`inline-block whitespace-nowrap rounded-sm px-2 py-0.5 text-small font-medium ring-1 ring-inset ${ACTION_TONE[e.action] ?? 'bg-accent-soft text-accent ring-line'}`}>
                             {label(e.action)}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap text-xs">
-                          <span className="block text-stone-500">{e.targetType}</span>
+                        <td className="whitespace-nowrap text-small">
+                          <span className="block text-fg-3">{e.targetType}</span>
                           <IdChip id={e.targetId} to={link} />
                         </td>
                         <td><IdChip id={e.adminId} to={`/users/${e.adminId}`} /></td>
-                        <td className="max-w-56 text-stone-700">{e.reason ?? <span className="text-stone-400">—</span>}</td>
+                        <td className="max-w-56 text-fg-2">{e.reason ?? <span className="text-fg-3">—</span>}</td>
                         <td><Details value={e.details} /></td>
                       </tr>
                     )

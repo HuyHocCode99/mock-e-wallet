@@ -38,22 +38,21 @@ export function WalletDetailPage() {
     <div className="space-y-6">
       <PageHeader
         back={w.userId ? { to: `/users/${w.userId}`, label: 'Chủ ví' } : { to: '/', label: 'Bảng điều khiển' }}
-        eyebrow={system ? 'Ví hệ thống' : 'Ví người dùng'}
-        title={<span className="flex flex-wrap items-center gap-3">{system ? w.systemCode : <>Ví <span className="font-mono text-2xl">{id.slice(0, 8)}</span></>}<Badge value={w.status} /></span>}
+        title={<span className="flex flex-wrap items-center gap-3">{system ? w.systemCode : <>Ví <span className="text-2xl">{id.slice(0, 8)}</span></>}<Badge value={w.status} /></span>}
         description={system ? SYSTEM_HELP[w.systemCode ?? ''] : 'Số dư chỉ thay đổi qua bút toán: giao dịch của người dùng hoặc hoàn tiền của admin.'}
         actions={!system && <>
-          {w.status === 'ACTIVE' && <button className="btn btn-danger" onClick={() => open('freeze')}><IconSnowflake />Đóng băng ví</button>}
+          {w.status === 'ACTIVE' && <button className="btn btn-danger-outline" onClick={() => open('freeze')}><IconSnowflake />Đóng băng ví</button>}
           {w.status === 'FROZEN' && <button className="btn" onClick={() => open('unfreeze')}><IconUnlock />Mở đóng băng</button>}
         </>}
       />
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-xl bg-ink-950 p-6 text-white shadow-card lg:col-span-2">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Số dư hiện tại</p>
-          <p className={`figures mt-3 text-4xl font-semibold tracking-tight ${negative ? 'text-brass-300' : ''}`}>{formatMoney(w.balance, w.currency)}</p>
-          <p className="mt-2 text-xs text-white/50">Cập nhật {formatDateTime(w.updatedAt)}</p>
-          <div className="mt-6 flex items-center gap-2 text-sm text-white/70">
-            {system ? <IconBuilding className="size-5 text-brass-300" /> : <IconUsers className="size-5 text-brass-300" />}
+        <section className="rounded-md border border-line bg-surface p-6 lg:col-span-2">
+          <p className="text-small text-fg-3">Số dư hiện tại</p>
+          <p className={`figures mt-3 text-figure-xl font-semibold ${negative ? 'text-fg-2' : ''}`}>{formatMoney(w.balance, w.currency)}</p>
+          <p className="mt-2 text-small text-fg-3">Cập nhật {formatDateTime(w.updatedAt)}</p>
+          <div className="mt-6 flex items-center gap-2 text-body text-fg-2">
+            {system ? <IconBuilding className="size-5 text-fg-2" /> : <IconUsers className="size-5 text-fg-2" />}
             {system ? 'Ví hệ thống được phép âm và không đóng băng được.' : 'Ví người dùng không bao giờ âm (CHECK trong cơ sở dữ liệu).'}
           </div>
         </section>
@@ -61,8 +60,8 @@ export function WalletDetailPage() {
           <DetailList>
             <DetailRow label="Mã ví"><IdChip id={w.walletId} /></DetailRow>
             <DetailRow label="Loại">{system ? <Badge value="SYSTEM" /> : <Badge value="USER" />}</DetailRow>
-            {w.systemCode && <DetailRow label="Mã hệ thống"><span className="font-mono">{w.systemCode}</span></DetailRow>}
-            <DetailRow label="Chủ ví">{w.userId ? <IdChip id={w.userId} to={`/users/${w.userId}`} /> : <span className="text-stone-500">Hệ thống</span>}</DetailRow>
+            {w.systemCode && <DetailRow label="Mã hệ thống"><span>{w.systemCode}</span></DetailRow>}
+            <DetailRow label="Chủ ví">{w.userId ? <IdChip id={w.userId} to={`/users/${w.userId}`} /> : <span className="text-fg-3">Hệ thống</span>}</DetailRow>
             <DetailRow label="Loại tiền">{w.currency}</DetailRow>
             <DetailRow label="Trạng thái"><Badge value={w.status} /></DetailRow>
           </DetailList>
@@ -85,10 +84,10 @@ export function WalletDetailPage() {
                     const out = t.sourceWalletId === w.walletId
                     return (
                       <tr key={t.transactionId}>
-                        <td className="whitespace-nowrap text-xs text-stone-500"><Link className="link font-normal" to={`/transactions/${t.transactionId}`}>{formatDateTime(t.createdAt)}</Link></td>
+                        <td className="whitespace-nowrap text-small text-fg-3"><Link className="link font-normal" to={`/transactions/${t.transactionId}`}>{formatDateTime(t.createdAt)}</Link></td>
                         <td><TxType type={t.type} /></td>
-                        <td className={`text-xs font-semibold ${out ? 'text-rose-700' : 'text-emerald-700'}`}>{out ? 'Ra · Nợ' : 'Vào · Có'}</td>
-                        <td className={`num font-semibold ${out ? 'text-rose-700' : 'text-emerald-700'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</td>
+                        <td className={`text-small font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? 'Ra · Nợ' : 'Vào · Có'}</td>
+                        <td className={`num font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</td>
                         <td><Badge value={t.status} /></td>
                       </tr>
                     )

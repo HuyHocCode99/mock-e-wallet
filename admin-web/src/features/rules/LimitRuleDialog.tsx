@@ -34,8 +34,8 @@ export function LimitRuleDialog({ rule, userId, idempotencyKey, onClose }: {
     <ConfirmDialog open title={rule ? 'Sửa hạn mức' : 'Thêm hạn mức'} confirmLabel={rule ? 'Lưu' : 'Tạo'}
       pending={save.isPending} error={save.error} confirmDisabled={!amountOk || !countOk}
       onCancel={onClose} onConfirm={submit}>
-      <p className="mb-3 text-xs text-stone-500">
-        {owner ? <>Riêng cho user <span className="font-mono">{owner}</span>: thay thế rule mặc định cùng loại.</> : 'Rule mặc định cho mọi người dùng.'}
+      <p className="mb-3 text-small text-fg-3">
+        {owner ? <>Riêng cho user <span>{owner}</span>: thay thế rule mặc định cùng loại.</> : 'Rule mặc định cho mọi người dùng.'}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -61,9 +61,9 @@ export function LimitRuleDialog({ rule, userId, idempotencyKey, onClose }: {
         </div>
       </div>
       <label className="mt-3 flex items-center gap-2"><input type="checkbox" aria-label="Đang bật" disabled={locked} checked={active} onChange={e => setActive(e.target.checked)} /> Đang bật</label>
-      {!amountOk && maxAmount !== '' && <p className="mt-2 text-xs text-red-700">Số tiền phải lớn hơn 0, tối đa 4 chữ số thập phân.</p>}
-      {!countOk && <p className="mt-2 text-xs text-red-700">Số lần phải là số nguyên dương.</p>}
-      <p className="mt-2 text-xs text-stone-500">Mỗi chỗ (user hoặc mặc định + loại + kiểu) chỉ có một rule đang bật; trùng thì máy chủ trả 409.</p>
+      {!amountOk && maxAmount !== '' && <p className="mt-2 text-small text-danger">Số tiền phải lớn hơn 0, tối đa 4 chữ số thập phân.</p>}
+      {!countOk && <p className="mt-2 text-small text-danger">Số lần phải là số nguyên dương.</p>}
+      <p className="mt-2 text-small text-fg-3">Mỗi chỗ (user hoặc mặc định + loại + kiểu) chỉ có một rule đang bật; trùng thì máy chủ trả 409.</p>
     </ConfirmDialog>
   )
 }

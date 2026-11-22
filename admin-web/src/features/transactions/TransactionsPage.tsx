@@ -39,8 +39,8 @@ export function TransactionsPage() {
   const active = KEYS.filter(k => initial[k]).length
   return (
     <div>
-      <PageHeader eyebrow="Vận hành" title="Giao dịch" description="Mọi giao dịch của hệ thống, mới nhất ở trên. Bấm một dòng để xem bút toán kép và hoàn tiền." />
-      <form onSubmit={apply} className="mb-4 rounded-xl border border-stone-200 bg-white p-4 shadow-card">
+      <PageHeader title="Giao dịch" description="Mọi giao dịch của hệ thống, mới nhất ở trên. Bấm một dòng để xem bút toán kép và hoàn tiền." />
+      <form onSubmit={apply} className="mb-4 rounded-sm border border-line bg-surface p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div><label className="field-label" htmlFor="f-from">Từ (giờ máy)</label><input id="f-from" type="datetime-local" className="input" value={form.fromLocal} onChange={set('fromLocal')} /></div>
           <div><label className="field-label" htmlFor="f-to">Đến (giờ máy)</label><input id="f-to" type="datetime-local" className="input" value={form.toLocal} onChange={set('toLocal')} /></div>
@@ -56,18 +56,18 @@ export function TransactionsPage() {
               <option value="">Tất cả</option>{['COMPLETED', 'REVERSED', 'PENDING', 'FAILED'].map(t => <option key={t} value={t}>{label(t)}</option>)}
             </select>
           </div>
-          <div className="sm:col-span-2"><label className="field-label" htmlFor="f-wallet">Wallet ID (nguồn hoặc đích)</label><input id="f-wallet" className="input font-mono" value={form.walletId} onChange={set('walletId')} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
+          <div className="sm:col-span-2"><label className="field-label" htmlFor="f-wallet">Wallet ID (nguồn hoặc đích)</label><input id="f-wallet" className="input" value={form.walletId} onChange={set('walletId')} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
           <div><label className="field-label" htmlFor="f-min">Số tiền từ (₫)</label><input id="f-min" inputMode="decimal" className="input" value={form.minAmount} onChange={set('minAmount')} placeholder="0" /></div>
           <div><label className="field-label" htmlFor="f-max">Số tiền đến (₫)</label><input id="f-max" inputMode="decimal" className="input" value={form.maxAmount} onChange={set('maxAmount')} placeholder="không giới hạn" /></div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <button className="btn btn-primary" type="submit"><IconSearch />Lọc</button>
           {active > 0 && (
             <button className="btn btn-ghost" type="button" onClick={() => { setForm(Object.fromEntries(KEYS.map(k => [k, ''])) as FormState); setParams({}) }}>
               <IconX />Xóa {active} điều kiện
             </button>
           )}
-          {formError && <span className="text-sm text-rose-700">{formError}</span>}
+          {formError && <span className="text-body text-danger">{formError}</span>}
         </div>
       </form>
 
@@ -81,12 +81,12 @@ export function TransactionsPage() {
                 <tbody>
                   {tx.data.items.map(t => (
                     <tr key={t.transactionId} className="cursor-pointer" onClick={() => navigate(`/transactions/${t.transactionId}`)}>
-                      <td className="whitespace-nowrap text-stone-500">{formatDateTime(t.createdAt)}</td>
+                      <td className="whitespace-nowrap text-fg-3">{formatDateTime(t.createdAt)}</td>
                       <td><TxType type={t.type} /></td>
                       <td><Badge value={t.status} /></td>
-                      <td className="num font-semibold text-ink-900">{formatMoney(t.amount, t.currency)}{compareMoney(t.feeAmount, '0') > 0 && <span className="block text-[11px] font-normal text-stone-500">phí {formatMoney(t.feeAmount, t.currency)}</span>}</td>
-                      <td className="whitespace-nowrap"><IdChip id={t.sourceWalletId} to={t.sourceWalletId ? `/wallets/${t.sourceWalletId}` : undefined} /><span className="mx-1 text-stone-300">→</span><IdChip id={t.destinationWalletId} to={t.destinationWalletId ? `/wallets/${t.destinationWalletId}` : undefined} /></td>
-                      <td className="max-w-48 truncate text-stone-500">{t.description ?? ''}</td>
+                      <td className="num font-semibold text-fg">{formatMoney(t.amount, t.currency)}{compareMoney(t.feeAmount, '0') > 0 && <span className="block text-small font-normal text-fg-3">phí {formatMoney(t.feeAmount, t.currency)}</span>}</td>
+                      <td className="whitespace-nowrap"><IdChip id={t.sourceWalletId} to={t.sourceWalletId ? `/wallets/${t.sourceWalletId}` : undefined} /><span className="mx-1 text-fg-3">→</span><IdChip id={t.destinationWalletId} to={t.destinationWalletId ? `/wallets/${t.destinationWalletId}` : undefined} /></td>
+                      <td className="max-w-48 truncate text-fg-3">{t.description ?? ''}</td>
                     </tr>
                   ))}
                   {tx.data.items.length === 0 && <EmptyRow colSpan={6} title="Không có giao dịch phù hợp" hint="Thử nới khoảng thời gian hoặc bỏ bớt điều kiện." />}
