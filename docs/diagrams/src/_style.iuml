@@ -27,3 +27,35 @@ skinparam note {
   BackgroundColor #FFFBEA
   BorderColor #B8A24A
 }
+skinparam state {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+  ArrowColor #A80036
+  StartColor #222222
+  EndColor #222222
+}
+skinparam sequence {
+  ParticipantBackgroundColor #FEFECE
+  ParticipantBorderColor #A80036
+  ActorBackgroundColor #FEFECE
+  ActorBorderColor #A80036
+  LifeLineBorderColor #A80036
+  ArrowColor #A80036
+  GroupBorderColor #8494A7
+  GroupBackgroundColor #EEF2F6
+  BoxBorderColor #8494A7
+}
+skinparam activity {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+  ArrowColor #A80036
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #A80036
+}
+skinparam partition {
+  BorderColor #8494A7
+}
+skinparam swimlane {
+  BorderColor #8494A7
+  TitleFontStyle bold
+}

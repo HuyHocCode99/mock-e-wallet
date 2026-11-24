@@ -1,0 +1,25 @@
+@startuml 04-state-idempotency
+!include _style.iuml
+title 4.2 Vòng đời idempotency_keys.status
+
+state "Trong một transaction PostgreSQL" as TX {
+  state IN_PROGRESS : INSERT ... ON CONFLICT DO NOTHING\n(khóa + request_hash)
+  state "COMPLETED (chưa commit)" as C1 : markCompleted: lưu\ntransaction_id, response_status,\nresponse_body
+  [*] --> IN_PROGRESS : claim() [chưa có dòng]
+  IN_PROGRESS --> C1 : complete() [nghiệp vụ thành công]
+}
+state COMPLETED : Đã commit, bên ngoài chỉ\nthấy trạng thái này
+state FAILED #line.dashed : (dự phòng, chưa dùng)
+
+TX --> COMPLETED : COMMIT
+TX --> [*] : lỗi nghiệp vụ → ROLLBACK\n(dòng biến mất, client gửi lại\ncùng khóa được xử lý như mới)
+COMPLETED --> COMPLETED : claim() cùng khóa, cùng hash\n→ trả lại response đã lưu\n(X-Idempotency-Replayed: true)
+COMPLETED --> [*] : IdempotencyKeyCleaner\n[expires_at < now(), mặc định 24h]
+IN_PROGRESS -[dashed]-> FAILED
+
+note right of COMPLETED
+  Cùng khóa nhưng hash khác:
+  409 IDEMPOTENCY_KEY_REUSED,
+  trạng thái không đổi.
+end note
+@enduml

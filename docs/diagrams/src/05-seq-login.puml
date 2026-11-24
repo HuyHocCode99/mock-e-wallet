@@ -1,0 +1,54 @@
+@startuml 05-seq-login
+!include _style.iuml
+autonumber
+title 5.2 Đăng nhập, rồi xác thực JWT cho một request
+actor "App" as C
+participant "AuthController" as AC
+participant "LoginService" as LS
+participant "LoginAttemptGuard" as G
+participant "RefreshTokenService" as RT
+participant "JwtService" as J
+participant "JwtAuthenticationFilter" as F
+participant "WalletController" as WC
+database "Redis" as R
+database "PostgreSQL" as PG
+
+== Đăng nhập ==
+C -> AC : POST /api/v1/auth/login {phone, password}
+AC -> LS : login(request, clientIp)
+LS -> G : checkAllowed(phone, ip)
+G -> R : khóa theo (phone, ip) và theo phone
+alt Đang bị khóa (5 lần sai / 15 phút theo phone+IP, 20 theo phone)
+  LS --> C : 429 TOO_MANY_ATTEMPTS + Retry-After
+end
+LS -> PG : SELECT users WHERE phone = ?
+LS -> LS : BCrypt.matches (luôn chạy đúng 1 lần,\nkể cả khi SĐT không tồn tại)
+alt Sai mật khẩu hoặc không có SĐT
+  LS -> G : recordFailure(phone, ip)
+  G -> R : INCR + PEXPIRE (Lua)
+  LS --> C : 401 INVALID_CREDENTIALS
+end
+LS -> G : recordSuccess
+alt status khác ACTIVE
+  LS --> C : 403 ACCOUNT_NOT_ACTIVE
+end
+LS -> RT : issueForLogin(user)
+group @Transactional (ngắn)
+  RT -> PG : INSERT refresh_tokens (SHA-256 của token, family mới)
+end
+LS -> J : issue(userId, role)
+J --> LS : access token (JWT HS256, 15 phút)
+AC --> C : 200 {accessToken, refreshToken}\nCache-Control: no-store
+
+== Một request có xác thực ==
+C -> F : GET /api/v1/wallet\nAuthorization: Bearer <JWT>
+F -> J : parse(token)
+alt Token hết hạn hoặc sai chữ ký
+  F --> C : 401 TOKEN_EXPIRED / TOKEN_INVALID\n(app refresh rồi gửi lại 1 lần)
+end
+J --> F : AuthenticatedUser(userId, role)
+F -> F : SecurityContext ← ROLE_<role>
+F -> WC : myWallet(@AuthenticationPrincipal user)
+WC -> PG : số dư ví của userId lấy từ JWT\n(không bao giờ lấy từ body)
+WC --> C : 200 WalletView, Cache-Control: no-store
+@enduml

@@ -1,0 +1,31 @@
+@startuml 04-state-outbox
+!include _style.iuml
+skinparam nodesep 140
+skinparam ranksep 110
+title 4.4 Vòng đời outbox_events.status (RABBITMQ và WEBHOOK)
+
+state PENDING : chờ next_attempt_at
+state PROCESSING : đã được một instance nhận
+state PUBLISHED
+state FAILED
+
+[*] --> PENDING : OutboxService.append()\ncùng transaction với tiền
+PENDING --> PROCESSING : claim [next_attempt_at <= now]\nUPDATE ... FOR UPDATE SKIP LOCKED
+PROCESSING --> PUBLISHED : markDelivered\n[broker xác nhận / HTTP 2xx;\nattempts khớp (fencing)]
+PROCESSING --> PENDING : markFailed\n[attempts + 1 < 15]\nnext_attempt_at = now + backoff
+PROCESSING --> FAILED : markFailed [attempts + 1 >= 15]
+PROCESSING --> FAILED : WEBHOOK bị DROP\n[endpoint tắt / xóa, hoặc chủ\nkhông còn MERCHANT]
+PROCESSING --> PENDING : recoverStuck\n[PROCESSING quá 2 phút;\nattempts + 1]
+FAILED --> PENDING : admin requeue\n[attempts = 0]
+PUBLISHED --> [*] : OutboxCleaner [quá 7 ngày]
+
+note right of PENDING
+  Backoff: RABBITMQ 2s·2^(n−1), tối đa 10 phút;
+  WEBHOOK 5s·2^(n−1), tối đa 30 phút; ±20%.
+end note
+note bottom of FAILED
+  Không tự xóa: giữ lại để điều tra.
+  Xóa endpoint thì các sự kiện chờ
+  của nó bị xóa luôn.
+end note
+@enduml

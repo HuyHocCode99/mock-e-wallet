@@ -1,0 +1,24 @@
+@startuml 04-state-user-wallet
+!include _style.iuml
+title 4.5 Vòng đời users.status và wallets.status
+
+state "users.status" as U {
+  state "ACTIVE" as UA
+  state "LOCKED" as UL
+  state "CLOSED" as UC #line.dashed : (chưa có chức năng)
+  [*] --> UA : RegistrationService.register()
+  UA --> UL : admin khóa [không phải ADMIN,\nkhông phải chính mình]\nthu hồi mọi refresh token
+  UL --> UA : admin mở khóa
+  UA -[dashed]-> UC
+}
+
+state "wallets.status" as W {
+  state "ACTIVE" as WA
+  state "FROZEN" as WF : không gửi, không nhận tiền;\nadmin vẫn hoàn tiền ra được
+  state "CLOSED" as WC #line.dashed : (chưa có chức năng)
+  [*] --> WA : tạo cùng user (ví USER)\nhoặc seed V1 (ví SYSTEM)
+  WA --> WF : admin đóng băng\n[không phải ví SYSTEM]
+  WF --> WA : admin mở đóng băng
+  WA -[dashed]-> WC
+}
+@enduml

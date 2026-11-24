@@ -1,0 +1,40 @@
+@startuml 05-seq-schedule
+!include _style.iuml
+autonumber
+title 5.8 Scheduler chạy một lệnh chuyển tiền hẹn giờ
+participant "ScheduledTransferJob\n(@Scheduled)" as J
+participant "ScheduledTransferRunner" as RN
+participant "ScheduledRunExecutor" as EX
+participant "TransferService" as TS
+database "PostgreSQL" as PG
+
+J -> RN : runDueBatch()
+group transaction ngắn
+  RN -> PG : claimDue: lệnh ACTIVE có next_run_at <= now\nFOR UPDATE SKIP LOCKED (idx_sched_due)
+end
+loop Mỗi (scheduleId, runAt) — mỗi lần chạy một transaction riêng
+  RN -> EX : run(scheduleId, runAt)
+  group @Transactional: ScheduledRunExecutor.run
+    EX -> PG : lockIfStillDue: FOR UPDATE SKIP LOCKED,\nnext_run_at vẫn = runAt?
+    alt Instance khác đã xử lý
+      EX --> RN : SKIPPED
+    else ONCE trễ quá 6h (app đã tắt)
+      EX -> PG : markMissed → FAILED (không trừ tiền)
+      EX --> RN : MISSED
+    else Bình thường
+      EX -> TS : transferScheduled(scheduleId, runAt, ...)\nkhóa idempotency "sched:{id}:{epochSecond(runAt)}"
+      TS -> PG : phí, khóa ví, hạn mức, số dư, bút toán, outbox\n(như 5.3, không kiểm PIN: đã kiểm lúc tạo lịch)
+      EX -> PG : recordSuccess: run_count + 1,\nnext_run_at = mốc cron kế tiếp SAU hiện tại (không chạy bù)
+      EX --> RN : EXECUTED / REPLAYED
+    end
+  end
+  alt Lỗi tạm (lock timeout, hết kết nối)
+    RN -> RN : không ghi gì; lần poll sau thử lại
+  else Lỗi nghiệp vụ (không đủ tiền, vượt hạn mức...)
+    RN -> EX : recordFailure (transaction riêng)
+    EX -> PG : ONCE → FAILED;\nRECURRING → mốc kế tiếp, PAUSED sau 3 lỗi liên tiếp
+  else Vi phạm uq_tx_sched_run (lần chạy đã có giao dịch)
+    RN -> EX : skipRun
+  end
+end
+@enduml

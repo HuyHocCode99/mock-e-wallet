@@ -1,0 +1,48 @@
+@startuml 05-seq-outbox
+!include _style.iuml
+autonumber
+title 5.6 Outbox → RabbitMQ → consumer thông báo
+participant "OutboxJobs\n(@Scheduled)" as J
+participant "OutboxRelay" as OR
+participant "OutboxPublisher" as P
+database "PostgreSQL" as PG
+queue "RabbitMQ\nwallet.events" as MQ
+participant "TransactionNotification\nListener" as L
+participant "ProcessedEventStore" as PE
+participant "NotificationSender" as NS
+
+J -> OR : relayBatch()
+group transaction 1 (vài ms)
+  OR -> PG : UPDATE outbox_events SET status = PROCESSING\nWHERE id IN (SELECT ... PENDING, next_attempt_at <= now\nFOR UPDATE SKIP LOCKED) RETURNING ...
+end
+OR -> P : publish(claimed)  — NGOÀI transaction
+P -> MQ : basicPublish (mandatory, publisher confirms)
+MQ --> P : ack / nack / return (không route được)
+group transaction 2
+  alt Broker xác nhận
+    OR -> PG : status = PUBLISHED\nWHERE attempts = :attempts (fencing)
+  else Lỗi
+    OR -> PG : attempts + 1, next_attempt_at = now + backoff;\nFAILED nếu đủ 15 lần
+  end
+end
+
+MQ -> L : message (queue notification.transactions, ack thủ công)
+alt Message hỏng (không parse được)
+  L -> MQ : basicReject → DLQ
+end
+L -> PE : isProcessed("notification", eventId)
+alt Đã xử lý
+  L -> MQ : basicAck
+end
+loop Mỗi người nhận (userId, IN/OUT)
+  L -> PE : isProcessed("notification:" + userId, eventId)
+  opt Chưa gửi cho người này
+    L -> NS : send(userId, event, direction)  — hiện ghi log
+    L -> PE : markProcessed("notification:" + userId, eventId)
+    PE -> PG : INSERT processed_events ON CONFLICT DO NOTHING
+  end
+end
+L -> PE : markProcessed("notification", eventId)
+L -> MQ : basicAck
+note over L, MQ : Lỗi giữa chừng: basicNack(requeue).\nGiao lại thì người đã nhận được bỏ qua:\nat-least-once theo từng người, không mất
+@enduml

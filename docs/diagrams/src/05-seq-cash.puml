@@ -1,0 +1,43 @@
+@startuml 05-seq-cash
+!include _style.iuml
+autonumber
+title 5.4 Nạp tiền và rút tiền (đối ứng ví SYSTEM_CASH)
+actor "App" as C
+participant "WalletCashController" as WC
+participant "CashFacade" as CF
+participant "PinService / OtpService" as AUTH
+participant "CashService" as CS
+participant "WalletService" as WS
+participant "DoubleEntryBooker" as DB
+database "PostgreSQL" as PG
+
+alt Nạp tiền: POST /api/v1/wallet/cash-in
+  C -> WC : {amount, expectedFee?}, X-Idempotency-Key
+  WC -> CF : cashIn(cmd)  (không cần PIN)
+else Rút tiền: POST /api/v1/wallet/cash-out
+  C -> WC : {amount, pin, otp?, expectedFee?}, X-Idempotency-Key
+  WC -> CF : cashOut(cmd, pin, otp)
+  CF -> AUTH : PIN; OTP nếu amount > ngưỡng rút\n(context LINKED_BANK|amount)
+end
+group @Transactional: CashService.cashIn / cashOut
+  CF -> CS : cashIn / cashOut
+  CS -> PG : claim idempotency (như 5.3)
+  CS -> PG : ví người dùng, ví SYSTEM_CASH (id cache lúc khởi động),\nluật phí
+  CS -> WS : lockInOrder([ví người dùng, SYSTEM_CASH, SYSTEM_FEE?])
+  WS -> PG : SELECT ... FOR UPDATE theo thứ tự UUID
+  alt Rút: số dư < amount + fee
+    CS --> C : 422 INSUFFICIENT_FUNDS
+  end
+  CS -> PG : LimitService.check
+  alt Nạp
+    CS -> DB : book(CASH_IN, nguồn = SYSTEM_CASH, đích = ví người dùng)
+    note right of DB : SYSTEM_CASH bị DEBIT nên âm dần:\ntrị tuyệt đối = tổng tiền đã nạp ròng
+  else Rút
+    CS -> DB : book(CASH_OUT, nguồn = ví người dùng, đích = SYSTEM_CASH)
+  end
+  DB -> PG : INSERT transactions, UPDATE wallets,\nINSERT ledger_entries
+  CS -> PG : INSERT outbox_events; UPDATE idempotency_keys
+  CS -> PG : COMMIT
+end
+WC --> C : 201 CashResponse
+@enduml

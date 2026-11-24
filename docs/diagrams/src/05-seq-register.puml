@@ -1,0 +1,34 @@
+@startuml 05-seq-register
+!include _style.iuml
+autonumber
+title 5.1 Đăng ký: user và ví trong cùng một transaction
+actor "App" as C
+participant "AuthController" as AC
+participant "RegistrationService" as RS
+participant "UserRepository" as UR
+participant "WalletService" as WS
+database "PostgreSQL" as PG
+
+C -> AC : POST /api/v1/auth/register\n{phone, password, fullName, email}
+note right of C : Không cần X-Idempotency-Key\n(chưa có user_id; lệch có chủ đích)
+AC -> RS : register(request)
+RS -> UR : existsByPhone / existsByEmail
+UR -> PG : SELECT
+alt SĐT hoặc email đã có
+  RS --> C : 409 PHONE_ALREADY_EXISTS / EMAIL_ALREADY_EXISTS
+end
+RS -> RS : BCrypt(password)\n(ngoài transaction, không giữ kết nối DB)
+group TransactionTemplate (REQUIRED)
+  RS -> UR : saveAndFlush(User{role=USER, status=ACTIVE})
+  UR -> PG : INSERT users
+  RS -> WS : createWallet(userId, "VND")  [MANDATORY]
+  WS -> PG : INSERT wallets (balance = 0)
+  alt Trùng SĐT do request song song (uq_users_phone)
+    PG --> RS : unique violation
+    RS --> C : 409 PHONE_ALREADY_EXISTS (rollback cả user và ví)
+  end
+  RS -> PG : COMMIT
+end
+RS --> AC : RegisterResponse
+AC --> C : 201 Created
+@enduml

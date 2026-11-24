@@ -1,0 +1,32 @@
+@startuml 06-act-reconcile
+!include _style.iuml
+title 6.5 Đối soát sổ cái
+
+start
+if (Kích hoạt bởi?) then (ReconciliationJob: 02:30 giờ VN)
+else (Admin: GET /api/v1/admin/reconciliation)
+endif
+:BEGIN READ ONLY, ISOLATION REPEATABLE READ\n(một snapshot cho cả 6 kiểm tra, không khóa);
+:(a) Mỗi ví: balance = SUM(CREDIT) − SUM(DEBIT) của ví đó;
+:(b) Toàn sổ cái: tổng DEBIT = tổng CREDIT\n(totalDebit, totalCredit đưa vào báo cáo);
+:(c) Mỗi giao dịch COMPLETED/REVERSED: Nợ = Có, có ít nhất 2 dòng;
+:(d) Không ví USER nào âm;
+:(e) balance_after của dòng sổ cái mới nhất = số dư hiện tại;
+:(f) Tổng DEBIT của mỗi giao dịch = amount + fee_amount;
+:Đếm số ví, giao dịch, dòng sổ cái đã kiểm;
+:COMMIT (chỉ đọc);
+if (Có điểm lệch?) then (không)
+  if (Job?) then (có)
+    :Log INFO "Reconciliation OK"\n(chỉ số lượng, không có số tiền);
+  else (API)
+    :200 {ok: true, totalDebit, totalCredit, ...};
+  endif
+else (có)
+  if (Job?) then (có)
+    :Log ERROR: tên kiểm tra, số lượng, tối đa 5 id\n(không có số tiền);
+  else (API)
+    :200 {ok: false, issues: [check, đối tượng, kỳ vọng, thực tế]};
+  endif
+endif
+stop
+@enduml

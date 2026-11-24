@@ -1,0 +1,32 @@
+@startuml 06-act-login
+!include _style.iuml
+title 6.2 Đăng nhập và chống brute-force
+
+start
+:Nhận SĐT, mật khẩu, IP;
+:Chuẩn hóa SĐT (PhoneNumbers.normalize);
+:Đọc khóa trong Redis cho (SĐT + IP) và cho SĐT;
+if (Redis không trả lời?) then (đúng)
+  :Ghi cảnh báo, cho đi tiếp (fail-open:\nRedis sập không khóa mọi người dùng);
+elseif (Đang bị khóa?) then (đúng)
+  :429 TOO_MANY_ATTEMPTS + Retry-After;
+  stop
+endif
+:Tìm user theo SĐT;
+:So BCrypt đúng 1 lần (với hash giả nếu không có user:\nthời gian như nhau, không lộ SĐT nào tồn tại);
+if (Có user và mật khẩu đúng?) then (không)
+  :Tăng bộ đếm (SĐT + IP): khóa 15 phút sau 5 lần;
+  :Tăng bộ đếm (SĐT): khóa 15 phút sau 20 lần;
+  :401 INVALID_CREDENTIALS\n(cùng một lỗi cho cả hai trường hợp);
+  stop
+endif
+:Xóa bộ đếm;
+if (status = ACTIVE?) then (không)
+  :403 ACCOUNT_NOT_ACTIVE\n(chỉ lộ cho người đã chứng minh mật khẩu);
+  stop
+endif
+:Tạo refresh token (256 bit), lưu SHA-256, family mới;
+:Ký access token JWT HS256 (15 phút, role đọc từ DB);
+:200 {accessToken, refreshToken}, Cache-Control: no-store;
+stop
+@enduml

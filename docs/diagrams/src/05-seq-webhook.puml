@@ -1,0 +1,38 @@
+@startuml 05-seq-webhook
+!include _style.iuml
+autonumber
+title 5.7 Gửi webhook cho merchant (ký HMAC, thử lại)
+participant "WebhookDispatcherJob\n(@Scheduled)" as J
+participant "WebhookDispatcher" as D
+participant "OutboxDeliveries" as OD
+participant "WebhookUrlGuard" as G
+participant "WebhookSecretCipher" as SC
+database "PostgreSQL" as PG
+participant "Máy chủ merchant" as MS
+
+J -> D : dispatchBatch()
+D -> OD : claim(WEBHOOK, batchSize)
+OD -> PG : PENDING → PROCESSING (FOR UPDATE SKIP LOCKED)
+D -> PG : endpoint + chủ còn MERCHANT và ACTIVE?
+loop Mỗi sự kiện — NGOÀI transaction
+  alt Endpoint tắt / bị xóa, hoặc chủ không còn MERCHANT
+    D -> D : DROP
+  else
+    D -> G : validateBeforeSend(url)  — DNS lại (chống DNS rebinding)
+    D -> SC : decrypt(secret, AAD = endpointId)  — AES-256-GCM
+    D -> D : X-Signature = hex(HMAC-SHA256(secret, ts + "." + body))\n(+ X-Signature-Previous khi đang xoay secret)
+    D -> MS : HTTP POST (sendAsync song song;\nconnect 3s, request 5s; không theo redirect)\nX-Event-Id, X-Timestamp, X-Signature
+    MS --> D : HTTP status
+  end
+end
+group transaction ghi kết quả
+  alt 2xx
+    D -> OD : markDelivered → PUBLISHED; endpoint.consecutive_failures = 0
+  else Lỗi hoặc không phải 2xx
+    D -> OD : markFailed: backoff 5s·2^(n−1), tối đa 30 phút;\nFAILED sau 15 lần
+    D -> PG : endpoint.consecutive_failures + 1;\nđủ 10 thì is_active = false
+  else DROP
+    D -> OD : markFailed(maxAttempts = 1) → FAILED ngay
+  end
+end
+@enduml

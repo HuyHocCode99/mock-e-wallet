@@ -1,0 +1,81 @@
+@startuml 05-seq-transfer
+!include _style.iuml
+autonumber
+title 5.3 Chuyển tiền P2P
+actor "App" as C
+participant "TransferController" as TC
+participant "TransferFacade" as TF
+participant "PinService" as PS
+participant "OtpService" as OS
+participant "TransferService" as TS
+participant "IdempotencyService" as IS
+participant "WalletService" as WS
+participant "DoubleEntryBooker" as DB
+participant "TransactionEvents" as EV
+database "Redis" as R
+database "PostgreSQL" as PG
+
+C -> TC : POST /api/v1/transfers\nX-Idempotency-Key: k\n{receiverPhone, amount, pin, otp?, expectedFee?}
+TC -> TC : TransactionInputs.clientKey(k)
+TC -> TF : transfer(cmd, pin, otp)
+note over TF : Không có transaction (assert):\nBCrypt và Redis không giữ khóa ví
+alt amount > ngưỡng OTP và thiếu otp
+  TF --> C : 403 OTP_REQUIRED
+end
+TF -> PS : verify(userId, pin)
+PS -> R : beginAttempt: INCR trước khi so (Lua)
+alt Quá 5 lần / 30 phút
+  PS --> C : 429 TOO_MANY_ATTEMPTS
+end
+PS -> PG : SELECT pin_hash
+alt Sai PIN
+  PS --> C : 403 INVALID_PIN
+end
+PS -> R : recordSuccess (xóa bộ đếm)
+opt Cần OTP
+  TF -> OS : verifyAndConsume(TRANSFER, context = SĐT nhận|số tiền, otp, k)
+  OS -> R : so HMAC, đánh dấu used:HMAC(...|k) (Lua)
+  alt OTP sai / hết hạn
+    OS --> C : 403 OTP_INVALID / OTP_EXPIRED
+  end
+end
+
+group @Transactional: TransferService.transferMoney
+  TF -> TS : transferMoney(cmd)
+  TS -> IS : claim(userId, k, hash nội dung)
+  IS -> PG : INSERT idempotency_keys ... ON CONFLICT DO NOTHING
+  alt Khóa đã có, cùng hash (replay)
+    IS --> TS : response đã lưu
+    TS --> C : status + body đã lưu\nX-Idempotency-Replayed: true
+  else Khóa đã có, khác hash
+    TS --> C : 409 IDEMPOTENCY_KEY_REUSED
+  end
+  TS -> PG : người nhận theo SĐT, mã ví hai bên
+  TS -> PG : luật phí (fee_rules)
+  alt expectedFee khác phí thật
+    TS --> C : 409 FEE_CHANGED (rollback)
+  end
+  TS -> WS : lockInOrder([ví gửi, ví nhận, SYSTEM_FEE nếu phí > 0])
+  WS -> PG : SELECT ... FOR UPDATE\ntheo thứ tự UUID tăng dần
+  alt Số dư < amount + fee
+    TS --> C : 422 INSUFFICIENT_FUNDS (rollback)
+  end
+  TS -> PG : LimitService.check: SUM/COUNT giao dịch\ntrong ngày, tháng theo initiated_by
+  alt Vượt hạn mức
+    TS --> C : 422 LIMIT_EXCEEDED (rollback)
+  end
+  TS -> DB : book(TRANSFER, nguồn, đích, amount, fee, ...)
+  DB -> PG : INSERT transactions (COMPLETED)
+  DB -> WS : debit(nguồn, amount + fee), credit(đích, amount),\ncredit(SYSTEM_FEE, fee)
+  WS -> PG : UPDATE wallets SET balance
+  DB -> PG : INSERT ledger_entries (2 dòng, 3 khi có phí)
+  TS -> EV : completed(tx, người gửi OUT, người nhận IN)
+  EV -> PG : INSERT outbox_events (RABBITMQ + WEBHOOK)
+  TS -> IS : complete(userId, k, txId, 201, body)
+  IS -> PG : UPDATE idempotency_keys SET status = COMPLETED
+  TS -> PG : COMMIT
+  note right of PG : trg_ledger_balanced kiểm\ntổng Nợ = tổng Có lúc COMMIT
+end
+TF --> TC : TransferResult
+TC --> C : 201 Created
+@enduml
