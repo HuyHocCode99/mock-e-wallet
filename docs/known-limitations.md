@@ -30,10 +30,11 @@ Danh sách này cố ý viết thẳng. Mỗi mục ghi: **hạn chế** → **h
   - PostgreSQL streaming replication và failover tự động (Patroni hoặc dịch vụ managed); read replica cho lịch sử và thống kê.
   - Redis Sentinel.
   - Partition `ledger_entries` và `transactions` theo tháng.
+  - Tổng Nợ/Có của Dashboard: cache ngắn ở backend, hoặc một dòng tổng cộng dồn cập nhật trong cùng transaction với bút toán (thêm một hot row như SYSTEM_CASH, chỉ làm khi số liệu đo cho thấy cần).
 
 ### 1.3 Dữ liệu chỉ tăng
 
-- **Hạn chế:** `ledger_entries`, `transactions` và `admin_audit_log` là append-only, không bao giờ bị xóa. Đối soát hằng đêm quét toàn bảng nên chậm dần theo thời gian.
+- **Hạn chế:** `ledger_entries`, `transactions` và `admin_audit_log` là append-only, không bao giờ bị xóa. Đối soát hằng đêm quét toàn bảng nên chậm dần theo thời gian. Thống kê Dashboard của admin (`GET /api/v1/admin/transactions/stats`) cũng tính `ledger.totalDebit/totalCredit` bằng `SUM` trên **toàn bộ** `ledger_entries` mỗi lần mở trang hoặc đổi khoảng ngày (khoảng 40 nghìn dòng trên DB test là vài ms, nhưng tăng tuyến tính theo số dòng).
 - **Hiện trạng:**
   - Các bảng phụ có job dọn: `idempotency_keys` (24h), outbox `PUBLISHED` (7 ngày), `processed_events`, `refresh_tokens`.
   - Truy vấn lịch sử phân trang keyset, nên chi phí không tăng theo độ dài lịch sử (performance.md mục 3).

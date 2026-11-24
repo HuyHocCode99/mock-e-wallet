@@ -52,7 +52,7 @@ flowchart TB
 | `*Facade` không `@Transactional` | BCrypt, Redis, DNS không được giữ connection hay khóa hàng | `facadesAreNotTransactional`, `facadeMethodsAreNotTransactional` |
 | Service ở ranh giới module dùng `@Transactional(propagation = MANDATORY)` | Phải chạy trong transaction của bên gọi, để tiền, ledger, outbox và idempotency cùng commit hoặc cùng rollback | Code review và test tích hợp |
 
-**Phía đọc là ngoại lệ có chủ đích:** `TransactionQueryService` dùng **một** câu SQL native JOIN bảng của nhiều module để tránh N+1 (test đếm câu SQL bằng Hibernate statistics). Phía ghi vẫn giữ ranh giới.
+**Phía đọc là ngoại lệ có chủ đích:** `TransactionQueryService` dùng **một** câu SQL native JOIN bảng của nhiều module để tránh N+1 (test đếm câu SQL bằng Hibernate statistics). Thống kê admin (`AdminTransactionQueryService.stats`) cũng là read model: nó đọc `users`, `wallets` và `ledger_entries` bằng SQL tổng hợp trong một snapshot REPEATABLE READ. Phía ghi vẫn giữ ranh giới.
 
 ## 2. Mô hình dữ liệu (ERD)
 

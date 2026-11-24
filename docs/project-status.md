@@ -1,8 +1,8 @@
 # Báo cáo tiến độ và review dự án Mock E-Wallet
 
-Ngày lập: **22/11/2026**. Kế hoạch gốc: *Kế hoạch 45 ngày Mock E-Wallet* (bắt đầu 31/10/2026). Hôm nay là **ngày 23/45**.
+Ngày lập: **22/11/2026**, cập nhật **24/11/2026** (ngày 25/45). Kế hoạch gốc: *Kế hoạch 45 ngày Mock E-Wallet* (bắt đầu 31/10/2026). Review chi tiết ngày 24/11: [project-review-2026-11-24.md](project-review-2026-11-24.md).
 
-Mọi kết quả trong file này được chạy thật trong ngày lập báo cáo, trừ các mục ghi rõ nguồn khác (số liệu JMeter đo ngày 07/11/2026).
+Mọi kết quả trong file này được chạy thật trong ngày ghi cạnh nó, trừ các mục ghi rõ nguồn khác (số liệu JMeter đo ngày 07/11/2026). Ngày 24/11 đã chạy lại: backend 340/340, mobile 50/50, admin-web lint và build sạch.
 
 ## 1. Tóm tắt
 
@@ -13,8 +13,11 @@ Mọi kết quả trong file này được chạy thật trong ngày lập báo 
   - admin-web lint và build sạch.
 - **Triển khai:** `docker compose up -d --build --wait` dựng đủ 5 dịch vụ ở trạng thái healthy.
 - **Lỗi đã biết:** không còn lỗi mức blocker hay major. Năm phát hiện của lần review 17/11 (F01–F05) và các điểm phụ đã được sửa ở commit `89a2e68`, có test hồi quy.
+- **Từ 22/11 tới 24/11:**
+  - app mobile đã cài và chạy trên điện thoại thật (Xiaomi, Android 13) qua `adb reverse`;
+  - admin-web thiết kế lại theo hệ "Bàn cân" (dark/light, chỉ báo cân bằng Nợ/Có); API thống kê và đối soát trả thêm `totalDebit`/`totalCredit`.
 - **Còn thiếu so với kế hoạch:**
-  - chạy app trên emulator hoặc điện thoại thật (mốc M6 mới đạt một phần);
+  - xác nhận trọn luồng tiền (PIN, OTP, QR, chuyển tiền) trên điện thoại thật (mốc M6 mới đạt một phần);
   - test E2E tự động cho admin-web;
   - pipeline CI.
 
@@ -44,7 +47,7 @@ Sau khi kiểm, stack Docker đã được `docker compose stop` (giữ nguyên 
 |---|---|---|
 | P1: DB và core setup (1–6) | ✅ Xong | V1 có CHECK `balance >= 0`, `amount > 0`, UNIQUE cho idempotency key; trigger ledger append-only; `LedgerTriggerTest` |
 | P2: MVP và locking (7–18) | ✅ Xong | JWT và refresh token xoay vòng; cash-in/out; P2P; `PESSIMISTIC_WRITE` theo thứ tự UUID; idempotency; test đồng thời; Testcontainers |
-| P3: Mobile và web (19–28) | 🟡 Gần xong | App Flutter và admin-web gọi API thật; QR có chữ ký và TTL; OTP lưu HMAC. **Chưa chạy trên emulator hay máy thật**, chưa có E2E trình duyệt tự động |
+| P3: Mobile và web (19–28) | 🟡 Gần xong | App Flutter và admin-web gọi API thật; QR có chữ ký và TTL; OTP lưu HMAC. Đã chạy trên điện thoại thật (24/11: mới tới màn hình đăng nhập, luồng tiền chưa xác nhận); admin-web thiết kế lại; chưa có E2E trình duyệt tự động |
 | P4: 4 extension (29–35) | ✅ Xong | Phí/hạn mức (ledger 3 dòng); outbox → RabbitMQ; webhook ký HMAC, có retry, backoff và DLQ; scheduled transfer |
 | Buffer (36–40) | ✅ Xong | Kiểm toán transaction (F1–F7), rà soát SOLID và ArchUnit, review 17/11 và các bản sửa ngày 21/11 |
 | P5: JMeter và Docker (41–45) | ✅ Xong | `docs/performance.md` (4 kịch bản, số đo thật); Dockerfile multi-stage chạy non-root; compose 5 dịch vụ; README; báo cáo Word ở `report/` |
@@ -58,7 +61,7 @@ Sau khi kiểm, stack Docker đã được `docker compose stop` (giữ nguyên 
 | M3: Chống race condition | Test 100 thread pass | ✅ Có test 100 lệnh hai chiều và test rút cạn ví |
 | M4: Idempotency | Trùng key không tạo thêm giao dịch | ✅ Test song song; JMeter D: 50 request → đúng +1 giao dịch |
 | M5: MVP hoàn chỉnh | API MVP và integration test xanh | ✅ |
-| M6: End-to-end | App và web gọi API thật | 🟡 Web: đã kiểm thủ công trên trình duyệt. Mobile: chạy bản web và widget test, **chưa chạy emulator** |
+| M6: End-to-end | App và web gọi API thật | 🟡 Web: đã kiểm thủ công trên trình duyệt. Mobile: bản web, widget test và **đã chạy trên điện thoại thật** (22/11); luồng PIN/OTP/QR/chuyển tiền trên máy **chưa được xác nhận** |
 | M7: Extension xong | Regression MVP vẫn xanh | ✅ 340/340 |
 | M8: Code freeze | Không còn bug blocker hay major | ✅ Không còn phát hiện mở ở mức P1/P2 |
 | M9: Load test pass | Bất biến số dư giữ nguyên dưới tải | ✅ 4 kịch bản JMeter: tổng mọi ví = 0, không ví âm, đối soát `ok` (đo 07/11) |
@@ -118,7 +121,7 @@ Không có lỗi mới ở mức P1 hay P2. Lần này chỉ sửa tài liệu b
 
 ## 6. Việc còn lại, theo thứ tự ưu tiên
 
-1. **Chạy app mobile trên Android emulator hoặc điện thoại thật** (mốc M6 của kế hoạch): đăng nhập → số dư → quét QR → PIN/OTP → chuyển tiền. Cần system image Android (khoảng 1,5 GB) và KVM. Đây là chỗ duy nhất còn thiếu so với deliverable của kế hoạch.
+1. **Chạy trọn luồng tiền trên điện thoại thật** (mốc M6): đăng nhập → số dư → quét QR → PIN/OTP → chuyển tiền. App đã chạy trên máy qua `adb reverse tcp:8080 tcp:8080` (cách làm: `docs/run-in-vscode.md`); chỉ còn xác nhận luồng. Rút cáp sẽ mất `adb reverse`; mạng có cách ly máy khách thì không dùng được Wi-Fi debugging.
 2. **Test tự động cho admin-web:**
    - unit test cho `apiClient.ts` (refresh lỗi tạm, timeout, single-flight);
    - một vài kịch bản E2E trình duyệt (đăng nhập, khóa user, hoàn tiền).

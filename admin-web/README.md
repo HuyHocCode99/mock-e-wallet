@@ -38,35 +38,46 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 
 **Tra cứu nhanh** (thanh trên cùng, phím `/`): nhập số điện thoại để mở danh sách người dùng đã lọc; dán một UUID thì hệ thống thử lần lượt giao dịch, người dùng, ví và mở trang tìm thấy đầu tiên.
 
-## Giao diện: "Sổ cái"
+## Giao diện: "Bàn cân"
+
+Kế hoạch, bảng màu đã đo tương phản và lý do chọn font: [docs/admin-web-redesign-plan.md](../docs/admin-web-redesign-plan.md).
 
 **Bố cục:**
-- Thanh bên màu mực (ink) chia 3 nhóm: Tổng quan / Vận hành / Kiểm soát. Mục đang mở có vạch đồng thau bên trái; "Hàng đợi sự kiện" có huy hiệu đỏ số sự kiện lỗi (làm mới mỗi 60 giây).
-- Thanh trên cùng: ô tra cứu nhanh. Dưới `lg` (1024px), thanh bên thu thành menu trượt mở bằng nút ☰.
-- Nội dung rộng tối đa `max-w-7xl`. Sau mỗi thao tác ghi thành công hiện một thông báo (toast) ở góc dưới phải; lỗi vẫn hiện ngay trong hộp thoại.
+- Thanh bên 3 nhóm (Tổng quan / Vận hành / Kiểm soát), thu gọn được còn biểu tượng (nhớ trong `localStorage`). "Hàng đợi sự kiện" có số sự kiện lỗi (làm mới mỗi 60 giây).
+- Thanh trên: ô tra cứu nhanh (phím `/`) và nút đổi giao diện sáng/tối. Dưới `lg` (1024px), thanh bên thành menu trượt trên `<dialog>` gốc.
+- Nội dung rộng tối đa 1320px. Chữ căn trái, số tiền căn phải và là cột cuối của bảng.
+- Sau thao tác ghi thành công hiện toast ở góc dưới phải; lỗi hiện ngay trong hộp thoại (`ErrorBox`).
 
-**Token** (`src/index.css`, khối `@theme`):
-- Nền giấy `paper`, màu trung tính `stone` (ấm), thanh bên `ink-*`, màu thương hiệu `brand-*` (cobalt), điểm nhấn `brass-*` (đồng thau) dùng tiết kiệm: mục đang chọn, vạch dưới tiêu đề trang, con số quan trọng.
-- Màu trạng thái chỉ dùng cho trạng thái: emerald = ổn, amber = cảnh báo, rose = nguy hiểm, sky = thông tin. Luôn đi kèm chữ hoặc icon, không bao giờ chỉ dựa vào màu.
-- Font: tiêu đề dùng `.display` (serif sách: Palatino Linotype, Noto Serif, Georgia… có dấu tiếng Việt), chữ thường dùng font hệ thống, số tiền dùng `.figures` (chữ số đều cột). Không tải web font (CSP của nginx chỉ cho `'self'`).
+**Token** (`src/index.css`):
+- Giá trị thật là CSS variable theo theme trên `<html data-theme="dark|light">` (dark mặc định, `src/app/theme.ts`). Khối `@theme inline` ánh xạ chúng thành utility: `bg-canvas/surface/raised`, `border-line/line-strong`, `text-fg/fg-2/fg-3`, `accent`, `debit`, `credit`, `ok`, `warn`, `danger` và các biến thể `*-soft`.
+- Bảng màu, bo góc và bóng mặc định của Tailwind bị reset: `bg-white` hay `text-stone-500` **không sinh CSS**. Chỉ dùng token.
+- Bo góc theo vai trò: `rounded-xs` (badge), `rounded-sm` (nút, ô nhập), `rounded-md` (panel, bảng), `rounded-lg` (dialog). Panel không có bóng; chiều sâu tạo bằng bậc sáng của bề mặt và viền 1px. `shadow-overlay` chỉ cho lớp nổi (dialog, toast, tooltip).
+- Nợ/Có có màu riêng (`debit`, `credit`), không dùng đỏ/xanh lá vì ghi nợ không phải lỗi. Màu trạng thái chỉ dùng cho trạng thái và luôn kèm chữ và biểu tượng có hình dạng riêng.
+- Font duy nhất: Geist Variable (`@fontsource-variable/geist`, tự host, có subset tiếng Việt). Số tiền dùng `.figures` / `.num` (`tabular-nums`). Nhãn viết sentence case, không viết hoa.
+
+**Điểm nhấn:** `src/components/BalanceScale.tsx`, bàn cân Nợ/Có ở Dashboard và Đối soát (dữ liệu `ledger.totalDebit/totalCredit` của API). Tỉ lệ tính bằng BigInt (`percentOf`); khi lệch, phần thiếu vẽ sọc với độ rộng tối thiểu 8px và số chênh lệch là chữ lớn nhất. Đây là chuyển động tự chạy duy nhất (cánh cân mọc khi vào Dashboard); `prefers-reduced-motion` tắt nó.
 
 **Thành phần dùng chung** (`src/components/ui.tsx`):
 
 | Thành phần | Dùng cho |
 |---|---|
-| `PageHeader` | Nhãn nhóm (eyebrow), tiêu đề serif kèm vạch đồng thau, mô tả, nút thao tác, link quay lại |
-| `Card` | Thẻ có tiêu đề và mô tả; `flush` cho bảng tràn viền |
-| `StatCard` | Thẻ KPI có icon |
-| `Badge` | Trạng thái: chấm màu + nhãn tiếng Việt |
+| `PageHeader` | Tiêu đề, mô tả, nút thao tác; trang chi tiết có link quay lại |
+| `Card` | Panel có tiêu đề; `flush` cho bảng tràn viền (dùng `overflow-clip` để tiêu đề cột vẫn dính khi cuộn); `tone="danger"` khi cần chú ý |
+| `StatStrip` | Một dải số liệu phẳng chia bằng vạch mảnh (thay cho lưới thẻ giống nhau) |
+| `Badge` | Trạng thái: biểu tượng theo trạng thái + nhãn tiếng Việt + nền nhạt |
 | `TxType` | Loại giao dịch kèm icon chiều tiền |
 | `IdChip` | UUID rút gọn 8 ký tự, rê chuột xem đủ, nút sao chép |
 | `FilterBar`, `Field` | Hàng bộ lọc phía trên danh sách |
 | `DetailList`, `DetailRow` | Cặp nhãn / giá trị ở trang chi tiết |
-| `EmptyRow`, `TableSkeleton`, `Spinner` | Trạng thái rỗng và đang tải |
-| `ConfirmDialog` | Hộp thoại xác nhận; Esc hoặc bấm nền để đóng khi không bận |
+| `EmptyRow`, `EmptyState` | Trạng thái rỗng, có hành động kế tiếp |
+| `ErrorBox` | Lỗi từ ProblemDetail kèm bước xử lý tiếp theo |
+| `TableSkeleton`, `Skeleton`, `Spinner` | Đang tải, đúng khung nội dung thật |
+| `ConfirmDialog` | Hộp thoại xác nhận trên `<dialog>` gốc: khóa focus, Esc, trả focus về nút đã mở; nút xác nhận mang đúng động từ của hành động |
 | `ReasonField` | Ô lý do (≤ 255, có đếm ký tự); khóa lại sau lần gửi đầu vì nằm trong request hash |
 | `Segmented` | Nhóm nút chọn một (khoảng ngày, trạng thái) |
-| `Toaster` + `toast()` | Thông báo sau thao tác ghi; `toast()` ở `src/components/toast.ts` |
+| `Toaster` + `toast()` | Thông báo sau thao tác ghi; toast lỗi không tự ẩn |
+
+Nút hủy-được trên trang (khóa, hoàn tiền, đóng băng) dùng `btn-danger-outline`; nút đỏ đặc `btn-danger` chỉ nằm trong dialog xác nhận.
 
 **Icon:**
 - Tự vẽ bằng SVG trong `src/components/icons.tsx`: lưới 24px, nét 1,8px, màu `currentColor`.
@@ -84,8 +95,8 @@ Các lệnh khác: `npm run lint` (oxlint), `npm run build` (kiểm tra kiểu b
 - **Tương tác và khả năng truy cập:**
   - Tooltip hiện khi rê chuột **và** khi focus bằng bàn phím; vùng bắt chuột là cả cột.
   - Có nút "Xem dạng bảng".
-  - Màu cột `#4f46e5` đã kiểm tương phản ≥ 3:1 trên nền trắng.
-  - Khi đổi khoảng thời gian, biểu đồ giữ khung cũ và mờ đi trong lúc tải, không nhảy bố cục.
+  - Màu cột là token `--accent` (≥ 5,7:1 trên nền panel ở cả hai theme, yêu cầu cho hình là ≥ 3:1).
+  - Khi đổi khoảng thời gian, biểu đồ giữ khung cũ trong lúc tải (vạch mảnh dưới thanh trên báo đang tải lại), không nhảy bố cục.
 
 ## Thiết kế (tóm tắt)
 - **Một API client** (`src/lib/apiClient.ts`):

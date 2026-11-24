@@ -55,10 +55,10 @@ export function DashboardPage() {
   const waitingEvents = countOf(outbox.data, 'PENDING') + countOf(outbox.data, 'PROCESSING')
   const locked = s?.users.byStatus.LOCKED ?? 0
 
-  const todo: { ok: boolean; icon: ReactNode; text: ReactNode; to: string; action: string }[] = s ? [
-    { ok: ledgerBalanced, icon: <IconXCircle />, text: 'Tổng Nợ khác tổng Có', to: '/reconciliation', action: 'Đối soát' },
-    { ok: walletsZero, icon: <IconXCircle />, text: <>Tổng mọi ví là <span className="figures">{formatMoney(s.wallets.sumOfAllWallets)}</span>, phải bằng 0</>, to: '/reconciliation', action: 'Đối soát' },
-    { ok: failedEvents === 0, icon: <IconQueue />, text: <><span className="figures">{failedEvents.toLocaleString('vi-VN')}</span> sự kiện gửi lỗi, thông báo chưa tới người dùng</>, to: '/outbox?status=FAILED', action: 'Xem' },
+  const todo: { id: string; ok: boolean; icon: ReactNode; text: ReactNode; to: string; action: string }[] = s ? [
+    { id: 'ledger', ok: ledgerBalanced, icon: <IconXCircle />, text: 'Tổng Nợ khác tổng Có', to: '/reconciliation', action: 'Đối soát' },
+    { id: 'wallets', ok: walletsZero, icon: <IconXCircle />, text: <>Tổng mọi ví là <span className="figures">{formatMoney(s.wallets.sumOfAllWallets)}</span>, phải bằng 0</>, to: '/reconciliation', action: 'Đối soát' },
+    { id: 'outbox', ok: failedEvents === 0, icon: <IconQueue />, text: <><span className="figures">{failedEvents.toLocaleString('vi-VN')}</span> sự kiện gửi lỗi, thông báo chưa tới người dùng</>, to: '/outbox?status=FAILED', action: 'Xem' },
   ] : []
   const open = todo.filter(t => !t.ok)
 
@@ -112,7 +112,7 @@ export function DashboardPage() {
             { label: 'Ví người dùng', value: s.wallets.userWallets.toLocaleString('vi-VN') },
             { label: 'Ví đóng băng', value: s.wallets.frozenWallets.toLocaleString('vi-VN') },
             { label: 'Tài khoản đang khóa', value: locked.toLocaleString('vi-VN'), to: '/users?status=LOCKED' },
-            { label: 'Giao dịch hoàn tất', value: completedCount.toLocaleString('vi-VN'), hint: 'trong khoảng đã chọn', to: '/transactions?status=COMPLETED' },
+            { label: 'Giao dịch hoàn tất', value: completedCount.toLocaleString('vi-VN'), hint: 'trong khoảng đã chọn' },
             { label: 'Sự kiện chờ gửi', value: outbox.data ? waitingEvents.toLocaleString('vi-VN') : '…', to: '/outbox?status=PENDING' },
           ]} />
         ) : <Skeleton className="h-20 w-full rounded-md" />}
@@ -130,7 +130,7 @@ export function DashboardPage() {
               ) : (
                 <ul className="divide-y divide-line">
                   {open.map(t => (
-                    <li key={t.to + t.action + String(t.text)} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <li key={t.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                       <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-danger-soft text-danger [&>svg]:size-4">{t.icon}</span>
                       <span className="min-w-0 flex-1 text-fg">{t.text}</span>
                       <Link to={t.to} className="btn btn-sm">{t.action}</Link>
