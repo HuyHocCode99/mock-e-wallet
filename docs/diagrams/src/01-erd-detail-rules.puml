@@ -1,7 +1,7 @@
-@startuml 01-erd-rules
+@startuml 01-erd-detail-rules
 !include _style.iuml
 hide circle
-title 1.3 Luật phí, hạn mức và lịch chuyển tiền
+title 1.4 Lược đồ vật lý: luật phí, hạn mức và lịch
 
 entity fee_rules {
   * id : UUID <<PK>>

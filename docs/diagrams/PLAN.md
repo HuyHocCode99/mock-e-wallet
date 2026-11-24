@@ -82,7 +82,8 @@ Theo nguyên tắc 3, tôi **chưa tự chọn bên nào** cho các điểm dư�
 ## 2. Danh mục sơ đồ đề xuất
 
 Quy ước chung cho mọi file (cập nhật 24/11: chuyển từ Mermaid sang **PlantUML** theo yêu cầu):
-- Mã nguồn `docs/diagrams/src/*.puml`, ảnh `docs/diagrams/img/*.svg` sinh bằng `plantuml.jar` + Graphviz; file `.md` nhúng ảnh và link mã nguồn. Kiểu dùng chung ở `src/_style.iuml`.
+- Mã nguồn `docs/diagrams/src/*.puml` (và `*.dot` cho ERD mức khái niệm), ảnh `docs/diagrams/img/*.svg` sinh bằng `plantuml.jar` + Graphviz; file `.md` nhúng ảnh và link mã nguồn. Kiểu dùng chung ở `src/_style.iuml`.
+- Kiểu trình bày theo hai mẫu người dùng cung cấp (25/11): ERD kiểu Chen (hình thoi quan hệ, gạch chân khóa chính); sơ đồ lớp UML cổ điển (hộp vàng `#FEFECE`, viền `#A80036`, liên kết có vai trò và bản số).
 - **Đường nối chỉ gồm đoạn thẳng và góc vuông** (`skinparam linetype ortho`, cần Graphviz).
 - **Đã cài đặt:** viền liền. **Dự kiến / chưa dùng:** viền nét đứt (`#line.dashed`) + chữ "(dự kiến)" hoặc "(dự phòng)" trong nhãn.
 - Định danh kỹ thuật giữ tiếng Anh, nhãn mô tả tiếng Việt.
@@ -124,10 +125,17 @@ A. ERD + sơ đồ lớp. B. DFD. C. Trạng thái + tuần tự + hoạt độn
 
 ## 5. Sinh lại ảnh từ mã nguồn
 
-Cần Java 17 (đã có), Graphviz (`sudo apt install graphviz`) và `plantuml.jar` (bản đã dùng: 1.2026.9 từ Maven Central, không nằm trong repo).
+Cần Java 17 (đã có), Python 3, Graphviz (`sudo apt install graphviz`) và `plantuml.jar` (bản đã dùng: 1.2026.9 từ Maven Central, không nằm trong repo).
 
 ```bash
 cd docs/diagrams && java -jar /đường/dẫn/plantuml.jar -tsvg -o ../img src/0*.puml
 ```
 
-Kiểm tra cài đặt Graphviz: `java -jar plantuml.jar -testdot` phải in "Installation seems OK". Nếu thiếu Graphviz, PlantUML tự dùng layout Smetana và **đường sẽ cong** (không theo `linetype ortho`).
+```bash
+cd docs/diagrams && python3 src/gen_erd.py && for f in 01-erd-core 01-erd-extensions; do dot -Tsvg src/$f.dot -o img/$f.svg; done
+```
+
+- `gen_erd.py` đọc cột, khóa chính, khóa ngoại thẳng từ `src/main/resources/db/migration/V*.sql`; chỉ động từ quan hệ và bản số được khai báo tay trong script.
+- ERD mức khái niệm (kiểu Chen, có hình thoi quan hệ) dùng Graphviz DOT vì PlantUML không vẽ hình thoi có chữ và `@startdot` bị tắt theo cấu hình bảo mật mặc định của PlantUML.
+- Kiểm tra cài đặt Graphviz: `java -jar plantuml.jar -testdot` phải in "Installation seems OK". Nếu thiếu Graphviz, PlantUML tự dùng layout Smetana và **đường sẽ cong**.
+- Tên sau `@startuml` quyết định tên file ảnh: hai file `.puml` trùng tên sẽ ghi đè ảnh của nhau.

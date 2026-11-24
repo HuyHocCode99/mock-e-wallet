@@ -2,7 +2,7 @@
 !include _style.iuml
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.9 Module infrastructure (b): outbox và giới hạn tần suất
+title 2.12 Module infrastructure (b): outbox và giới hạn tần suất
 
 interface OutboxService {
   +MANDATORY append(OutboxMessage) : UUID

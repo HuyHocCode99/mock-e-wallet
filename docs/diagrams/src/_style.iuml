@@ -1,4 +1,5 @@
-' Shared style for every diagram (included with !include _style.iuml).
+' Shared style for every PlantUML diagram (included with !include _style.iuml).
+' Colors follow the classic UML look the user picked: yellow #FEFECE boxes, dark red #A80036 lines.
 ' - linetype ortho: straight lines with right-angle bends only (needs Graphviz "dot").
 ' - Planned / not implemented elements: add "#line.dashed" to the element and "(dự kiến)" to its label.
 skinparam linetype ortho
@@ -8,13 +9,13 @@ skinparam nodesep 60
 skinparam ranksep 60
 skinparam defaultFontName "DejaVu Sans"
 skinparam defaultFontSize 12
-skinparam ArrowColor #333333
+skinparam ArrowColor #A80036
 skinparam ArrowFontSize 10
 skinparam ArrowFontColor #333333
 skinparam class {
-  BackgroundColor #FFFFFF
-  BorderColor #333333
-  HeaderBackgroundColor #EEF2F6
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+  ArrowColor #A80036
   StereotypeFontSize 10
 }
 skinparam package {

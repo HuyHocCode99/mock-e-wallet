@@ -3,7 +3,7 @@
 left to right direction
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.2 Module auth
+title 2.5 Module auth
 
 class AuthController {
   +register(RegisterRequest)

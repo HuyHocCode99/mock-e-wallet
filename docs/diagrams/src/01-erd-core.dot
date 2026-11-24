@@ -1,0 +1,48 @@
+digraph ERD {
+  graph [splines=ortho, rankdir=LR, nodesep=0.45, ranksep=0.55, pad=0.3, fontname="DejaVu Sans", fontsize=14,
+         labelloc=t, label=<<B>1.1 ERD lõi tiền tệ</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=1.1];
+  users [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>users</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>phone<BR ALIGN="LEFT"/>email<BR ALIGN="LEFT"/>full_name<BR ALIGN="LEFT"/>password_hash<BR ALIGN="LEFT"/>pin_hash<BR ALIGN="LEFT"/>role<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  wallets [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>wallets</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>wallet_type<BR ALIGN="LEFT"/>system_code<BR ALIGN="LEFT"/>currency<BR ALIGN="LEFT"/>balance<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/>version<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  transactions [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>transactions</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>type<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/>amount<BR ALIGN="LEFT"/>fee_amount<BR ALIGN="LEFT"/>currency<BR ALIGN="LEFT"/>source_wallet_id (FK)<BR ALIGN="LEFT"/>destination_wallet_id (FK)<BR ALIGN="LEFT"/>initiated_by (FK)<BR ALIGN="LEFT"/>scheduled_transfer_id (FK)<BR ALIGN="LEFT"/>scheduled_run_at<BR ALIGN="LEFT"/>reversal_of_id (FK)<BR ALIGN="LEFT"/>description<BR ALIGN="LEFT"/>failure_reason<BR ALIGN="LEFT"/>completed_at<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  ledger_entries [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>ledger_entries</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>transaction_id (FK)<BR ALIGN="LEFT"/>wallet_id (FK)<BR ALIGN="LEFT"/>currency (FK)<BR ALIGN="LEFT"/>direction<BR ALIGN="LEFT"/>amount<BR ALIGN="LEFT"/>balance_after<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  idempotency_keys [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>idempotency_keys</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>idempotency_key<BR ALIGN="LEFT"/>request_hash<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/>transaction_id (FK)<BR ALIGN="LEFT"/>response_status<BR ALIGN="LEFT"/>response_body<BR ALIGN="LEFT"/>expires_at<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  scheduled_transfers [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>scheduled_transfers</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>source_wallet_id (FK)<BR ALIGN="LEFT"/>destination_wallet_id (FK)<BR ALIGN="LEFT"/>amount<BR ALIGN="LEFT"/>currency<BR ALIGN="LEFT"/>schedule_type<BR ALIGN="LEFT"/>cron_expression<BR ALIGN="LEFT"/>next_run_at<BR ALIGN="LEFT"/>last_run_at<BR ALIGN="LEFT"/>end_at<BR ALIGN="LEFT"/>run_count<BR ALIGN="LEFT"/>max_runs<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/>last_error<BR ALIGN="LEFT"/>description<BR ALIGN="LEFT"/>consecutive_failures<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  r1 [shape=diamond, label="sở hữu", fontsize=10, margin="0.02,0.02"];
+  users -> r1 [dir=back, arrowtail=teeodot];
+  r1 -> wallets [dir=forward, arrowhead=crowodot];
+  r2 [shape=diamond, label="khởi tạo", fontsize=10, margin="0.02,0.02"];
+  users -> r2 [dir=back, arrowtail=teetee];
+  r2 -> transactions [dir=forward, arrowhead=crowodot];
+  r3 [shape=diamond, label="bị trừ tiền\n(nguồn)", fontsize=10, margin="0.02,0.02"];
+  wallets -> r3 [dir=back, arrowtail=teeodot];
+  r3 -> transactions [dir=forward, arrowhead=crowodot];
+  r4 [shape=diamond, label="được cộng tiền\n(đích)", fontsize=10, margin="0.02,0.02"];
+  wallets -> r4 [dir=back, arrowtail=teeodot];
+  r4 -> transactions [dir=forward, arrowhead=crowodot];
+  r5 [shape=diamond, label="gồm", fontsize=10, margin="0.02,0.02"];
+  transactions -> r5 [dir=back, arrowtail=teetee];
+  r5 -> ledger_entries [dir=forward, arrowhead=crowtee];
+  r6 [shape=diamond, label="ghi sổ", fontsize=10, margin="0.02,0.02"];
+  wallets -> r6 [dir=back, arrowtail=teetee];
+  r6 -> ledger_entries [dir=forward, arrowhead=crowodot];
+  r7 [shape=diamond, label="hoàn cho", fontsize=10, margin="0.02,0.02"];
+  transactions -> r7 [dir=back, arrowtail=teeodot];
+  r7 -> transactions [dir=forward, arrowhead=teeodot];
+  r8 [shape=diamond, label="gửi", fontsize=10, margin="0.02,0.02"];
+  users -> r8 [dir=back, arrowtail=teetee];
+  r8 -> idempotency_keys [dir=forward, arrowhead=crowodot];
+  r9 [shape=diamond, label="lưu kết quả", fontsize=10, margin="0.02,0.02"];
+  transactions -> r9 [dir=back, arrowtail=teeodot];
+  r9 -> idempotency_keys [dir=forward, arrowhead=crowodot];
+  r10 [shape=diamond, label="lập", fontsize=10, margin="0.02,0.02"];
+  users -> r10 [dir=back, arrowtail=teetee];
+  r10 -> scheduled_transfers [dir=forward, arrowhead=crowodot];
+  r11 [shape=diamond, label="nguồn / đích", fontsize=10, margin="0.02,0.02"];
+  wallets -> r11 [dir=back, arrowtail=teetee];
+  r11 -> scheduled_transfers [dir=forward, arrowhead=crowodot];
+  r12 [shape=diamond, label="sinh ra", fontsize=10, margin="0.02,0.02"];
+  scheduled_transfers -> r12 [dir=back, arrowtail=teeodot];
+  r12 -> transactions [dir=forward, arrowhead=crowodot];
+}

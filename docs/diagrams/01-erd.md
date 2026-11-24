@@ -4,11 +4,33 @@
 
 ERD trả lời câu hỏi: **dữ liệu được lưu ở đâu, bảng nào liên kết với bảng nào, và cơ sở dữ liệu tự bảo vệ bất biến nào**. Hệ thống có **13 bảng**: 10 bảng của V1 (đúng như `wallet_context_document.md`) và 3 bảng thêm sau (`processed_events` ở V2, `admin_audit_log` ở V5, `refresh_tokens` ở V6).
 
-Gồm 4 sơ đồ:
-- **1.1 Tổng quan:** 13 bảng, chỉ có khóa chính/khóa ngoại và lực lượng quan hệ.
-- **1.2 Lõi tiền tệ**, **1.3 Luật phí, hạn mức và lịch**, **1.4 Bất đồng bộ, phiên đăng nhập và kiểm toán:** từng cụm bảng với cột đầy đủ.
+Gồm 5 sơ đồ, theo hai mức đọc:
 
-**Quy ước ký hiệu**
+- **Mức khái niệm (kiểu Chen, dễ đọc, dùng khi trình bày):**
+  - **1.1 Lõi tiền tệ:** `users`, `wallets`, `transactions`, `ledger_entries`, `idempotency_keys`, `scheduled_transfers`.
+  - **1.2 Mở rộng:** luật phí/hạn mức, outbox và thông báo, webhook, phiên đăng nhập, nhật ký admin.
+- **Mức vật lý (đủ kiểu dữ liệu và ràng buộc, dùng khi bị hỏi sâu):** 1.3, 1.4, 1.5.
+
+**Quy ước ký hiệu ở mức khái niệm (1.1, 1.2)**
+
+| Ký hiệu | Nghĩa |
+|---|---|
+| Hộp chữ nhật | Thực thể (một bảng). Dòng đầu là tên bảng, bên dưới là các thuộc tính (cột) |
+| Thuộc tính gạch chân | Khóa chính |
+| `(FK)` sau thuộc tính | Khóa ngoại |
+| `(V2)`, `(V5)`, `(V6)` cạnh tên bảng | Bảng thêm ở migration đó; không ghi gì là có từ V1 |
+| Hình thoi có chữ | Mối quan hệ, đọc theo chiều trái → phải, ví dụ "`users` **sở hữu** `wallets`" |
+| Vạch đôi `‖` ở đầu đường | Đúng một (1) |
+| Vạch + vòng tròn `+o` | Không hoặc một (0..1) |
+| Chân chim + vòng tròn | Không hoặc nhiều (0..N) |
+| Chân chim + vạch | Một hoặc nhiều (1..N) |
+| Ký hiệu nằm sát thực thể | Số **tối đa**; ký hiệu xa hơn là số **tối thiểu** |
+| Đường và hình thoi nét chấm, có chữ "(không FK)" | Quan hệ có thật trong nghiệp vụ nhưng **không có khóa ngoại** trong cơ sở dữ liệu (xem 3.3) |
+| Đường nối | Chỉ gồm đoạn thẳng và góc vuông |
+
+`created_at`/`updated_at` không ghi ở mức khái niệm.
+
+**Quy ước ký hiệu ở mức vật lý (1.3–1.5)**
 
 | Ký hiệu | Nghĩa |
 |---|---|
@@ -16,48 +38,47 @@ Gồm 4 sơ đồ:
 | `*` trước tên cột | Cột `NOT NULL` |
 | Phần dưới đường chấm `..` trong bảng | Ràng buộc UNIQUE nhiều cột hoặc FK kép |
 | `{A, B, C}` sau kiểu | Các giá trị CHECK cho phép |
-| `\|\|--o{` (chân chim) | Một – không hoặc nhiều (1 – 0..N) |
-| `\|\|--\|{` | Một – một hoặc nhiều (1 – 1..N) |
-| `\|o--o{` | Không hoặc một – không hoặc nhiều: khóa ngoại cho phép NULL |
-| `\|o--o\|` | Không hoặc một – không hoặc một |
+| `\|\|--o{` (chân chim) | Một – không hoặc nhiều; nhãn là tên ràng buộc FK thật |
 | Kiểu `NUMERIC(19,4)` | Mọi cột tiền. Riêng `fee_rules.percent_rate` là `NUMERIC(7,6)` |
 | Kiểu `TIMESTAMPTZ` | Mốc thời gian có múi giờ |
-| `<<V2>>`, `<<V5>>`, `<<V6>>` cạnh tên bảng; (V4), (V5) sau cột | Bảng hoặc cột được thêm ở migration đó; không ghi gì là có từ V1 |
-| Đường nối | Chỉ gồm đoạn thẳng và góc vuông (`linetype ortho`); nhãn là tên ràng buộc FK thật |
 
-**Chỉ những quan hệ có khóa ngoại thật mới được vẽ bằng đường nối.** Quan hệ logic không có FK được liệt kê riêng ở mục 3.3, không vẽ, để sơ đồ không gợi ý rằng cơ sở dữ liệu kiểm tra chúng.
-
-10 bảng của V1 có `created_at` và `updated_at` kiểu `TIMESTAMPTZ`; `updated_at` do trigger `fn_set_updated_at` cập nhật ở 9 bảng (không có ở `ledger_entries`, vì bảng này không bao giờ bị UPDATE). Ba bảng thêm sau chỉ có một mốc thời gian: `processed_events.processed_at`, `admin_audit_log.created_at`, `refresh_tokens.created_at`. Hai cột này được lược bớt trong sơ đồ chi tiết để dễ đọc, trừ chỗ có ý nghĩa nghiệp vụ.
+10 bảng của V1 có `created_at` và `updated_at` kiểu `TIMESTAMPTZ`; `updated_at` do trigger `fn_set_updated_at` cập nhật ở 9 bảng (không có ở `ledger_entries`, vì bảng này không bao giờ bị UPDATE). Ba bảng thêm sau chỉ có một mốc thời gian: `processed_events.processed_at`, `admin_audit_log.created_at`, `refresh_tokens.created_at`.
 
 ## 2. Sơ đồ
 
-Sơ đồ vẽ bằng PlantUML; ảnh SVG sinh từ mã nguồn `.puml` (cách sinh lại: xem `README.md`).
+Mức khái niệm vẽ bằng Graphviz DOT (`src/*.dot`, sinh tự động từ migration bằng `src/gen_erd.py`); mức vật lý vẽ bằng PlantUML (`src/*.puml`). Lý do dùng DOT cho mức khái niệm: PlantUML không vẽ được hình thoi có chữ, và chế độ nhúng DOT (`@startdot`) bị tắt trong cấu hình bảo mật mặc định của PlantUML 1.2026.9. Cả hai đều render bằng Graphviz nên đường nối giống nhau.
 
-### 1.1 Tổng quan 13 bảng
-
-![ERD tổng quan 13 bảng](img/01-erd-overview.svg)
-
-Mã nguồn: [`src/01-erd-overview.puml`](src/01-erd-overview.puml)
-
-`fee_rules` và `processed_events` không có khóa ngoại nào nên đứng riêng, có ghi chú bên dưới.
-
-### 1.2 Chi tiết: lõi tiền tệ
+### 1.1 Lõi tiền tệ (mức khái niệm)
 
 ![ERD lõi tiền tệ](img/01-erd-core.svg)
 
-Mã nguồn: [`src/01-erd-core.puml`](src/01-erd-core.puml)
+Mã nguồn: [`src/01-erd-core.dot`](src/01-erd-core.dot), sinh bởi [`src/gen_erd.py`](src/gen_erd.py).
 
-### 1.3 Chi tiết: luật phí, hạn mức và lịch chuyển tiền
+Cách đọc một quan hệ, ví dụ hình thoi "sở hữu": phía `users` là `+o` (0..1), phía `wallets` là chân chim + vòng tròn (0..N). Nghĩa là một người dùng sở hữu không hoặc nhiều ví (thực tế mỗi loại tiền một ví), và một ví thuộc **không hoặc một** người dùng: ví SYSTEM không thuộc ai.
 
-![ERD luật phí, hạn mức và lịch](img/01-erd-rules.svg)
+### 1.2 Mở rộng (mức khái niệm)
 
-Mã nguồn: [`src/01-erd-rules.puml`](src/01-erd-rules.puml)
+![ERD mở rộng](img/01-erd-extensions.svg)
 
-### 1.4 Chi tiết: bất đồng bộ, phiên đăng nhập và kiểm toán
+Mã nguồn: [`src/01-erd-extensions.dot`](src/01-erd-extensions.dot). `transactions` ở đây chỉ vẽ khóa để nối, cột đầy đủ xem 1.1.
 
-![ERD bất đồng bộ, phiên đăng nhập và kiểm toán](img/01-erd-async.svg)
+### 1.3 Lược đồ vật lý: lõi tiền tệ
 
-Mã nguồn: [`src/01-erd-async.puml`](src/01-erd-async.puml)
+![Lược đồ vật lý lõi tiền tệ](img/01-erd-detail-core.svg)
+
+Mã nguồn: [`src/01-erd-detail-core.puml`](src/01-erd-detail-core.puml)
+
+### 1.4 Lược đồ vật lý: luật phí, hạn mức và lịch
+
+![Lược đồ vật lý luật phí, hạn mức và lịch](img/01-erd-detail-rules.svg)
+
+Mã nguồn: [`src/01-erd-detail-rules.puml`](src/01-erd-detail-rules.puml)
+
+### 1.5 Lược đồ vật lý: bất đồng bộ, phiên đăng nhập, kiểm toán
+
+![Lược đồ vật lý bất đồng bộ, phiên đăng nhập, kiểm toán](img/01-erd-detail-async.svg)
+
+Mã nguồn: [`src/01-erd-detail-async.puml`](src/01-erd-detail-async.puml)
 
 ## 3. Giải thích
 
@@ -100,6 +121,8 @@ Mã nguồn: [`src/01-erd-async.puml`](src/01-erd-async.puml)
 
 ### 3.3 Quan hệ logic không có khóa ngoại
 
+Ở mức khái niệm (1.2), hai quan hệ đầu được vẽ nét chấm với chữ "(không FK)"; ở mức vật lý chúng không được vẽ.
+
 | Cột | Trỏ tới | Vì sao không có FK |
 |---|---|---|
 | `outbox_events.aggregate_id` | `transactions.id` | Outbox là hạ tầng dùng chung, không phụ thuộc bảng nghiệp vụ nào |
@@ -120,4 +143,5 @@ Mã nguồn: [`src/01-erd-async.puml`](src/01-erd-async.puml)
 
 - `src/main/resources/db/migration/V1__init_schema.sql` đến `V6__refresh_tokens.sql` (toàn bộ bảng, cột, FK, CHECK, UNIQUE, trigger).
 - `docs/wallet_context_document.md` mục 4: đã so từng dòng với V1, khớp.
+- Mẫu trình bày do người dùng cung cấp (ERD kiểu Chen có hình thoi quan hệ).
 - `transaction/service/DoubleEntryBooker.java` (số dòng bút toán khi có phí), `infrastructure/idempotency/IdempotencyKeyRepository.java` (`ON CONFLICT`), `notification/ProcessedEventStore.java` (giá trị `consumer`).

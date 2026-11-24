@@ -1,0 +1,38 @@
+digraph ERD {
+  graph [splines=ortho, rankdir=LR, nodesep=0.45, ranksep=0.55, pad=0.3, fontname="DejaVu Sans", fontsize=14,
+         labelloc=t, label=<<B>1.2 ERD mở rộng: luật, thông báo, webhook, phiên đăng nhập, kiểm toán</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=1.1];
+  users [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>users</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>phone<BR ALIGN="LEFT"/>email<BR ALIGN="LEFT"/>full_name<BR ALIGN="LEFT"/>password_hash<BR ALIGN="LEFT"/>pin_hash<BR ALIGN="LEFT"/>role<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  transactions [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>transactions</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR/><FONT POINT-SIZE="9">xem 1.1</FONT></TD></TR></TABLE>>];
+  fee_rules [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>fee_rules</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>transaction_type<BR ALIGN="LEFT"/>currency<BR ALIGN="LEFT"/>fee_type<BR ALIGN="LEFT"/>flat_amount<BR ALIGN="LEFT"/>percent_rate<BR ALIGN="LEFT"/>min_amount<BR ALIGN="LEFT"/>max_amount<BR ALIGN="LEFT"/>min_fee<BR ALIGN="LEFT"/>max_fee<BR ALIGN="LEFT"/>is_active<BR ALIGN="LEFT"/>effective_from<BR ALIGN="LEFT"/>effective_to<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  limit_rules [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>limit_rules</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>transaction_type<BR ALIGN="LEFT"/>limit_type<BR ALIGN="LEFT"/>currency<BR ALIGN="LEFT"/>max_amount<BR ALIGN="LEFT"/>max_count<BR ALIGN="LEFT"/>is_active<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  webhook_endpoints [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>webhook_endpoints</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>url<BR ALIGN="LEFT"/>secret_encrypted<BR ALIGN="LEFT"/>is_active<BR ALIGN="LEFT"/>consecutive_failures<BR ALIGN="LEFT"/>last_success_at<BR ALIGN="LEFT"/>last_failure_at<BR ALIGN="LEFT"/>previous_secret_encrypted<BR ALIGN="LEFT"/>previous_secret_expires_at<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  outbox_events [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>outbox_events</B></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>destination<BR ALIGN="LEFT"/>webhook_endpoint_id (FK)<BR ALIGN="LEFT"/>aggregate_type<BR ALIGN="LEFT"/>aggregate_id<BR ALIGN="LEFT"/>event_type<BR ALIGN="LEFT"/>routing_key<BR ALIGN="LEFT"/>payload<BR ALIGN="LEFT"/>status<BR ALIGN="LEFT"/>attempts<BR ALIGN="LEFT"/>next_attempt_at<BR ALIGN="LEFT"/>published_at<BR ALIGN="LEFT"/>last_error<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  processed_events [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>processed_events</B> <FONT POINT-SIZE="9">(V2)</FONT></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>consumer</U><BR ALIGN="LEFT"/><U>event_id</U><BR ALIGN="LEFT"/>processed_at<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  refresh_tokens [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>refresh_tokens</B> <FONT POINT-SIZE="9">(V6)</FONT></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>user_id (FK)<BR ALIGN="LEFT"/>family_id<BR ALIGN="LEFT"/>token_hash<BR ALIGN="LEFT"/>expires_at<BR ALIGN="LEFT"/>revoked_at<BR ALIGN="LEFT"/>revoke_reason<BR ALIGN="LEFT"/>replaced_by<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  admin_audit_log [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD BGCOLOR="#E8EDF3" BORDER="1" SIDES="B"><B>admin_audit_log</B> <FONT POINT-SIZE="9">(V5)</FONT></TD></TR><TR><TD ALIGN="LEFT" BALIGN="LEFT"><U>id</U><BR ALIGN="LEFT"/>admin_id (FK)<BR ALIGN="LEFT"/>action<BR ALIGN="LEFT"/>target_type<BR ALIGN="LEFT"/>target_id<BR ALIGN="LEFT"/>reason<BR ALIGN="LEFT"/>details<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+  r1 [shape=diamond, label="áp dụng", fontsize=10, margin="0.02,0.02"];
+  users -> r1 [dir=back, arrowtail=teeodot];
+  r1 -> limit_rules [dir=forward, arrowhead=crowodot];
+  r2 [shape=diamond, label="đăng ký", fontsize=10, margin="0.02,0.02"];
+  users -> r2 [dir=back, arrowtail=teetee];
+  r2 -> webhook_endpoints [dir=forward, arrowhead=crowodot];
+  r3 [shape=diamond, label="nhận", fontsize=10, margin="0.02,0.02"];
+  webhook_endpoints -> r3 [dir=back, arrowtail=teeodot];
+  r3 -> outbox_events [dir=forward, arrowhead=crowodot];
+  r4 [shape=diamond, label="phát sinh\n(không FK)", fontsize=10, margin="0.02,0.02", style=dotted];
+  transactions -> r4 [dir=back, arrowtail=teetee, style=dotted];
+  r4 -> outbox_events [dir=forward, arrowhead=crowtee, style=dotted];
+  r5 [shape=diamond, label="được xử lý\n(không FK)", fontsize=10, margin="0.02,0.02", style=dotted];
+  outbox_events -> r5 [dir=back, arrowtail=teetee, style=dotted];
+  r5 -> processed_events [dir=forward, arrowhead=crowodot, style=dotted];
+  r6 [shape=diamond, label="có phiên", fontsize=10, margin="0.02,0.02"];
+  users -> r6 [dir=back, arrowtail=teetee];
+  r6 -> refresh_tokens [dir=forward, arrowhead=crowodot];
+  r7 [shape=diamond, label="thực hiện\n(admin)", fontsize=10, margin="0.02,0.02"];
+  users -> r7 [dir=back, arrowtail=teetee];
+  r7 -> admin_audit_log [dir=forward, arrowhead=crowodot];
+  note_fee_rules [shape=note, style=filled, fillcolor="#FFFBEA", color="#B8A24A", fontsize=10, label="Không có FK: áp dụng theo\ntransaction_type và currency"];
+  note_fee_rules -> fee_rules [style=dashed, arrowhead=none, color="#B8A24A"];
+}

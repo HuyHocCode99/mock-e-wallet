@@ -3,7 +3,7 @@
 left to right direction
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.7 Module transaction (c): phí, hạn mức, hoàn tiền, truy vấn
+title 2.10 Module transaction (c): phí, hạn mức, hoàn tiền, truy vấn
 
 class FeeQuoteController {
   +quote(type, amount)

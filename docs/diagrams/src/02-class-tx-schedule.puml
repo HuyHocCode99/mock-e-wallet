@@ -2,7 +2,7 @@
 !include _style.iuml
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.6 Module transaction (b): lịch chuyển tiền
+title 2.9 Module transaction (b): lịch chuyển tiền
 
 class ScheduledTransferController {
   +create(CreateScheduleRequest, idempotencyKey)

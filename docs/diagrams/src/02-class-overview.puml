@@ -2,7 +2,7 @@
 !include _style.iuml
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.1 Tổng quan ranh giới module
+title 2.4 Tổng quan ranh giới module
 
 package auth {
   interface UserQueryService

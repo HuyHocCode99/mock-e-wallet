@@ -3,7 +3,7 @@
 left to right direction
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.10 Module notification và webhook
+title 2.13 Module notification và webhook
 
 class TransactionNotificationListener {
   +onTransactionEvent(Message, Channel)

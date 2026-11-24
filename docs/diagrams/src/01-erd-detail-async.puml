@@ -1,7 +1,7 @@
-@startuml 01-erd-async
+@startuml 01-erd-detail-async
 !include _style.iuml
 hide circle
-title 1.4 Bất đồng bộ, phiên đăng nhập và kiểm toán
+title 1.5 Lược đồ vật lý: bất đồng bộ, phiên đăng nhập, kiểm toán
 
 entity outbox_events {
   * id : UUID <<PK>>  cũng là event id

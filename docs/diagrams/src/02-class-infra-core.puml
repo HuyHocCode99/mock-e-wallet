@@ -3,7 +3,7 @@
 left to right direction
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.8 Module infrastructure (a): idempotency, bảo mật, nhật ký admin
+title 2.11 Module infrastructure (a): idempotency, bảo mật, nhật ký admin
 
 interface IdempotencyService {
   +MANDATORY claim(UUID userId, String key, String requestHash) : Optional<StoredResponse>

@@ -1,7 +1,7 @@
-@startuml 01-erd-core
+@startuml 01-erd-detail-core
 !include _style.iuml
 hide circle
-title 1.2 Lõi tiền tệ
+title 1.3 Lược đồ vật lý: lõi tiền tệ (kiểu dữ liệu)
 
 entity users {
   * id : UUID <<PK>>

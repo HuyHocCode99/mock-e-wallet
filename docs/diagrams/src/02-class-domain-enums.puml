@@ -1,0 +1,99 @@
+@startuml 02-class-domain-enums
+!include _style.iuml
+skinparam nodesep 25
+skinparam ranksep 30
+title 2.3 Các enum dùng trong lớp miền
+
+enum UserRole {
+  USER
+  MERCHANT
+  ADMIN
+}
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  CLOSED
+}
+enum WalletType {
+  USER
+  SYSTEM
+}
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+enum TransactionType {
+  CASH_IN
+  CASH_OUT
+  TRANSFER
+  REVERSAL
+}
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REVERSED
+}
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+enum ScheduleType {
+  ONCE
+  RECURRING
+}
+enum ScheduleStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+enum FeeType {
+  FLAT
+  PERCENT
+  FLAT_PLUS_PERCENT
+}
+enum LimitType {
+  PER_TRANSACTION
+  DAILY
+  MONTHLY
+}
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+enum OutboxDestination {
+  RABBITMQ
+  WEBHOOK
+}
+enum RevokeReason {
+  ROTATED
+  LOGOUT
+  LOGOUT_ALL
+  REUSE
+  ACCOUNT_LOCKED
+}
+UserRole -[hidden]right- UserStatus
+UserStatus -[hidden]right- WalletType
+WalletType -[hidden]right- WalletStatus
+WalletStatus -[hidden]right- TransactionType
+UserRole -[hidden]down- TransactionStatus
+TransactionStatus -[hidden]right- EntryDirection
+EntryDirection -[hidden]right- IdempotencyStatus
+IdempotencyStatus -[hidden]right- ScheduleType
+ScheduleType -[hidden]right- ScheduleStatus
+TransactionStatus -[hidden]down- FeeType
+FeeType -[hidden]right- LimitType
+LimitType -[hidden]right- OutboxStatus
+OutboxStatus -[hidden]right- OutboxDestination
+OutboxDestination -[hidden]right- RevokeReason
+@enduml

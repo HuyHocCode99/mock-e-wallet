@@ -2,7 +2,7 @@
 !include _style.iuml
 hide empty members
 skinparam classAttributeIconSize 0
-title 2.5 Module transaction (a): chuyển tiền và nạp/rút
+title 2.8 Module transaction (a): chuyển tiền và nạp/rút
 
 class TransferController {
   +transfer(TransferRequest, idempotencyKey)
