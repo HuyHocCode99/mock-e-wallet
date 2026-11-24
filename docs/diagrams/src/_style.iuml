@@ -1,0 +1,28 @@
+' Shared style for every diagram (included with !include _style.iuml).
+' - linetype ortho: straight lines with right-angle bends only (needs Graphviz "dot").
+' - Planned / not implemented elements: add "#line.dashed" to the element and "(dự kiến)" to its label.
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundCorner 4
+skinparam nodesep 60
+skinparam ranksep 60
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 10
+skinparam ArrowFontColor #333333
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  HeaderBackgroundColor #EEF2F6
+  StereotypeFontSize 10
+}
+skinparam package {
+  BackgroundColor #FAFBFC
+  BorderColor #8494A7
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FFFBEA
+  BorderColor #B8A24A
+}

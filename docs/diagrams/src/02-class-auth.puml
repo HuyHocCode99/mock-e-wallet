@@ -1,0 +1,97 @@
+@startuml 02-class-auth
+!include _style.iuml
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.2 Module auth
+
+class AuthController {
+  +register(RegisterRequest)
+  +login(LoginRequest)
+  +refresh(RefreshRequest)
+  +logout(RefreshRequest)
+  +logoutAll()
+  +setPin(SetPinRequest)
+}
+class RegistrationService {
+  +register(RegisterRequest) : RegisterResponse
+}
+class LoginService {
+  +login(LoginRequest, String clientIp) : LoginResponse
+  +refresh(String refreshToken) : LoginResponse
+}
+class RefreshTokenService {
+  +issueForLogin(User) : Issued
+  +@Tx rotate(String rawToken) : Issued
+  +logout(String rawToken)
+  +logoutAll(UUID userId) : int
+  +MANDATORY revokeAllForLockedUser(UUID userId) : int
+}
+interface PinVerifier {
+  +verify(UUID userId, String pin)
+}
+class PinService {
+  +setPin(UUID userId, String currentPin, String newPin)
+  +verify(UUID userId, String pin)
+}
+interface OtpVerifier {
+  +transferRequiresOtp(BigDecimal) : boolean
+  +cashOutRequiresOtp(BigDecimal) : boolean
+  +verifyAndConsume(UUID, OtpPurpose, String context, String code, String consumerKey)
+}
+class OtpService {
+  +request(UUID, OtpPurpose, String context) : Issued
+}
+interface OtpSender {
+  +send(String phone, String code, OtpPurpose, Duration ttl)
+}
+class DevLogOtpSender
+interface UserQueryService {
+  +findActiveUserIdByPhone(String) : Optional<UUID>
+  +isActive(UUID) : boolean
+  +isActiveAdmin(UUID) : boolean
+  +isActiveMerchant(UUID) : boolean
+  +findPhone(UUID) : Optional<String>
+}
+class UserQueryServiceImpl
+class AdminUserService {
+  +@Tx setStatus(UUID adminId, UUID targetId, UserStatus, String reason, String key) : IdempotentResponse
+  +@Tx setRole(UUID adminId, UUID targetId, UserRole, String reason, String key) : IdempotentResponse
+}
+class User <<entity>> {
+  id : UUID
+  phone : String
+  passwordHash : String
+  pinHash : String
+  role : UserRole
+  status : UserStatus
+}
+class RefreshToken <<entity>> {
+  id : UUID
+  familyId : UUID
+  tokenHash : String
+  expiresAt : Instant
+  revokeReason : RevokeReason
+  +isRevoked() : boolean
+}
+interface UserRepository <<repository>>
+interface RefreshTokenRepository <<repository>>
+
+AuthController ..> RegistrationService
+AuthController ..> LoginService
+AuthController ..> RefreshTokenService
+AuthController ..> PinService
+LoginService ..> RefreshTokenService
+PinService ..|> PinVerifier
+OtpService ..|> OtpVerifier
+OtpService ..> OtpSender
+DevLogOtpSender ..|> OtpSender
+UserQueryServiceImpl ..|> UserQueryService
+AdminUserService ..> RefreshTokenService
+RegistrationService ..> UserRepository
+LoginService ..> UserRepository
+UserQueryServiceImpl ..> UserRepository
+RefreshTokenService ..> RefreshTokenRepository
+UserRepository --> User
+RefreshTokenRepository --> RefreshToken
+@enduml

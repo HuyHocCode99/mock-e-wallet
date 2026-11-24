@@ -1,0 +1,82 @@
+@startuml 02-class-tx-transfer
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.5 Module transaction (a): chuyển tiền và nạp/rút
+
+class TransferController {
+  +transfer(TransferRequest, idempotencyKey)
+}
+class WalletCashController {
+  +cashIn(CashInRequest, idempotencyKey)
+  +cashOut(CashOutRequest, idempotencyKey)
+}
+class TransferFacade <<facade>> {
+  +transfer(TransferCommand, String pin) : TransferResult
+  +transfer(TransferCommand, String pin, String otp) : TransferResult
+}
+class CashFacade <<facade>> {
+  +cashIn(CashCommand) : CashResult
+  +cashOut(CashCommand, String pin) : CashResult
+  +cashOut(CashCommand, String pin, String otp) : CashResult
+}
+class TransferService {
+  +@Tx transferMoney(TransferCommand) : TransferResult
+  +@Tx transferScheduled(ScheduledTransferCommand) : TransferResult
+  -execute(...) : TransferResult
+}
+class CashService {
+  +@Tx cashIn(CashCommand) : CashResult
+  +@Tx cashOut(CashCommand) : CashResult
+}
+class DoubleEntryBooker {
+  +MANDATORY book(TransactionType, UUID debitWalletId, UUID creditWalletId, BigDecimal amount, BigDecimal fee, UUID feeWalletId, ...) : Booking
+}
+class TransactionEvents {
+  +MANDATORY completed(Transaction, List<Recipient>) : UUID
+}
+class TransactionInputs {
+  +amount(BigDecimal) : BigDecimal
+  +phone(String) : String
+  +clientKey(String) : String
+}
+class Transaction <<entity>> {
+  id : UUID
+  type : TransactionType
+  status : TransactionStatus
+  amount : BigDecimal
+  feeAmount : BigDecimal
+  sourceWalletId : UUID
+  destinationWalletId : UUID
+  reversalOfId : UUID
+  +markReversed()
+}
+interface TransactionRepository <<repository>>
+class FeeService
+class LimitService
+interface PinVerifier
+interface OtpVerifier
+interface WalletService
+interface LedgerService
+interface IdempotencyService
+
+TransferController ..> TransferFacade
+WalletCashController ..> CashFacade
+TransferFacade ..> PinVerifier
+TransferFacade ..> OtpVerifier
+TransferFacade ..> TransferService
+CashFacade ..> CashService
+TransferService ..> IdempotencyService
+TransferService ..> FeeService
+TransferService ..> LimitService
+TransferService ..> WalletService : lockInOrder
+TransferService ..> DoubleEntryBooker
+TransferService ..> TransactionEvents
+CashService ..> DoubleEntryBooker
+DoubleEntryBooker ..> WalletService : debit / credit
+DoubleEntryBooker ..> LedgerService : post
+DoubleEntryBooker ..> TransactionRepository
+TransactionRepository --> Transaction
+TransferController ..> TransactionInputs
+WalletCashController ..> TransactionInputs
+@enduml

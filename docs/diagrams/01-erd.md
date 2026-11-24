@@ -12,15 +12,18 @@ Gồm 4 sơ đồ:
 
 | Ký hiệu | Nghĩa |
 |---|---|
-| `PK`, `FK`, `UK` | Khóa chính, khóa ngoại, cột nằm trong ràng buộc UNIQUE |
-| `\|\|--o{` | Một – không hoặc nhiều (1 – 0..N) |
+| `<<PK>>`, `<<FK>>`, `<<UK>>` | Khóa chính, khóa ngoại, cột nằm trong ràng buộc UNIQUE |
+| `*` trước tên cột | Cột `NOT NULL` |
+| Phần dưới đường chấm `..` trong bảng | Ràng buộc UNIQUE nhiều cột hoặc FK kép |
+| `{A, B, C}` sau kiểu | Các giá trị CHECK cho phép |
+| `\|\|--o{` (chân chim) | Một – không hoặc nhiều (1 – 0..N) |
 | `\|\|--\|{` | Một – một hoặc nhiều (1 – 1..N) |
 | `\|o--o{` | Không hoặc một – không hoặc nhiều: khóa ngoại cho phép NULL |
 | `\|o--o\|` | Không hoặc một – không hoặc một |
-| Nhãn trên đường nối | Tên ràng buộc FK thật trong migration |
-| Kiểu `NUMERIC` | Tiền luôn là `NUMERIC(19,4)`; độ chính xác ghi trong chú thích cột vì Mermaid không cho dấu phẩy trong tên kiểu. Riêng `fee_rules.percent_rate` là `NUMERIC(7,6)` |
+| Kiểu `NUMERIC(19,4)` | Mọi cột tiền. Riêng `fee_rules.percent_rate` là `NUMERIC(7,6)` |
 | Kiểu `TIMESTAMPTZ` | Mốc thời gian có múi giờ |
-| (V4), (V5)… trong chú thích | Cột hoặc bảng được thêm ở migration đó; không ghi gì là có từ V1 |
+| `<<V2>>`, `<<V5>>`, `<<V6>>` cạnh tên bảng; (V4), (V5) sau cột | Bảng hoặc cột được thêm ở migration đó; không ghi gì là có từ V1 |
+| Đường nối | Chỉ gồm đoạn thẳng và góc vuông (`linetype ortho`); nhãn là tên ràng buộc FK thật |
 
 **Chỉ những quan hệ có khóa ngoại thật mới được vẽ bằng đường nối.** Quan hệ logic không có FK được liệt kê riêng ở mục 3.3, không vẽ, để sơ đồ không gợi ý rằng cơ sở dữ liệu kiểm tra chúng.
 
@@ -28,246 +31,33 @@ Gồm 4 sơ đồ:
 
 ## 2. Sơ đồ
 
+Sơ đồ vẽ bằng PlantUML; ảnh SVG sinh từ mã nguồn `.puml` (cách sinh lại: xem `README.md`).
+
 ### 1.1 Tổng quan 13 bảng
 
-```mermaid
-erDiagram
-    users ||--o{ wallets : "fk_wallets_user (null với ví SYSTEM)"
-    users ||--o{ transactions : "fk_tx_user (initiated_by)"
-    users ||--o{ idempotency_keys : "fk_idem_user"
-    users ||--o{ scheduled_transfers : "fk_sched_user"
-    users |o--o{ limit_rules : "fk_limit_user (null = rule mặc định)"
-    users ||--o{ webhook_endpoints : "fk_webhook_user"
-    users ||--o{ refresh_tokens : "fk_refresh_user"
-    users ||--o{ admin_audit_log : "fk_audit_admin (admin_id)"
+![ERD tổng quan 13 bảng](img/01-erd-overview.svg)
 
-    wallets |o--o{ transactions : "fk_tx_src / fk_tx_dst"
-    wallets ||--o{ ledger_entries : "fk_ledger_wallet (wallet_id, currency)"
-    wallets ||--o{ scheduled_transfers : "fk_sched_src / fk_sched_dst"
+Mã nguồn: [`src/01-erd-overview.puml`](src/01-erd-overview.puml)
 
-    transactions ||--|{ ledger_entries : "fk_ledger_tx (2 hoặc 3 dòng)"
-    transactions |o--o{ idempotency_keys : "fk_idem_tx"
-    transactions |o--o| transactions : "fk_tx_reversal (reversal_of_id)"
-    scheduled_transfers |o--o{ transactions : "fk_tx_sched"
-
-    webhook_endpoints |o--o{ outbox_events : "fk_outbox_webhook"
-
-    fee_rules {
-        UUID id PK
-    }
-    processed_events {
-        VARCHAR consumer PK
-        UUID event_id PK
-    }
-```
-
-`fee_rules` và `processed_events` không có khóa ngoại nào nên đứng riêng.
+`fee_rules` và `processed_events` không có khóa ngoại nào nên đứng riêng, có ghi chú bên dưới.
 
 ### 1.2 Chi tiết: lõi tiền tệ
 
-```mermaid
-erDiagram
-    users ||--o{ wallets : "fk_wallets_user"
-    users ||--o{ transactions : "fk_tx_user"
-    users ||--o{ idempotency_keys : "fk_idem_user"
-    wallets |o--o{ transactions : "fk_tx_src / fk_tx_dst"
-    wallets ||--o{ ledger_entries : "fk_ledger_wallet"
-    transactions ||--|{ ledger_entries : "fk_ledger_tx"
-    transactions |o--o{ idempotency_keys : "fk_idem_tx"
-    transactions |o--o| transactions : "fk_tx_reversal"
+![ERD lõi tiền tệ](img/01-erd-core.svg)
 
-    users {
-        UUID id PK
-        VARCHAR(20) phone UK "uq_users_phone"
-        VARCHAR(255) email UK "uq_users_email, có thể null"
-        VARCHAR(150) full_name
-        VARCHAR(100) password_hash "BCrypt"
-        VARCHAR(100) pin_hash "BCrypt, null khi chưa đặt PIN"
-        VARCHAR(20) role "USER, MERCHANT, ADMIN"
-        VARCHAR(20) status "ACTIVE, LOCKED, CLOSED"
-    }
-    wallets {
-        UUID id PK "UK cùng currency: uq_wallets_id_ccy"
-        UUID user_id FK "null với ví SYSTEM"
-        VARCHAR(10) wallet_type "USER, SYSTEM"
-        VARCHAR(30) system_code UK "SYSTEM_CASH, SYSTEM_FEE"
-        CHAR(3) currency "VND"
-        NUMERIC balance "(19,4); CHECK >= 0 nếu USER"
-        VARCHAR(20) status "ACTIVE, FROZEN, CLOSED"
-        BIGINT version "optimistic lock"
-    }
-    transactions {
-        UUID id PK
-        VARCHAR(20) type "CASH_IN, CASH_OUT, TRANSFER, REVERSAL"
-        VARCHAR(20) status "PENDING, COMPLETED, FAILED, REVERSED"
-        NUMERIC amount "(19,4); > 0"
-        NUMERIC fee_amount "(19,4); >= 0"
-        CHAR(3) currency
-        UUID source_wallet_id FK "ví bị DEBIT"
-        UUID destination_wallet_id FK "ví được CREDIT"
-        UUID initiated_by FK "users.id"
-        UUID scheduled_transfer_id FK "chỉ lệnh hẹn giờ"
-        TIMESTAMPTZ scheduled_run_at "đi cặp với cột trên"
-        UUID reversal_of_id FK "chỉ khi type = REVERSAL"
-        VARCHAR(255) description
-        VARCHAR(255) failure_reason
-        TIMESTAMPTZ completed_at
-        TIMESTAMPTZ created_at
-    }
-    ledger_entries {
-        UUID id PK
-        UUID transaction_id FK
-        UUID wallet_id FK "FK kép (wallet_id, currency)"
-        CHAR(3) currency FK
-        VARCHAR(6) direction "DEBIT, CREDIT"
-        NUMERIC amount "(19,4); > 0"
-        NUMERIC balance_after "(19,4); số dư ví sau dòng này"
-        TIMESTAMPTZ created_at
-    }
-    idempotency_keys {
-        UUID id PK
-        UUID user_id FK "UK cùng idempotency_key"
-        VARCHAR(128) idempotency_key UK "uq_idem_user_key"
-        CHAR(64) request_hash "SHA-256 của nội dung request"
-        VARCHAR(20) status "IN_PROGRESS, COMPLETED, FAILED"
-        UUID transaction_id FK
-        SMALLINT response_status
-        JSONB response_body "trả lại khi replay"
-        TIMESTAMPTZ expires_at "now() + 24h"
-    }
-```
+Mã nguồn: [`src/01-erd-core.puml`](src/01-erd-core.puml)
 
 ### 1.3 Chi tiết: luật phí, hạn mức và lịch chuyển tiền
 
-```mermaid
-erDiagram
-    users |o--o{ limit_rules : "fk_limit_user"
-    users ||--o{ scheduled_transfers : "fk_sched_user"
-    wallets ||--o{ scheduled_transfers : "fk_sched_src / fk_sched_dst"
-    scheduled_transfers |o--o{ transactions : "fk_tx_sched"
+![ERD luật phí, hạn mức và lịch](img/01-erd-rules.svg)
 
-    fee_rules {
-        UUID id PK
-        VARCHAR(20) transaction_type "CASH_IN, CASH_OUT, TRANSFER"
-        CHAR(3) currency
-        VARCHAR(20) fee_type "FLAT, PERCENT, FLAT_PLUS_PERCENT"
-        NUMERIC flat_amount "(19,4)"
-        NUMERIC percent_rate "(7,6); 0..1"
-        NUMERIC min_amount "(19,4); khoảng [min, max)"
-        NUMERIC max_amount "(19,4); null = không giới hạn"
-        NUMERIC min_fee "(19,4)"
-        NUMERIC max_fee "(19,4); null = không giới hạn"
-        BOOLEAN is_active "không xóa, chỉ tắt"
-        TIMESTAMPTZ effective_from
-        TIMESTAMPTZ effective_to
-    }
-    limit_rules {
-        UUID id PK
-        UUID user_id FK "null = rule mặc định"
-        VARCHAR(20) transaction_type "CASH_IN, CASH_OUT, TRANSFER, ALL"
-        VARCHAR(20) limit_type "PER_TRANSACTION, DAILY, MONTHLY"
-        CHAR(3) currency
-        NUMERIC max_amount "(19,4); > 0"
-        INT max_count "null = không giới hạn số lần"
-        BOOLEAN is_active
-    }
-    scheduled_transfers {
-        UUID id PK
-        UUID user_id FK
-        UUID source_wallet_id FK
-        UUID destination_wallet_id FK "khác ví nguồn"
-        NUMERIC amount "(19,4); > 0"
-        CHAR(3) currency
-        VARCHAR(10) schedule_type "ONCE, RECURRING"
-        VARCHAR(100) cron_expression "chỉ RECURRING"
-        TIMESTAMPTZ next_run_at "giây tròn"
-        TIMESTAMPTZ last_run_at
-        TIMESTAMPTZ end_at
-        INT run_count
-        INT max_runs
-        VARCHAR(20) status "ACTIVE, PAUSED, COMPLETED, CANCELLED, FAILED"
-        INT consecutive_failures "(V4)"
-        VARCHAR(500) last_error "không chứa số dư"
-        VARCHAR(255) description
-    }
-    transactions {
-        UUID id PK
-        UUID scheduled_transfer_id FK "UK cùng scheduled_run_at: uq_tx_sched_run"
-        TIMESTAMPTZ scheduled_run_at UK
-    }
-    users {
-        UUID id PK
-    }
-    wallets {
-        UUID id PK
-    }
-```
+Mã nguồn: [`src/01-erd-rules.puml`](src/01-erd-rules.puml)
 
 ### 1.4 Chi tiết: bất đồng bộ, phiên đăng nhập và kiểm toán
 
-```mermaid
-erDiagram
-    users ||--o{ webhook_endpoints : "fk_webhook_user"
-    users ||--o{ refresh_tokens : "fk_refresh_user"
-    users ||--o{ admin_audit_log : "fk_audit_admin"
-    webhook_endpoints |o--o{ outbox_events : "fk_outbox_webhook"
+![ERD bất đồng bộ, phiên đăng nhập và kiểm toán](img/01-erd-async.svg)
 
-    outbox_events {
-        UUID id PK "cũng là event id gửi đi"
-        VARCHAR(10) destination "RABBITMQ, WEBHOOK"
-        UUID webhook_endpoint_id FK "chỉ khi WEBHOOK"
-        VARCHAR(50) aggregate_type "TRANSACTION"
-        UUID aggregate_id "id giao dịch, không có FK"
-        VARCHAR(100) event_type
-        VARCHAR(150) routing_key
-        JSONB payload "không chứa số dư, SĐT"
-        VARCHAR(12) status "PENDING, PROCESSING, PUBLISHED, FAILED"
-        INT attempts "dùng làm fencing token"
-        TIMESTAMPTZ next_attempt_at "backoff"
-        TIMESTAMPTZ published_at
-        TEXT last_error
-    }
-    processed_events {
-        VARCHAR(100) consumer PK "notification hoặc notification:userId"
-        UUID event_id PK "= outbox_events.id, không có FK"
-        TIMESTAMPTZ processed_at "(V2)"
-    }
-    webhook_endpoints {
-        UUID id PK "cũng là AAD khi mã hóa secret"
-        UUID user_id FK "chủ là MERCHANT"
-        VARCHAR(2048) url "https"
-        TEXT secret_encrypted "AES-256-GCM"
-        TEXT previous_secret_encrypted "(V5) khi xoay secret"
-        TIMESTAMPTZ previous_secret_expires_at "(V5)"
-        BOOLEAN is_active "tự tắt sau 10 lần lỗi"
-        INT consecutive_failures
-        TIMESTAMPTZ last_success_at
-        TIMESTAMPTZ last_failure_at
-    }
-    refresh_tokens {
-        UUID id PK "(V6)"
-        UUID user_id FK
-        UUID family_id "chuỗi xoay vòng"
-        VARCHAR(64) token_hash UK "SHA-256, không lưu token gốc"
-        TIMESTAMPTZ expires_at
-        TIMESTAMPTZ revoked_at "đi cặp với revoke_reason"
-        VARCHAR(20) revoke_reason "ROTATED, LOGOUT, LOGOUT_ALL, REUSE, ACCOUNT_LOCKED"
-        UUID replaced_by "token kế tiếp, không có FK"
-    }
-    admin_audit_log {
-        UUID id PK "(V5)"
-        UUID admin_id FK
-        VARCHAR(50) action "AuditActions"
-        VARCHAR(30) target_type
-        UUID target_id "không có FK"
-        VARCHAR(255) reason
-        JSONB details "không chứa số dư, secret"
-        TIMESTAMPTZ created_at
-    }
-    users {
-        UUID id PK
-    }
-```
+Mã nguồn: [`src/01-erd-async.puml`](src/01-erd-async.puml)
 
 ## 3. Giải thích
 

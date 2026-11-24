@@ -81,11 +81,12 @@ Theo nguyên tắc 3, tôi **chưa tự chọn bên nào** cho các điểm dư�
 
 ## 2. Danh mục sơ đồ đề xuất
 
-Quy ước chung cho mọi file:
-- **Đã cài đặt:** nét liền, màu mặc định.
-- **Dự kiến / chưa dùng:** nét đứt (`stroke-dasharray`) + chữ "(dự kiến)" hoặc "(dự phòng)" trong nhãn. Dùng `classDef planned` cho flowchart, ghi chú `note` cho state/sequence vì `stateDiagram` không hỗ trợ nét đứt ổn định.
+Quy ước chung cho mọi file (cập nhật 24/11: chuyển từ Mermaid sang **PlantUML** theo yêu cầu):
+- Mã nguồn `docs/diagrams/src/*.puml`, ảnh `docs/diagrams/img/*.svg` sinh bằng `plantuml.jar` + Graphviz; file `.md` nhúng ảnh và link mã nguồn. Kiểu dùng chung ở `src/_style.iuml`.
+- **Đường nối chỉ gồm đoạn thẳng và góc vuông** (`skinparam linetype ortho`, cần Graphviz).
+- **Đã cài đặt:** viền liền. **Dự kiến / chưa dùng:** viền nét đứt (`#line.dashed`) + chữ "(dự kiến)" hoặc "(dự phòng)" trong nhãn.
 - Định danh kỹ thuật giữ tiếng Anh, nhãn mô tả tiếng Việt.
-- Mỗi file có 5 phần: mục đích và cách đọc → Mermaid → giải thích → điểm cần nhấn mạnh khi bảo vệ → nguồn đã dùng.
+- Mỗi file có 5 phần: mục đích và cách đọc → sơ đồ → giải thích → điểm cần nhấn mạnh khi bảo vệ → nguồn đã dùng.
 
 | File | Nội dung | Số sơ đồ | Điều chỉnh so với brief và lý do |
 |---|---|---|---|
@@ -99,32 +100,34 @@ Quy ước chung cho mọi file:
 | `08-component.md` | Thành phần logic (module + phụ thuộc cho phép, theo quy tắc ArchUnit); giao diện Flutter / admin-web / REST; triển khai theo `docker-compose.yml` (5 container, 2 mạng, 3 volume, cổng). Phần dự kiến (CI, nhà cung cấp SMS/push, ngân hàng) nét đứt. | 3 | |
 | `README.md` | Mục lục: sơ đồ, mục đích, nguồn, trạng thái (khớp code / dự kiến), danh sách điểm lệch tồn đọng. | | |
 
-**Không đề xuất thêm** sơ đồ giao tiếp (communication diagram): nó trùng thông tin với sơ đồ tuần tự, chỉ khác cách bày, và Mermaid không hỗ trợ.
+**Không đề xuất thêm** sơ đồ giao tiếp (communication diagram): nó trùng thông tin với sơ đồ tuần tự, chỉ khác cách bày.
 **Không bỏ** sơ đồ nào trong khung của brief: mỗi loại trả lời một câu hỏi khác nhau của hội đồng.
 
 ---
 
-## 3. Kiểm tra chất lượng: cần bạn chọn cách kiểm render
+## 3. Kiểm tra chất lượng
 
-Không có Mermaid trên máy. Có ba cách:
+Công cụ render (đã được duyệt, không thêm vào dự án): `plantuml-1.2026.9.jar` tải từ Maven Central (SHA-1 đã đối chiếu) và Graphviz (`sudo apt install graphviz`, do bạn cài). Ban đầu dùng Mermaid 11.4.1; đã đổi sang PlantUML ngày 24/11 vì cần đường nối thẳng, vuông góc.
 
-| Cách | Tải về | Kiểm được gì |
-|---|---|---|
-| A. Tải gói `mermaid@11.4.1` từ npm registry vào thư mục tạm (không thêm vào dự án), phục vụ cục bộ, rồi gọi `mermaid.parse()` và `mermaid.render()` cho từng khối trong trình duyệt của app | Khoảng 62 MB sau giải nén | Cú pháp và render ra SVG thật. Phiên bản giống lần kiểm `architecture.md` trước đây |
-| B. `@mermaid-js/mermaid-cli` qua npx | Thêm Chromium cho Puppeteer (khoảng vài trăm MB) | Như A, và xuất được PNG/SVG cho báo cáo Word |
-| C. Không tải gì | Không | Chỉ rà bằng mắt; ghi rõ "chưa render" trong README |
-
-Tôi đề xuất **A**: nhẹ hơn, và không cần Chromium vì đã có sẵn trình duyệt của app.
-
-Các kiểm tra còn lại không cần tải gì và sẽ làm thật:
-- đối chiếu ERD với migration (bảng, cột quan trọng, FK);
-- đối chiếu tên lớp và phương thức trong sơ đồ lớp và sơ đồ tuần tự với code (bằng `grep`);
-- kiểm tra tên nhất quán giữa các sơ đồ;
-- bảng cân bằng DFD.
-
----
+Mỗi nhóm:
+- render toàn bộ `.puml` ra SVG, quét lỗi cú pháp và soi ảnh;
+- đối chiếu ERD với migration (bảng, cột, FK) bằng script;
+- đối chiếu tên lớp và phương thức trong sơ đồ lớp và tuần tự với code;
+- kiểm tra tên nhất quán giữa các sơ đồ và bảng cân bằng DFD.
 
 ## 4. Thực hiện sau khi duyệt
 
 Nhánh `docs/diagrams`, 4 nhóm, mỗi nhóm một commit, dừng lại sau mỗi nhóm cho bạn xem:
 A. ERD + sơ đồ lớp. B. DFD. C. Trạng thái + tuần tự + hoạt động. D. Use case + thành phần + README.
+
+---
+
+## 5. Sinh lại ảnh từ mã nguồn
+
+Cần Java 17 (đã có), Graphviz (`sudo apt install graphviz`) và `plantuml.jar` (bản đã dùng: 1.2026.9 từ Maven Central, không nằm trong repo).
+
+```bash
+cd docs/diagrams && java -jar /đường/dẫn/plantuml.jar -tsvg -o ../img src/0*.puml
+```
+
+Kiểm tra cài đặt Graphviz: `java -jar plantuml.jar -testdot` phải in "Installation seems OK". Nếu thiếu Graphviz, PlantUML tự dùng layout Smetana và **đường sẽ cong** (không theo `linetype ortho`).

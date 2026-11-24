@@ -1,0 +1,79 @@
+@startuml 01-erd-rules
+!include _style.iuml
+hide circle
+title 1.3 Luật phí, hạn mức và lịch chuyển tiền
+
+entity fee_rules {
+  * id : UUID <<PK>>
+  --
+  * transaction_type : VARCHAR(20)  {CASH_IN, CASH_OUT, TRANSFER}
+  * currency : CHAR(3)
+  * fee_type : VARCHAR(20)  {FLAT, PERCENT, FLAT_PLUS_PERCENT}
+  * flat_amount : NUMERIC(19,4)
+  * percent_rate : NUMERIC(7,6)  0..1
+  * min_amount : NUMERIC(19,4)  khoảng [min, max)
+  max_amount : NUMERIC(19,4)
+  * min_fee : NUMERIC(19,4)
+  max_fee : NUMERIC(19,4)
+  * is_active : BOOLEAN  không xóa, chỉ tắt
+  * effective_from : TIMESTAMPTZ
+  effective_to : TIMESTAMPTZ
+}
+
+entity limit_rules {
+  * id : UUID <<PK>>
+  --
+  user_id : UUID <<FK>>  null = rule mặc định
+  * transaction_type : VARCHAR(20)  {CASH_IN, CASH_OUT, TRANSFER, ALL}
+  * limit_type : VARCHAR(20)  {PER_TRANSACTION, DAILY, MONTHLY}
+  * currency : CHAR(3)
+  * max_amount : NUMERIC(19,4)  > 0
+  max_count : INT
+  * is_active : BOOLEAN
+  ..
+  UNIQUE một phần cho dòng is_active:
+  (transaction_type, limit_type, currency) khi user_id null
+  (user_id, transaction_type, limit_type, currency)
+}
+
+entity scheduled_transfers {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * source_wallet_id : UUID <<FK>>
+  * destination_wallet_id : UUID <<FK>>  khác ví nguồn
+  * amount : NUMERIC(19,4)  > 0
+  * currency : CHAR(3)
+  * schedule_type : VARCHAR(10)  {ONCE, RECURRING}
+  cron_expression : VARCHAR(100)  chỉ RECURRING
+  * next_run_at : TIMESTAMPTZ  giây tròn
+  last_run_at : TIMESTAMPTZ
+  end_at : TIMESTAMPTZ
+  * run_count : INT
+  max_runs : INT
+  * status : VARCHAR(20)  {ACTIVE, PAUSED, COMPLETED, CANCELLED, FAILED}
+  * consecutive_failures : INT  (V4)
+  last_error : VARCHAR(500)
+  description : VARCHAR(255)
+}
+
+entity users {
+  * id : UUID <<PK>>
+}
+entity wallets {
+  * id : UUID <<PK>>
+}
+entity transactions {
+  * id : UUID <<PK>>
+  --
+  scheduled_transfer_id : UUID <<FK>>
+  scheduled_run_at : TIMESTAMPTZ
+  ..
+  UNIQUE (scheduled_transfer_id, scheduled_run_at)
+}
+
+users |o--o{ limit_rules : fk_limit_user
+users ||--o{ scheduled_transfers : fk_sched_user
+wallets ||--o{ scheduled_transfers : fk_sched_src / fk_sched_dst
+scheduled_transfers |o--o{ transactions : fk_tx_sched
+@enduml

@@ -1,0 +1,74 @@
+@startuml 02-class-tx-rules
+!include _style.iuml
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.7 Module transaction (c): phí, hạn mức, hoàn tiền, truy vấn
+
+class FeeQuoteController {
+  +quote(type, amount)
+}
+class AdminRuleController
+class AdminRuleService {
+  +createFeeRule(UUID adminId, FeeRuleRequest, String key) : IdempotentResponse
+  +updateFeeRule(UUID adminId, UUID id, FeeRuleRequest, String key) : IdempotentResponse
+  +createLimitRule(UUID adminId, LimitRuleRequest, String key) : IdempotentResponse
+  +updateLimitRule(UUID adminId, UUID id, LimitRuleRequest, String key) : IdempotentResponse
+}
+class FeeService {
+  +@Tx quote(TransactionType, String currency, BigDecimal amount) : Quote
+  +requireExpected(BigDecimal expected, BigDecimal actual)
+}
+class FeeCalculator {
+  +quote(List<Rule>, String type, String currency, BigDecimal amount, Instant at) : Quote
+}
+class LimitService {
+  +MANDATORY check(UUID userId, TransactionType, String currency, BigDecimal amount)
+}
+class FeeRule <<entity>> {
+  feeType : FeeType
+  flatAmount : BigDecimal
+  percentRate : BigDecimal
+  minFee : BigDecimal
+  maxFee : BigDecimal
+}
+class LimitRule <<entity>> {
+  userId : UUID
+  transactionType : String
+  limitType : LimitType
+  maxAmount : BigDecimal
+  maxCount : Integer
+}
+class AdminTransactionController {
+  +search(...)
+  +detail(UUID id)
+  +stats(from, to)
+  +reverse(UUID id, ReverseRequest)
+}
+class ReversalService {
+  +@Tx reverse(UUID adminId, UUID originalId, String reason, String key) : ReversalResult
+}
+class AdminTransactionQueryService {
+  +search(TransactionSearchCriteria, int page, int size) : PageResponse
+  +detail(UUID transactionId) : AdminTransactionDetail
+  +@Tx stats(LocalDate from, LocalDate to) : AdminStats
+}
+class TransactionQueryService {
+  +@Tx history(UUID userId, int limit, String cursor, HistoryFilter) : HistoryPage
+  +@Tx detail(UUID userId, UUID transactionId) : TransactionDetail
+}
+interface FeeRuleRepository <<repository>>
+interface LimitRuleRepository <<repository>>
+
+FeeQuoteController ..> FeeService
+AdminRuleController ..> AdminRuleService
+AdminRuleService ..> FeeRuleRepository
+AdminRuleService ..> LimitRuleRepository
+FeeService ..> FeeRuleRepository
+FeeService ..> FeeCalculator
+LimitService ..> LimitRuleRepository
+FeeRuleRepository --> FeeRule
+LimitRuleRepository --> LimitRule
+AdminTransactionController ..> ReversalService
+AdminTransactionController ..> AdminTransactionQueryService
+@enduml

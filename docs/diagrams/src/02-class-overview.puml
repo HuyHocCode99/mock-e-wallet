@@ -1,0 +1,54 @@
+@startuml 02-class-overview
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.1 Tổng quan ranh giới module
+
+package auth {
+  interface UserQueryService
+  interface PinVerifier
+  interface OtpVerifier
+}
+package wallet {
+  interface WalletService
+}
+package ledger {
+  interface LedgerService
+}
+package infrastructure {
+  interface IdempotencyService
+  interface OutboxService
+  class OutboxDeliveries
+  class AdminAuditService
+}
+package webhook {
+  interface WebhookEventService
+  class WebhookDispatcher
+}
+package transaction {
+  class TransferFacade <<facade>>
+  class TransferService
+  class DoubleEntryBooker
+  class TransactionEvents
+  class ReversalService
+}
+package notification {
+  class TransactionNotificationListener
+}
+
+TransferFacade ..> PinVerifier
+TransferFacade ..> OtpVerifier
+TransferFacade ..> TransferService
+TransferService ..> UserQueryService
+TransferService ..> IdempotencyService
+TransferService ..> DoubleEntryBooker
+TransferService ..> TransactionEvents
+DoubleEntryBooker ..> WalletService
+DoubleEntryBooker ..> LedgerService
+ReversalService ..> LedgerService
+ReversalService ..> AdminAuditService
+TransactionEvents ..> OutboxService
+TransactionEvents ..> WebhookEventService
+WebhookDispatcher ..> OutboxDeliveries
+WebhookDispatcher ..> UserQueryService
+@enduml
