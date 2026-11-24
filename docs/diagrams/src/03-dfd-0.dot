@@ -1,0 +1,26 @@
+digraph DFD {
+  graph [splines=polyline, rankdir=LR, nodesep=0.5, ranksep=1.1, pad=0.3, fontname="DejaVu Sans",
+         fontsize=14, labelloc=t, label=<<B>Mức 0: sơ đồ ngữ cảnh</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=0.8, fontname="DejaVu Sans", fontsize=9];
+  "U" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Người dùng
+(app Flutter)"];
+  "0" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>0</B></TD></TR><TR><TD>Hệ thống ví điện tử<BR/>Mock E-Wallet</TD></TR></TABLE>>];
+  "M" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Merchant
+(gọi API webhook)"];
+  "A" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Quản trị viên
+(admin-web)"];
+  "SMS" [shape=box, style="filled,dashed", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Nhà cung cấp SMS/Push
+(dự kiến)"];
+  "MS" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Hệ thống của merchant
+(nhận webhook)"];
+  "U" -> "0" [label="thông tin đăng ký\nSĐT, mật khẩu\nrefresh token\nPIN mới\nyêu cầu OTP\nyêu cầu xem số dư, lịch sử\nyêu cầu tạo / xác minh QR\nsố tiền cần báo giá phí\nyêu cầu nạp / rút / chuyển\n(số tiền, SĐT nhận, PIN, OTP, khóa)\nyêu cầu tạo / tạm dừng /\ntiếp tục / hủy lịch"];
+  "0" -> "U" [label="access token, refresh token\nkết quả đăng ký\nsố dư, lịch sử, chi tiết giao dịch\nQR đã ký, kết quả xác minh\nphí dự kiến\ntừ chối: sai PIN, cần OTP\nkết quả lưu sẵn (replay)\ntừ chối: phí đã đổi\ntừ chối: không đủ tiền,\nvượt hạn mức\nkết quả giao dịch\nthông tin lịch"];
+  "M" -> "0" [label="SĐT, mật khẩu\nURL, yêu cầu xoay secret /\nbật lại / xóa (khóa)"];
+  "0" -> "M" [label="access token, refresh token\nsecret (một lần),\ndanh sách endpoint"];
+  "A" -> "0" [label="SĐT, mật khẩu\nyêu cầu hoàn tiền\n(lý do, khóa)\nlệnh quản trị + lý do\n(khóa, vai trò, đóng băng, luật,\nhủy lịch, gửi lại sự kiện)\nyêu cầu tra cứu,\nthống kê, đối soát"];
+  "0" -> "A" [label="access token, refresh token\nkết quả hoàn tiền\ndanh sách, thống kê,\nbáo cáo đối soát, nhật ký"];
+  "0" -> "SMS" [label="mã OTP (hiện ghi log)\nthông báo giao dịch\n(hiện ghi log)", style=dashed];
+  "0" -> "MS" [label="sự kiện ký HMAC"];
+  "MS" -> "0" [label="phản hồi HTTP"];
+}
