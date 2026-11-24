@@ -1,0 +1,25 @@
+@startuml 04-state-schedule
+!include _style.iuml
+skinparam nodesep 150
+skinparam ranksep 120
+title 4.3 Vòng đời scheduled_transfers.status
+
+state ACTIVE : Chờ đến next_run_at
+state PAUSED
+state COMPLETED
+state CANCELLED
+state FAILED
+
+[*] --> ACTIVE : ScheduledTransferService.create()\n[PIN, OTP nếu số tiền lớn;\ntối đa 10 lịch/user]
+ACTIVE --> ACTIVE : recordSuccess / recordFailure / skipRun\n[RECURRING, còn mốc chạy kế tiếp]
+ACTIVE --> PAUSED : (1) pause() [chủ lịch]\n(2) recordFailure() [RECURRING,\n    lỗi liên tiếp >= 3]
+PAUSED --> ACTIVE : resume(next) [chủ lịch;\nreset số lỗi liên tiếp]
+ACTIVE --> COMPLETED : (1) recordSuccess() [ONCE, hoặc đủ max_runs]\n(2) hết mốc cron hoặc mốc kế tiếp sau end_at\n(3) skipRun() [ONCE, lần chạy đã có\n    giao dịch: uq_tx_sched_run]
+ACTIVE --> FAILED : (1) recordFailure() [ONCE]\n(2) markMissed() [ONCE trễ quá 6h,\n    không trừ tiền]
+ACTIVE --> CANCELLED : cancel()\n[chủ lịch hoặc admin]
+PAUSED --> CANCELLED : cancel()\n[chủ lịch hoặc admin]
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+FAILED --> [*]
+@enduml

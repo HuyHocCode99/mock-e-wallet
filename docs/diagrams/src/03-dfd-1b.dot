@@ -1,0 +1,56 @@
+digraph DFD {
+  graph [splines=polyline, rankdir=LR, nodesep=0.5, ranksep=1.1, pad=0.3, fontname="DejaVu Sans",
+         fontsize=14, labelloc=t, label=<<B>Mức 1 (trang 2/3): tiến trình 3.0 và 4.0</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=0.8, fontname="DejaVu Sans", fontsize=9];
+  "U" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Người dùng
+(app Flutter)"];
+  "3" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>3.0</B></TD></TR><TR><TD>Xử lý giao dịch tiền</TD></TR></TABLE>>];
+  "A" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Quản trị viên
+(admin-web)"];
+  "D1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D1</B></TD><TD SIDES="TB">users</TD></TR></TABLE>>];
+  "D14" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D14</B></TD><TD SIDES="TB">Redis: bộ đếm, OTP băm</TD></TR></TABLE>>];
+  "4" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>4.0</B></TD></TR><TR><TD>Lịch chuyển tiền</TD></TR></TABLE>>];
+  "D5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D5</B></TD><TD SIDES="TB">idempotency_keys</TD></TR></TABLE>>];
+  "D2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D2</B></TD><TD SIDES="TB">wallets</TD></TR></TABLE>>];
+  "D7" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D7</B></TD><TD SIDES="TB">fee_rules</TD></TR></TABLE>>];
+  "D3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D3</B></TD><TD SIDES="TB">transactions</TD></TR></TABLE>>];
+  "D8" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D8</B></TD><TD SIDES="TB">limit_rules</TD></TR></TABLE>>];
+  "D4" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D4</B></TD><TD SIDES="TB">ledger_entries</TD></TR></TABLE>>];
+  "D13" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D13</B></TD><TD SIDES="TB">admin_audit_log</TD></TR></TABLE>>];
+  "D9" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D9</B></TD><TD SIDES="TB">webhook_endpoints</TD></TR></TABLE>>];
+  "D10" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D10</B></TD><TD SIDES="TB">outbox_events</TD></TR></TABLE>>];
+  "D6" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D6</B></TD><TD SIDES="TB">scheduled_transfers</TD></TR></TABLE>>];
+  "U" -> "3" [label="yêu cầu nạp / rút / chuyển\n(số tiền, SĐT nhận, PIN, OTP, khóa)"];
+  "A" -> "3" [label="yêu cầu hoàn tiền\n(lý do, khóa)"];
+  "D1" -> "3" [label="PIN băm, role, trạng thái\nngười nhận theo SĐT\nchủ endpoint còn MERCHANT"];
+  "3" -> "D14" [label="lần thử PIN, OTP đã dùng"];
+  "D14" -> "3" [label="số lần thử, OTP băm"];
+  "3" -> "U" [label="từ chối: sai PIN, cần OTP\nkết quả lưu sẵn (replay)\ntừ chối: phí đã đổi\ntừ chối: không đủ tiền,\nvượt hạn mức\nkết quả giao dịch"];
+  "4" -> "3" [label="lệnh chuyển đến hạn"];
+  "3" -> "D5" [label="khóa + hash nội dung\nkết quả (COMPLETED)"];
+  "D5" -> "3" [label="kết quả đã lưu"];
+  "D2" -> "3" [label="mã ví nguồn, đích\nsố dư, trạng thái\n(đã khóa)"];
+  "D7" -> "3" [label="luật phí"];
+  "D3" -> "3" [label="giao dịch gốc (khóa),\nlượng đã dùng"];
+  "D8" -> "3" [label="luật hạn mức"];
+  "D4" -> "3" [label="bút toán gốc"];
+  "3" -> "D3" [label="giao dịch COMPLETED,\ngốc → REVERSED"];
+  "3" -> "D4" [label="2–3 dòng bút toán"];
+  "3" -> "D2" [label="số dư mới"];
+  "3" -> "D13" [label="nhật ký hoàn tiền"];
+  "D9" -> "3" [label="endpoint đang bật"];
+  "3" -> "D10" [label="sự kiện RABBITMQ, WEBHOOK"];
+  "3" -> "A" [label="kết quả hoàn tiền"];
+  "3" -> "4" [label="kết quả lần chạy"];
+  "U" -> "4" [label="yêu cầu tạo / tạm dừng /\ntiếp tục / hủy lịch"];
+  "4" -> "U" [label="thông tin lịch"];
+  "D1" -> "4" [label="PIN băm, người nhận"];
+  "4" -> "D14" [label="lần thử PIN, OTP đã dùng"];
+  "D14" -> "4" [label="số lần thử, OTP băm"];
+  "D2" -> "4" [label="mã ví nguồn, đích"];
+  "4" -> "D5" [label="khóa, kết quả"];
+  "D5" -> "4" [label="kết quả đã lưu"];
+  "4" -> "D6" [label="lịch, lần chạy kế tiếp"];
+  "D6" -> "4" [label="lịch đến hạn"];
+}

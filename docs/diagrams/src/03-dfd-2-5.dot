@@ -1,0 +1,44 @@
+digraph DFD {
+  graph [splines=polyline, rankdir=LR, nodesep=0.5, ranksep=1.1, pad=0.3, fontname="DejaVu Sans",
+         fontsize=14, labelloc=t, label=<<B>Mức 2: phân rã tiến trình 5.0 Thông báo và webhook</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=0.8, fontname="DejaVu Sans", fontsize=9];
+  "D10" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D10</B></TD><TD SIDES="TB">outbox_events</TD></TR></TABLE>>];
+  "5.1" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>5.1</B></TD></TR><TR><TD>Chuyển tiếp outbox<BR/>sang RabbitMQ</TD></TR></TABLE>>];
+  "D15" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D15</B></TD><TD SIDES="TB">RabbitMQ: hàng đợi sự kiện</TD></TR></TABLE>>];
+  "5.2" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>5.2</B></TD></TR><TR><TD>Xử lý thông báo<BR/>(consumer)</TD></TR></TABLE>>];
+  "D11" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D11</B></TD><TD SIDES="TB">processed_events</TD></TR></TABLE>>];
+  "SMS" [shape=box, style="filled,dashed", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Nhà cung cấp SMS/Push
+(dự kiến)"];
+  "5.3" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>5.3</B></TD></TR><TR><TD>Gửi webhook<BR/>có chữ ký</TD></TR></TABLE>>];
+  "D9" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D9</B></TD><TD SIDES="TB">webhook_endpoints</TD></TR></TABLE>>];
+  "D1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D1</B></TD><TD SIDES="TB">users</TD></TR></TABLE>>];
+  "MS" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Hệ thống của merchant
+(nhận webhook)"];
+  "M" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Merchant
+(gọi API webhook)"];
+  "5.4" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>5.4</B></TD></TR><TR><TD>Quản lý endpoint<BR/>webhook</TD></TR></TABLE>>];
+  "D5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D5</B></TD><TD SIDES="TB">idempotency_keys</TD></TR></TABLE>>];
+  "D10" -> "5.1" [label="sự kiện RABBITMQ chờ gửi"];
+  "5.1" -> "D15" [label="message sự kiện"];
+  "5.1" -> "D10" [label="PUBLISHED / lỗi,\nlần thử kế"];
+  "D15" -> "5.2" [label="message sự kiện"];
+  "D11" -> "5.2" [label="dấu đã xử lý"];
+  "5.2" -> "D11" [label="dấu mới"];
+  "5.2" -> "SMS" [label="thông báo giao dịch\n(hiện ghi log)", style=dashed];
+  "D10" -> "5.3" [label="sự kiện WEBHOOK đến hạn"];
+  "D9" -> "5.3" [label="URL, secret mã hóa"];
+  "D1" -> "5.3" [label="chủ còn MERCHANT"];
+  "5.3" -> "MS" [label="sự kiện ký HMAC"];
+  "MS" -> "5.3" [label="phản hồi HTTP"];
+  "5.3" -> "D10" [label="kết quả gửi, lần thử kế"];
+  "5.3" -> "D9" [label="số lần lỗi, tự tắt"];
+  "M" -> "5.4" [label="URL, yêu cầu xoay secret /\nbật lại / xóa (khóa)"];
+  "5.4" -> "M" [label="secret (một lần),\ndanh sách endpoint"];
+  "D1" -> "5.4" [label="role MERCHANT"];
+  "5.4" -> "D9" [label="endpoint, secret mã hóa"];
+  "D9" -> "5.4" [label="endpoint"];
+  "5.4" -> "D5" [label="khóa, kết quả"];
+  "D5" -> "5.4" [label="kết quả đã lưu"];
+  "5.4" -> "D10" [label="xóa sự kiện chờ\ncủa endpoint bị xóa"];
+}

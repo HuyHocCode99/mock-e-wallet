@@ -1,0 +1,45 @@
+@startuml 05-seq-reversal
+!include _style.iuml
+autonumber
+title 5.5 Hoàn tiền (admin)
+actor "Admin (admin-web)" as A
+participant "AdminTransactionController" as AC
+participant "ReversalService" as RS
+participant "LedgerService" as LS
+participant "WalletService" as WS
+participant "AdminAuditService" as AU
+database "PostgreSQL" as PG
+
+A -> AC : POST /api/v1/admin/transactions/{id}/reverse\nX-Idempotency-Key, {reason}
+note right of A : 3 lớp: URL rule /admin/**, hasRole('ADMIN'),\n@adminAccess kiểm lại ADMIN + ACTIVE trong DB
+AC -> RS : reverse(adminId, originalId, reason, key)
+group @Transactional(rollbackFor = Exception)
+  RS -> PG : isActiveAdmin(adminId)
+  RS -> PG : claim idempotency (replay như 5.3)
+  RS -> PG : SELECT transactions WHERE id = ? FOR UPDATE\n(khóa dòng gốc TRƯỚC khi khóa ví)
+  alt Đã REVERSED
+    RS --> A : 409 TRANSACTION_ALREADY_REVERSED
+  else Không phải TRANSFER / CASH_IN / CASH_OUT, hoặc không COMPLETED
+    RS --> A : 422 TRANSACTION_NOT_REVERSIBLE
+  end
+  RS -> LS : linesOf(originalId)
+  LS -> PG : SELECT ledger_entries của giao dịch gốc
+  RS -> WS : lockInOrder(các ví trong bút toán gốc)
+  WS -> PG : SELECT ... FOR UPDATE theo thứ tự UUID
+  alt Ví USER không còn đủ tiền để trả lại
+    RS --> A : 422 REVERSAL_INSUFFICIENT_FUNDS (không bao giờ để âm)
+  end
+  RS -> WS : debit / credit ngược chiều từng dòng gốc\n(lấy balance_after cho dòng mới)
+  WS -> PG : UPDATE wallets SET balance
+  RS -> PG : INSERT transactions (REVERSAL, reversal_of_id = gốc)
+  RS -> LS : post(reversalId, các dòng gốc đổi chiều)
+  LS -> PG : INSERT ledger_entries (không sửa dòng cũ)
+  RS -> PG : gốc: COMPLETED → REVERSED (markReversed)
+  RS -> PG : INSERT outbox_events
+  RS -> AU : record(TRANSACTION_REVERSE, gốc, lý do)  [MANDATORY]
+  AU -> PG : INSERT admin_audit_log
+  RS -> PG : UPDATE idempotency_keys; COMMIT
+  note right of PG : 2 admin bấm cùng lúc: người sau chờ khóa dòng gốc\nrồi thấy REVERSED; lớp cuối là uq_tx_reversal_of
+end
+AC --> A : 201 ReversalResponse
+@enduml

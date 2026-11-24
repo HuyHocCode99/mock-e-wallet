@@ -1,0 +1,33 @@
+@startuml 04-state-transaction
+!include _style.iuml
+title 4.1 Vòng đời transactions.status
+
+state COMPLETED : Đã ghi sổ (1 dòng transactions\n+ 2 hoặc 3 dòng ledger_entries)
+state REVERSED : Đã được hoàn
+state PENDING #line.dashed : (dự phòng, chưa dùng)
+state FAILED #line.dashed : (dự phòng, chưa dùng)
+
+[*] --> COMPLETED : DoubleEntryBooker.book()\n[khóa ví, đủ tiền, trong hạn mức]\ncùng transaction với bút toán
+COMPLETED --> REVERSED : Transaction.markReversed()\n[ReversalService, admin;\ntype là TRANSFER / CASH_IN / CASH_OUT]
+COMPLETED --> [*]
+REVERSED --> [*]
+
+[*] -[dashed]-> PENDING
+PENDING -[dashed]-> COMPLETED
+PENDING -[dashed]-> FAILED
+
+note right of REVERSED
+  Trạng thái cuối. Hoàn lần hai bị chặn
+  2 lớp: kiểm status sau khi khóa dòng gốc
+  (TRANSACTION_ALREADY_REVERSED) và
+  UNIQUE uq_tx_reversal_of trong DB.
+end note
+note bottom of COMPLETED
+  Giao dịch REVERSAL cũng ở COMPLETED
+  nhưng không hoàn tiếp được
+  (TRANSACTION_NOT_REVERSIBLE).
+  Lỗi nghiệp vụ thì rollback cả
+  transaction: không có dòng nào
+  được ghi, không có trạng thái FAILED.
+end note
+@enduml

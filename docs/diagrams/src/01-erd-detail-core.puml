@@ -1,0 +1,90 @@
+@startuml 01-erd-detail-core
+!include _style.iuml
+hide circle
+title 1.3 Lược đồ vật lý: lõi tiền tệ (kiểu dữ liệu)
+
+entity users {
+  * id : UUID <<PK>>
+  --
+  * phone : VARCHAR(20) <<UK>>
+  email : VARCHAR(255) <<UK>>
+  * full_name : VARCHAR(150)
+  * password_hash : VARCHAR(100)
+  pin_hash : VARCHAR(100)
+  * role : VARCHAR(20)  {USER, MERCHANT, ADMIN}
+  * status : VARCHAR(20)  {ACTIVE, LOCKED, CLOSED}
+}
+
+entity wallets {
+  * id : UUID <<PK>>
+  --
+  user_id : UUID <<FK>>  null với ví SYSTEM
+  * wallet_type : VARCHAR(10)  {USER, SYSTEM}
+  system_code : VARCHAR(30) <<UK>>
+  * currency : CHAR(3)
+  * balance : NUMERIC(19,4)  CHECK >= 0 nếu USER
+  * status : VARCHAR(20)  {ACTIVE, FROZEN, CLOSED}
+  * version : BIGINT
+  ..
+  UNIQUE (user_id, currency)
+  UNIQUE (id, currency)
+}
+
+entity transactions {
+  * id : UUID <<PK>>
+  --
+  * type : VARCHAR(20)  {CASH_IN, CASH_OUT, TRANSFER, REVERSAL}
+  * status : VARCHAR(20)  {PENDING, COMPLETED, FAILED, REVERSED}
+  * amount : NUMERIC(19,4)  > 0
+  * fee_amount : NUMERIC(19,4)  >= 0
+  * currency : CHAR(3)
+  source_wallet_id : UUID <<FK>>  ví bị DEBIT
+  destination_wallet_id : UUID <<FK>>  ví được CREDIT
+  * initiated_by : UUID <<FK>>
+  scheduled_transfer_id : UUID <<FK>>
+  scheduled_run_at : TIMESTAMPTZ
+  reversal_of_id : UUID <<FK>>
+  description : VARCHAR(255)
+  failure_reason : VARCHAR(255)
+  completed_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+
+entity ledger_entries {
+  * id : UUID <<PK>>
+  --
+  * transaction_id : UUID <<FK>>
+  * wallet_id : UUID <<FK>>
+  * currency : CHAR(3) <<FK>>
+  * direction : VARCHAR(6)  {DEBIT, CREDIT}
+  * amount : NUMERIC(19,4)  > 0
+  * balance_after : NUMERIC(19,4)
+  * created_at : TIMESTAMPTZ
+  ..
+  FK (wallet_id, currency) → wallets (id, currency)
+}
+
+entity idempotency_keys {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * idempotency_key : VARCHAR(128)
+  * request_hash : CHAR(64)  SHA-256
+  * status : VARCHAR(20)  {IN_PROGRESS, COMPLETED, FAILED}
+  transaction_id : UUID <<FK>>
+  response_status : SMALLINT
+  response_body : JSONB
+  * expires_at : TIMESTAMPTZ  now() + 24h
+  ..
+  UNIQUE (user_id, idempotency_key)
+}
+
+users ||--o{ wallets : fk_wallets_user
+users ||--o{ transactions : fk_tx_user
+users ||--o{ idempotency_keys : fk_idem_user
+wallets |o--o{ transactions : fk_tx_src / fk_tx_dst
+wallets ||--o{ ledger_entries : fk_ledger_wallet
+transactions ||--|{ ledger_entries : fk_ledger_tx
+transactions |o--o{ idempotency_keys : fk_idem_tx
+transactions |o--o| transactions : fk_tx_reversal
+@enduml

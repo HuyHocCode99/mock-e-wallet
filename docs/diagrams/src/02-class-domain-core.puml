@@ -1,0 +1,106 @@
+@startuml 02-class-domain-core
+!include _style.iuml
+skinparam nodesep 70
+skinparam ranksep 80
+title 2.1 Sơ đồ lớp miền: lõi tiền tệ
+
+class User <<entity>> {
+  -id : UUID
+  -phone : String
+  -email : String
+  -fullName : String
+  -passwordHash : String
+  -pinHash : String
+  -role : UserRole
+  -status : UserStatus
+}
+
+class Wallet <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -walletType : WalletType
+  -systemCode : String
+  -currency : String
+  -balance : BigDecimal
+  -status : WalletStatus
+  -version : Long
+  +debit(amount : BigDecimal) : void
+  +credit(amount : BigDecimal) : void
+}
+
+class Transaction <<entity>> {
+  -id : UUID
+  -type : TransactionType
+  -status : TransactionStatus
+  -amount : BigDecimal
+  -feeAmount : BigDecimal
+  -currency : String
+  -sourceWalletId : UUID
+  -destinationWalletId : UUID
+  -initiatedBy : UUID
+  -scheduledTransferId : UUID
+  -scheduledRunAt : Instant
+  -reversalOfId : UUID
+  -description : String
+  -completedAt : Instant
+  +markReversed() : void
+}
+
+class LedgerEntry <<entity>> {
+  -id : UUID
+  -transactionId : UUID
+  -walletId : UUID
+  -currency : String
+  -direction : EntryDirection
+  -amount : BigDecimal
+  -balanceAfter : BigDecimal
+}
+
+class IdempotencyKey <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -idempotencyKey : String
+  -requestHash : String
+  -status : IdempotencyStatus
+  -transactionId : UUID
+  -responseStatus : Short
+  -responseBody : JsonNode
+  -expiresAt : Instant
+}
+
+class ScheduledTransfer <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -sourceWalletId : UUID
+  -destinationWalletId : UUID
+  -amount : BigDecimal
+  -scheduleType : ScheduleType
+  -cronExpression : String
+  -nextRunAt : Instant
+  -runCount : int
+  -maxRuns : Integer
+  -status : ScheduleStatus
+  -consecutiveFailures : int
+  -lastError : String
+  +isRecurring() : boolean
+  +pause() : void
+  +cancel() : void
+  +resume(nextOccurrence : Instant) : void
+  +recordSuccess(at : Instant, nextOccurrence : Instant) : void
+  +recordFailure(error : String, nextOccurrence : Instant, pauseAfterFailures : int) : void
+  +markMissed(error : String) : void
+  +skipRun(note : String, nextOccurrence : Instant) : void
+}
+
+User "0..1" -right- "0..*" Wallet : sở hữu >
+Wallet "1" -right- "0..*" LedgerEntry : ghi sổ >
+User "1" -down- "0..*" IdempotencyKey : gửi >
+Wallet "0..1" -down- "0..*" Transaction : trừ tiền / cộng tiền >
+Transaction "1" *-right- "2..3" LedgerEntry : gồm >
+Transaction "0..1" -left- "0..*" IdempotencyKey : lưu kết quả >
+Transaction "0..1" -- "0..1" Transaction : hoàn cho >
+User "1" -- "0..*" Transaction : khởi tạo >
+User "1" -- "0..*" ScheduledTransfer : lập >
+ScheduledTransfer "0..*" -up- "1" Wallet : nguồn / đích >
+ScheduledTransfer "0..1" -up- "0..*" Transaction : sinh ra >
+@enduml

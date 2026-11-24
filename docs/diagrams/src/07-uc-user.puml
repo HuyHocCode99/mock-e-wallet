@@ -1,0 +1,56 @@
+@startuml 07-uc-user
+!include _style.iuml
+left to right direction
+skinparam usecase {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+skinparam actorBorderColor #A80036
+skinparam actorBackgroundColor #FEFECE
+title 7.2 Use case chi tiết: khách, người dùng, merchant
+
+actor "Khách" as Guest
+actor "Người dùng" as User
+actor "Merchant" as Merchant
+Merchant -|> User
+
+rectangle "Mock E-Wallet (app Flutter, REST API)" {
+  usecase "Đăng ký" as Register
+  usecase "Đăng nhập" as Login
+  usecase "Đăng xuất / đăng xuất\nmọi thiết bị" as Logout
+  usecase "Đặt / đổi PIN" as SetPin
+  usecase "Xem số dư\nvà lịch sử" as View
+  usecase "Xem báo giá phí" as Fee
+  usecase "Nạp tiền" as CashIn
+  usecase "Rút tiền" as CashOut
+  usecase "Chuyển tiền" as Transfer
+  usecase "Quét QR\n(điền sẵn người nhận)" as ScanQr
+  usecase "Tạo mã QR nhận tiền" as MyQr
+  usecase "Quản lý lịch\n(tạo, tạm dừng, tiếp tục, hủy)" as Sched
+  usecase "Xác thực PIN" as Pin
+  usecase "Nhập OTP" as Otp
+  usecase "Quản lý endpoint webhook\n(đăng ký, xoay secret, bật lại, xóa)" as Webhook
+}
+
+Guest --> Register
+Guest --> Login
+User --> Login
+User --> Logout
+User --> SetPin
+User --> View
+User --> Fee
+User --> CashIn
+User --> CashOut
+User --> Transfer
+User --> MyQr
+User --> Sched
+Merchant --> Webhook
+
+CashOut ..> Pin : <<include>>
+Transfer ..> Pin : <<include>>
+Sched ..> Pin : <<include>>
+Otp ..> Transfer : <<extend>>\n[số tiền > ngưỡng]
+Otp ..> CashOut : <<extend>>\n[số tiền > ngưỡng]
+Otp ..> Sched : <<extend>>\n[tạo lịch, số tiền > ngưỡng]
+ScanQr ..> Transfer : <<extend>>
+@enduml

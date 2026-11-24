@@ -1,0 +1,34 @@
+@startuml 04-state-refresh
+!include _style.iuml
+title 4.6 Vòng đời refresh_tokens
+
+state ACTIVE : revoked_at = null,\nexpires_at > now
+state "REVOKED" as REV {
+  state ROTATED : đã đổi lấy token mới\n(replaced_by)
+  state LOGOUT
+  state LOGOUT_ALL
+  state ACCOUNT_LOCKED
+  state REUSE : thu hồi do phát hiện\ntoken bị sao chép
+}
+state EXPIRED : expires_at <= now\n(suy ra, không phải cột)
+
+[*] --> ACTIVE : đăng nhập (family mới)\nhoặc rotate (cùng family)
+ACTIVE --> ROTATED : POST /auth/refresh\n(token mới, cùng family)
+ACTIVE --> LOGOUT : POST /auth/logout\n(thu hồi cả family)
+ACTIVE --> LOGOUT_ALL : POST /auth/logout-all\n(mọi token của user)
+ACTIVE --> ACCOUNT_LOCKED : admin khóa tài khoản, hoặc\nrefresh khi user không còn ACTIVE
+ACTIVE --> REUSE : một token ROTATED cùng family\nbị dùng lại sau 10 giây grace
+ACTIVE --> EXPIRED : hết TTL (mặc định 7 ngày)
+REV --> [*] : RefreshTokenCleanupJob\n[expires_at < now − 1 ngày]
+EXPIRED --> [*] : RefreshTokenCleanupJob\n[quá 1 ngày]
+
+note right of ROTATED
+  Token ROTATED bị gửi lại:
+  - trong 10 giây grace: chỉ trả 401
+    (retry mất response, 2 refresh song song);
+  - sau grace: token đang ACTIVE cùng family
+    chuyển sang REUSE. Bản thân dòng ROTATED
+    giữ nguyên lý do (thu hồi chỉ áp dụng
+    cho dòng revoked_at IS NULL).
+end note
+@enduml

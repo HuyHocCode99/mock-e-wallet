@@ -1,0 +1,79 @@
+@startuml 02-class-wallet
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.6 Module wallet
+
+class WalletController {
+  +myWallet()
+}
+class AdminWalletController {
+  +get(UUID id)
+  +freeze(UUID id)
+  +unfreeze(UUID id)
+}
+interface WalletService {
+  +MANDATORY createWallet(UUID userId, String currency) : UUID
+  +getSystemWalletId(String systemCode) : UUID
+  +@Tx getWalletView(UUID userId, String currency) : WalletView
+  +MANDATORY getWalletId(UUID userId, String currency) : UUID
+  +MANDATORY lockInOrder(Collection<UUID> walletIds) : Map<UUID,WalletSnapshot>
+  +MANDATORY debit(UUID walletId, BigDecimal amount) : BigDecimal
+  +MANDATORY credit(UUID walletId, BigDecimal amount) : BigDecimal
+}
+class WalletServiceImpl {
+  LOCK_ORDER : Comparator<UUID>
+  -systemWalletIds : Map<String,UUID>
+  -requireLocked(UUID walletId) : Wallet
+}
+class AdminWalletService {
+  +get(UUID walletId) : AdminWalletView
+  +@Tx setStatus(UUID adminId, UUID walletId, WalletStatus, String reason, String key) : IdempotentResponse
+}
+interface WalletRepository <<repository>> {
+  +findIdByUserIdAndCurrency(UUID, String) : Optional<UUID>
+  +findIdBySystemCode(String) : Optional<UUID>
+  +findByIdForUpdate(UUID) : Optional<Wallet>
+}
+class Wallet <<entity>> {
+  id : UUID
+  userId : UUID
+  walletType : WalletType
+  systemCode : String
+  balance : BigDecimal
+  status : WalletStatus
+  version : Long
+  +debit(BigDecimal amount)
+  +credit(BigDecimal amount)
+}
+class WalletSnapshot <<record>> {
+  id : UUID
+  userId : UUID
+  status : WalletStatus
+  balance : BigDecimal
+  +isActive() : boolean
+}
+enum WalletType {
+  USER
+  SYSTEM
+}
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+class InsufficientFundsException
+class WalletNotActiveException
+
+WalletController ..> WalletService
+AdminWalletController ..> AdminWalletService
+WalletServiceImpl ..|> WalletService
+WalletServiceImpl ..> WalletRepository
+AdminWalletService ..> WalletRepository
+WalletServiceImpl --> WalletSnapshot : trả về
+WalletRepository --> Wallet
+Wallet --> WalletType
+Wallet --> WalletStatus
+WalletServiceImpl ..> InsufficientFundsException : ném
+WalletServiceImpl ..> WalletNotActiveException : ném
+@enduml

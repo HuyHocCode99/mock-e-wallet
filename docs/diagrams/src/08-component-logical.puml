@@ -1,0 +1,67 @@
+@startuml 08-component-logical
+!include _style.iuml
+skinparam component {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+skinparam nodesep 70
+skinparam ranksep 70
+title 8.1 Thành phần logic: modular monolith và phụ thuộc được phép
+
+[App Flutter\n(người dùng, merchant)] as App
+[admin-web\n(React, quản trị viên)] as Web
+interface "REST /api/v1\nJSON, JWT Bearer\nX-Idempotency-Key" as REST
+
+package "Ứng dụng Spring Boot (một tiến trình JVM)" {
+  [auth] as AUTH
+  [wallet] as WALLET
+  [transaction] as TX
+  [ledger] as LEDGER
+  [webhook] as WH
+  [notification] as NOTI
+  [infrastructure\n(idempotency, security, outbox,\naudit, ratelimit, exception)] as INFRA
+}
+
+database "PostgreSQL 16" as PG
+database "Redis 7" as REDIS
+queue "RabbitMQ 4" as MQ
+[Hệ thống của merchant] as MS
+[Nhà cung cấp SMS/Push\n(dự kiến)] as SMS #line.dashed
+
+App --> REST
+Web --> REST
+REST --> AUTH
+REST --> WALLET
+REST --> TX
+REST --> LEDGER
+REST --> WH
+
+AUTH --> WALLET : WalletService
+TX --> AUTH : UserQueryService,\nPinVerifier, OtpVerifier
+TX --> WALLET : WalletService
+TX --> LEDGER : LedgerService
+TX --> WH : WebhookEventService
+WH --> AUTH : UserQueryService
+AUTH --> INFRA
+WALLET --> INFRA
+TX --> INFRA : IdempotencyService,\nOutboxService, AdminAuditService
+WH --> INFRA : OutboxService,\nOutboxDeliveries
+NOTI --> INFRA : MessagingTopology
+
+INFRA --> PG : JPA / JDBC
+INFRA --> REDIS : FailureCounter (Lua)
+AUTH --> REDIS : OTP băm
+INFRA --> MQ : OutboxPublisher
+MQ --> NOTI : @RabbitListener
+WH --> MS : HTTPS, chữ ký HMAC
+NOTI ..> SMS
+AUTH ..> SMS
+
+note bottom of LEDGER
+  Không phụ thuộc module nào.
+end note
+note bottom of INFRA
+  Không import module nghiệp vụ
+  nào (ArchUnit kiểm).
+end note
+@enduml

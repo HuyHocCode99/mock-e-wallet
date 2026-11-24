@@ -1,0 +1,65 @@
+@startuml 02-class-ledger
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.7 Module ledger
+
+interface LedgerService {
+  +MANDATORY post(UUID transactionId, List<LedgerLine> lines)
+  +MANDATORY linesOf(UUID transactionId) : List<LedgerLine>
+}
+class LedgerServiceImpl
+class LedgerLine <<record>> {
+  walletId : UUID
+  currency : String
+  direction : EntryDirection
+  amount : BigDecimal
+  balanceAfter : BigDecimal
+}
+class LedgerEntry <<entity>> {
+  id : UUID
+  transactionId : UUID
+  walletId : UUID
+  direction : EntryDirection
+  amount : BigDecimal
+  balanceAfter : BigDecimal
+}
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+interface LedgerEntryRepository <<repository>>
+class ReconciliationService {
+  +@Tx reconcile() : ReconciliationReport
+}
+class ReconciliationJob <<job>> {
+  +run()
+}
+class AdminReconciliationController {
+  +reconcile()
+}
+class ReconciliationReport <<record>> {
+  ok : boolean
+  isolationLevel : String
+  ledgerEntriesChecked : long
+  totalDebit : BigDecimal
+  totalCredit : BigDecimal
+  issues : List<ReconciliationIssue>
+}
+class ReconciliationIssue <<record>> {
+  check : Check
+  subjectId : UUID
+  expected : String
+  actual : String
+}
+
+LedgerServiceImpl ..|> LedgerService
+LedgerServiceImpl ..> LedgerEntryRepository
+LedgerService --> LedgerLine
+LedgerEntryRepository --> LedgerEntry
+LedgerEntry --> EntryDirection
+AdminReconciliationController ..> ReconciliationService
+ReconciliationJob ..> ReconciliationService
+ReconciliationService --> ReconciliationReport
+ReconciliationReport *-- ReconciliationIssue
+@enduml

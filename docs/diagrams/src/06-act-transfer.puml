@@ -1,0 +1,72 @@
+@startuml 06-act-transfer
+!include _style.iuml
+title 6.1 Thuật toán chuyển tiền: từ request đến response
+
+|App|
+start
+:Gửi POST /api/v1/transfers\nX-Idempotency-Key, SĐT nhận, số tiền, PIN, OTP?;
+|TransferFacade (ngoài transaction)|
+:Kiểm khóa idempotency 1–128 ký tự;
+if (Số tiền > ngưỡng OTP và thiếu OTP?) then (có)
+  :403 OTP_REQUIRED;
+  stop
+endif
+:Đếm lần thử PIN trong Redis (TRƯỚC khi so);
+if (Quá 5 lần / 30 phút?) then (có)
+  :429 TOO_MANY_ATTEMPTS + Retry-After;
+  stop
+endif
+if (PIN đúng? (BCrypt)) then (sai)
+  :403 INVALID_PIN;
+  stop
+endif
+if (Cần OTP?) then (có)
+  if (OTP đúng, chưa dùng cho nội dung này?) then (không)
+    :403 OTP_INVALID;
+    stop
+  endif
+endif
+|TransferService (trong transaction)|
+:BEGIN;
+:claim: INSERT idempotency_keys ON CONFLICT DO NOTHING;
+if (Khóa đã tồn tại?) then (có)
+  if (Cùng hash nội dung?) then (có)
+    :Trả lại status + body đã lưu\nX-Idempotency-Replayed: true;
+  else (không)
+    :409 IDEMPOTENCY_KEY_REUSED;
+  endif
+  stop
+endif
+:Tìm người nhận theo SĐT, mã ví hai bên;
+if (Người gửi / nhận ACTIVE, khác nhau?) then (không)
+  :ROLLBACK, 4xx (INVALID_TRANSFER...);
+  stop
+endif
+:Tính phí từ fee_rules;
+if (expectedFee có và khác phí thật?) then (có)
+  :ROLLBACK, 409 FEE_CHANGED;
+  stop
+endif
+:lockInOrder: SELECT ... FOR UPDATE\nví gửi, ví nhận, SYSTEM_FEE (nếu phí > 0)\ntheo thứ tự UUID tăng dần;
+if (Ví đều ACTIVE?) then (không)
+  :ROLLBACK, 409 WALLET_NOT_ACTIVE;
+  stop
+endif
+if (Số dư >= số tiền + phí?) then (không)
+  :ROLLBACK, 422 INSUFFICIENT_FUNDS;
+  stop
+endif
+if (Trong hạn mức giao dịch / ngày / tháng?) then (không)
+  :ROLLBACK, 422 LIMIT_EXCEEDED;
+  stop
+endif
+:INSERT transactions (COMPLETED);
+:debit ví gửi (số tiền + phí), credit ví nhận, credit SYSTEM_FEE;
+:INSERT 2 hoặc 3 dòng ledger_entries;
+:INSERT outbox_events (RABBITMQ + WEBHOOK của merchant liên quan);
+:UPDATE idempotency_keys → COMPLETED (lưu response);
+:COMMIT (trigger kiểm tổng Nợ = tổng Có);
+|App|
+:Nhận 201 Created;
+stop
+@enduml

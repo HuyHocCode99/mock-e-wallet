@@ -1,0 +1,74 @@
+@startuml 02-class-infra-outbox
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.12 Module infrastructure (b): outbox và giới hạn tần suất
+
+interface OutboxService {
+  +MANDATORY append(OutboxMessage) : UUID
+  +MANDATORY appendWebhook(UUID endpointId, OutboxMessage) : UUID
+}
+class OutboxServiceImpl
+class OutboxMessage <<record>> {
+  aggregateType : String
+  aggregateId : UUID
+  eventType : String
+  routingKey : String
+  data : JsonNode
+}
+class OutboxEvent <<entity>> {
+  destination : OutboxDestination
+  status : OutboxStatus
+  attempts : int
+  nextAttemptAt : Instant
+  lastError : String
+}
+interface OutboxEventRepository <<repository>>
+class OutboxJobs <<job>> {
+  +relay()
+  +recoverStuck()
+  +cleanup()
+}
+class OutboxRelay {
+  +relayBatch(int batchSize) : int
+  +recoverStuck(Duration timeout) : int
+  +backoff(int attempts, Duration base, Duration max, double random) : Duration
+}
+class OutboxDeliveries {
+  +claim(OutboxDestination, int batchSize) : List<ClaimedEvent>
+  +MANDATORY markDelivered(ClaimedEvent) : boolean
+  +MANDATORY markFailed(ClaimedEvent, int maxAttempts, Duration delay, String error) : boolean
+}
+class OutboxPublisher {
+  +publish(List<ClaimedEvent>, Duration confirmTimeout) : List<Result>
+}
+class ClaimedEvent <<record>>
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+enum OutboxDestination {
+  RABBITMQ
+  WEBHOOK
+}
+class FailureCounter {
+  +attempt(String key, int limit, Duration window, Duration lock) : Attempt
+  +recordFailure(String key, int limit, Duration window, Duration lock) : long
+  +lockedFor(String key, int limit) : Duration
+  +reset(String key)
+}
+
+OutboxServiceImpl ..|> OutboxService
+OutboxService ..> OutboxMessage
+OutboxServiceImpl --> OutboxEvent : persist
+OutboxEventRepository --> OutboxEvent
+OutboxJobs ..> OutboxRelay
+OutboxRelay ..> OutboxEventRepository
+OutboxRelay ..> OutboxPublisher
+OutboxDeliveries ..> OutboxEventRepository
+OutboxDeliveries --> ClaimedEvent
+OutboxEvent --> OutboxStatus
+OutboxEvent --> OutboxDestination
+@enduml

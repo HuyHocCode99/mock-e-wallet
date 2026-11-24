@@ -1,0 +1,81 @@
+@startuml 02-class-async
+!include _style.iuml
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.13 Module notification và webhook
+
+class TransactionNotificationListener {
+  +onTransactionEvent(Message, Channel)
+  +recipientConsumer(UUID userId) : String
+}
+class ProcessedEventStore {
+  +isProcessed(String consumer, UUID eventId) : boolean
+  +markProcessed(String consumer, UUID eventId) : boolean
+}
+class NotificationSender {
+  +send(UUID userId, TransactionEvent, Direction)
+}
+class TransactionEvent <<record>> {
+  eventId : UUID
+  transactionId : UUID
+  transactionType : String
+  recipients : List<Recipient>
+}
+class MerchantWebhookController
+class MerchantWebhookFacade <<facade>> {
+  +create(UUID merchantId, String url, String key) : IdempotentResponse
+  +enable(UUID merchantId, UUID endpointId, String key) : IdempotentResponse
+}
+class MerchantWebhookService {
+  +@Tx create(UUID merchantId, URI url, String key) : IdempotentResponse
+  +@Tx rotateSecret(UUID merchantId, UUID endpointId, int graceHours, String key) : IdempotentResponse
+  +@Tx delete(UUID merchantId, UUID endpointId, String key) : IdempotentResponse
+}
+interface WebhookEventService {
+  +MANDATORY enqueue(String eventType, String aggregateType, UUID aggregateId, Map dataByUser)
+}
+class WebhookEventServiceImpl
+class WebhookDispatcherJob <<job>> {
+  +run()
+}
+class WebhookDispatcher {
+  +dispatchBatch(int batchSize) : int
+}
+class WebhookUrlGuard {
+  +validateForRegistration(String url) : URI
+  +validateBeforeSend(String url) : URI
+}
+class WebhookSecretCipher {
+  +encrypt(String secret, UUID endpointId) : String
+  +decrypt(String stored, UUID endpointId) : String
+}
+class WebhookSigner {
+  +sign(String secret, long timestamp, String body) : String
+}
+class WebhookEndpoint <<entity>> {
+  url : String
+  secretEncrypted : String
+  active : boolean
+  consecutiveFailures : int
+}
+interface WebhookEndpointRepository <<repository>>
+class OutboxDeliveries
+
+TransactionNotificationListener ..> ProcessedEventStore
+TransactionNotificationListener ..> NotificationSender
+TransactionNotificationListener --> TransactionEvent : parse
+MerchantWebhookController ..> MerchantWebhookFacade
+MerchantWebhookController ..> MerchantWebhookService
+MerchantWebhookFacade ..> WebhookUrlGuard
+MerchantWebhookFacade ..> MerchantWebhookService
+MerchantWebhookService ..> WebhookSecretCipher
+WebhookEventServiceImpl ..|> WebhookEventService
+WebhookEventServiceImpl ..> WebhookEndpointRepository
+WebhookDispatcherJob ..> WebhookDispatcher
+WebhookDispatcher ..> OutboxDeliveries
+WebhookDispatcher ..> WebhookUrlGuard
+WebhookDispatcher ..> WebhookSecretCipher
+WebhookDispatcher ..> WebhookSigner
+WebhookEndpointRepository --> WebhookEndpoint
+@enduml

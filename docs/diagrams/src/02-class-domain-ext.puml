@@ -1,0 +1,105 @@
+@startuml 02-class-domain-ext
+!include _style.iuml
+skinparam nodesep 50
+skinparam ranksep 90
+title 2.2 Sơ đồ lớp miền: luật, thông báo, webhook, phiên đăng nhập, kiểm toán
+
+class User <<entity>> {
+  -id : UUID
+  -phone : String
+  -role : UserRole
+  -status : UserStatus
+}
+
+class Transaction <<entity>> {
+  -id : UUID
+  -type : TransactionType
+  -status : TransactionStatus
+}
+
+class FeeRule <<entity>> {
+  -id : UUID
+  -transactionType : String
+  -currency : String
+  -feeType : FeeType
+  -flatAmount : BigDecimal
+  -percentRate : BigDecimal
+  -minAmount : BigDecimal
+  -maxAmount : BigDecimal
+  -minFee : BigDecimal
+  -maxFee : BigDecimal
+  -active : boolean
+  -effectiveFrom : Instant
+  -effectiveTo : Instant
+}
+
+class LimitRule <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -transactionType : String
+  -limitType : LimitType
+  -currency : String
+  -maxAmount : BigDecimal
+  -maxCount : Integer
+  -active : boolean
+}
+
+class WebhookEndpoint <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -url : String
+  -secretEncrypted : String
+  -previousSecretEncrypted : String
+  -previousSecretExpiresAt : Instant
+  -active : boolean
+  -consecutiveFailures : int
+  -lastSuccessAt : Instant
+  -lastFailureAt : Instant
+}
+
+class OutboxEvent <<entity>> {
+  -id : UUID
+  -destination : OutboxDestination
+  -webhookEndpointId : UUID
+  -aggregateType : String
+  -aggregateId : UUID
+  -eventType : String
+  -routingKey : String
+  -payload : JsonNode
+  -status : OutboxStatus
+  -attempts : int
+  -nextAttemptAt : Instant
+  -publishedAt : Instant
+  -lastError : String
+}
+
+class RefreshToken <<entity>> {
+  -id : UUID
+  -userId : UUID
+  -familyId : UUID
+  -tokenHash : String
+  -expiresAt : Instant
+  -revokedAt : Instant
+  -revokeReason : RevokeReason
+  -replacedBy : UUID
+  +isRevoked() : boolean
+}
+
+class AdminAuditEntry <<entity>> {
+  -id : UUID
+  -adminId : UUID
+  -action : String
+  -targetType : String
+  -targetId : UUID
+  -reason : String
+  -details : JsonNode
+}
+
+User "0..1" -- "0..*" LimitRule : áp dụng >
+User "1" -- "0..*" WebhookEndpoint : đăng ký >
+WebhookEndpoint "0..1" -- "0..*" OutboxEvent : nhận >
+Transaction "1" .. "1..*" OutboxEvent : phát sinh (không FK) >
+User "1" -- "0..*" RefreshToken : có phiên >
+User "1" -- "0..*" AdminAuditEntry : thực hiện (admin) >
+note right of FeeRule : Không liên kết với lớp nào:\nchọn theo transactionType,\ncurrency và khoảng số tiền
+@enduml

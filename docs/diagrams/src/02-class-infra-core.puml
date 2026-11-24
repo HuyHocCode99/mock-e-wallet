@@ -1,0 +1,70 @@
+@startuml 02-class-infra-core
+!include _style.iuml
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.11 Module infrastructure (a): idempotency, bảo mật, nhật ký admin
+
+interface IdempotencyService {
+  +MANDATORY claim(UUID userId, String key, String requestHash) : Optional<StoredResponse>
+  +MANDATORY complete(UUID userId, String key, UUID txId, int status, Object body)
+  +MANDATORY execute(UUID userId, String key, String hash, int status, Supplier action) : IdempotentResponse
+}
+class IdempotencyServiceImpl
+interface IdempotencyKeyRepository <<repository>> {
+  +insertIfAbsent(...) : int
+  +markCompleted(...) : int
+  +deleteExpiredBatch(int) : int
+}
+class IdempotencyKey <<entity>> {
+  idempotencyKey : String
+  requestHash : String
+  status : IdempotencyStatus
+  responseBody : JsonNode
+  expiresAt : Instant
+}
+interface IdempotentResult {
+  +httpStatus() : int
+  +body() : JsonNode
+  +replayed() : boolean
+  +toResponseEntity() : ResponseEntity
+}
+class IdempotentResponse <<record>>
+class StoredResponse <<record>>
+class RequestHasher {
+  +sha256Hex(String payload) : String
+}
+class IdempotencyKeyCleaner {
+  +purgeExpired(int batch) : int
+}
+class SecurityConfig
+class JwtAuthenticationFilter {
+  #doFilterInternal(request, response, chain)
+}
+class JwtService {
+  +issue(UUID userId, String role) : IssuedToken
+  +parse(String token) : AuthenticatedUser
+}
+class AuthenticatedUser <<record>> {
+  userId : UUID
+  role : String
+}
+class AdminOnly {
+  {static} EXPRESSION : String
+}
+class AdminAuditService {
+  +MANDATORY record(UUID adminId, String action, String targetType, UUID targetId, String reason, ...)
+  +search(...) : PageResponse
+}
+
+IdempotencyServiceImpl ..|> IdempotencyService
+IdempotencyServiceImpl ..> IdempotencyKeyRepository
+IdempotencyKeyRepository --> IdempotencyKey
+IdempotentResponse ..|> IdempotentResult
+IdempotencyService --> StoredResponse
+IdempotencyService --> IdempotentResponse
+IdempotencyKeyCleaner ..> IdempotencyKeyRepository
+SecurityConfig ..> JwtAuthenticationFilter
+JwtAuthenticationFilter ..> JwtService
+JwtService --> AuthenticatedUser
+@enduml

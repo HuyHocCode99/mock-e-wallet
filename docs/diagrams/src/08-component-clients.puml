@@ -1,0 +1,50 @@
+@startuml 08-component-clients
+!include _style.iuml
+skinparam component {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+left to right direction
+title 8.2 Giao diện giữa hai client và REST API
+
+package "App Flutter (mobile/lib)" {
+  [presentation/screens\n(auth, home, transfer,\ncash, qr, schedule)] as FScreens
+  [presentation/state\n(Riverpod providers,\nIntentKey)] as FState
+  [data/repositories\n(Auth, Wallet, Payment,\nSchedule)] as FRepo
+  [data/api/ApiClient\n(Dio, refresh single-flight)] as FApi
+  [data/storage/TokenStorage\n(flutter_secure_storage)] as FStore
+}
+
+package "admin-web (admin-web/src)" {
+  [features/*Page\n(12 trang)] as WPages
+  [features/*/api.ts\n(React Query hooks)] as WHooks
+  [lib/apiClient.ts\n(fetch, timeout, refresh\nsingle-flight)] as WApi
+  [lib/auth.ts\n(sessionStorage)] as WStore
+}
+
+[curl / Swagger UI\n(chỉ profile dev)] as Curl
+
+package "REST API /api/v1" {
+  interface "/auth, /otp" as I_AUTH
+  interface "/wallet, /transactions,\n/fees, /transfers" as I_WALLET
+  interface "/scheduled-transfers" as I_SCHED
+  interface "/merchant/webhooks" as I_WH
+  interface "/admin/**" as I_ADMIN
+}
+
+FScreens --> FState
+FState --> FRepo
+FRepo --> FApi
+FApi --> FStore
+FApi --> I_AUTH
+FApi --> I_WALLET
+FApi --> I_SCHED
+
+WPages --> WHooks
+WHooks --> WApi
+WApi --> WStore
+WApi --> I_AUTH
+WApi --> I_ADMIN
+
+Curl --> I_WH
+@enduml

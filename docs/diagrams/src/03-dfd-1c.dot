@@ -1,0 +1,67 @@
+digraph DFD {
+  graph [splines=polyline, rankdir=LR, nodesep=0.5, ranksep=1.1, pad=0.3, fontname="DejaVu Sans",
+         fontsize=14, labelloc=t, label=<<B>Mức 1 (trang 3/3): tiến trình 5.0 và 6.0</B>>];
+  node [fontname="DejaVu Sans", fontsize=11];
+  edge [color="#222222", arrowsize=0.8, fontname="DejaVu Sans", fontsize=9];
+  "D10" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D10</B></TD><TD SIDES="TB">outbox_events</TD></TR></TABLE>>];
+  "5" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>5.0</B></TD></TR><TR><TD>Thông báo và webhook</TD></TR></TABLE>>];
+  "D15" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D15</B></TD><TD SIDES="TB">RabbitMQ: hàng đợi sự kiện</TD></TR></TABLE>>];
+  "D11" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D11</B></TD><TD SIDES="TB">processed_events</TD></TR></TABLE>>];
+  "SMS" [shape=box, style="filled,dashed", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Nhà cung cấp SMS/Push
+(dự kiến)"];
+  "D9" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D9</B></TD><TD SIDES="TB">webhook_endpoints</TD></TR></TABLE>>];
+  "D1" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D1</B></TD><TD SIDES="TB">users</TD></TR></TABLE>>];
+  "MS" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Hệ thống của merchant
+(nhận webhook)"];
+  "M" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Merchant
+(gọi API webhook)"];
+  "D5" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D5</B></TD><TD SIDES="TB">idempotency_keys</TD></TR></TABLE>>];
+  "A" [shape=box, style="filled", fillcolor="#E8EDF3", penwidth=1.6, fontsize=11, label="Quản trị viên
+(admin-web)"];
+  "6" [shape=plain, label=<<TABLE STYLE="ROUNDED" BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR><TD BORDER="1" SIDES="B"><B>6.0</B></TD></TR><TR><TD>Quản trị và đối soát</TD></TR></TABLE>>];
+  "D2" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D2</B></TD><TD SIDES="TB">wallets</TD></TR></TABLE>>];
+  "D3" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D3</B></TD><TD SIDES="TB">transactions</TD></TR></TABLE>>];
+  "D4" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D4</B></TD><TD SIDES="TB">ledger_entries</TD></TR></TABLE>>];
+  "D6" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D6</B></TD><TD SIDES="TB">scheduled_transfers</TD></TR></TABLE>>];
+  "D7" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D7</B></TD><TD SIDES="TB">fee_rules</TD></TR></TABLE>>];
+  "D8" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D8</B></TD><TD SIDES="TB">limit_rules</TD></TR></TABLE>>];
+  "D12" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D12</B></TD><TD SIDES="TB">refresh_tokens</TD></TR></TABLE>>];
+  "D13" [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5"><TR><TD SIDES="LTB" BGCOLOR="#F3F4F6"><B>D13</B></TD><TD SIDES="TB">admin_audit_log</TD></TR></TABLE>>];
+  "D10" -> "5" [label="sự kiện RABBITMQ chờ gửi\nsự kiện WEBHOOK đến hạn"];
+  "5" -> "D15" [label="message sự kiện"];
+  "5" -> "D10" [label="PUBLISHED / lỗi,\nlần thử kế\nkết quả gửi, lần thử kế\nxóa sự kiện chờ\ncủa endpoint bị xóa"];
+  "D15" -> "5" [label="message sự kiện"];
+  "D11" -> "5" [label="dấu đã xử lý"];
+  "5" -> "D11" [label="dấu mới"];
+  "5" -> "SMS" [label="thông báo giao dịch\n(hiện ghi log)", style=dashed];
+  "D9" -> "5" [label="URL, secret mã hóa\nendpoint"];
+  "D1" -> "5" [label="chủ còn MERCHANT\nrole MERCHANT"];
+  "5" -> "MS" [label="sự kiện ký HMAC"];
+  "MS" -> "5" [label="phản hồi HTTP"];
+  "5" -> "D9" [label="số lần lỗi, tự tắt\nendpoint, secret mã hóa"];
+  "M" -> "5" [label="URL, yêu cầu xoay secret /\nbật lại / xóa (khóa)"];
+  "5" -> "M" [label="secret (một lần),\ndanh sách endpoint"];
+  "5" -> "D5" [label="khóa, kết quả"];
+  "D5" -> "5" [label="kết quả đã lưu"];
+  "A" -> "6" [label="lệnh quản trị + lý do\n(khóa, vai trò, đóng băng, luật,\nhủy lịch, gửi lại sự kiện)\nyêu cầu tra cứu,\nthống kê, đối soát"];
+  "6" -> "A" [label="danh sách, thống kê,\nbáo cáo đối soát, nhật ký"];
+  "D1" -> "6" [label="người dùng"];
+  "6" -> "D1" [label="trạng thái, vai trò"];
+  "D2" -> "6" [label="ví, số dư"];
+  "6" -> "D2" [label="trạng thái ví"];
+  "D3" -> "6" [label="giao dịch"];
+  "D4" -> "6" [label="bút toán, tổng Nợ / Có"];
+  "D6" -> "6" [label="lịch"];
+  "6" -> "D6" [label="lịch bị hủy"];
+  "D7" -> "6" [label="luật phí"];
+  "6" -> "D7" [label="luật phí mới / sửa"];
+  "D8" -> "6" [label="luật hạn mức"];
+  "6" -> "D8" [label="luật hạn mức mới / sửa"];
+  "D10" -> "6" [label="sự kiện outbox"];
+  "6" -> "D10" [label="FAILED → PENDING"];
+  "6" -> "D12" [label="thu hồi token khi khóa"];
+  "6" -> "D13" [label="nhật ký thao tác"];
+  "D13" -> "6" [label="nhật ký"];
+  "6" -> "D5" [label="khóa, kết quả"];
+  "D5" -> "6" [label="kết quả đã lưu"];
+}

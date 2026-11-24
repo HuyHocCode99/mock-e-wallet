@@ -1,0 +1,45 @@
+@startuml 06-act-schedule
+!include _style.iuml
+title 6.3 Xử lý lệnh chuyển tiền hẹn giờ (mỗi 15 giây)
+
+|ScheduledTransferRunner|
+start
+:Transaction ngắn: lấy tối đa 20 lệnh ACTIVE\ncó next_run_at <= now, FOR UPDATE SKIP LOCKED;
+while (Còn lệnh (scheduleId, runAt)?) is (còn)
+  |ScheduledRunExecutor (một transaction mỗi lần chạy)|
+  :Khóa lại dòng lệnh, SKIP LOCKED;
+  if (Vẫn ACTIVE và next_run_at = runAt?) then (không)
+    :SKIPPED (instance khác đã xử lý);
+  elseif (ONCE và trễ quá 6 giờ?) then (có)
+    :markMissed → FAILED, không trừ tiền;
+  else (bình thường)
+    :TransferService.transferScheduled\nkhóa idempotency sched:{id}:{runAt};
+    :Phí, khóa ví, hạn mức, số dư, bút toán, outbox\n(như 6.1, không kiểm PIN);
+    :recordSuccess: run_count + 1;
+    if (ONCE, đủ max_runs, hết mốc cron, hoặc quá end_at?) then (có)
+      :COMPLETED;
+    else (không)
+      :next_run_at = mốc cron kế tiếp SAU hiện tại\n(misfire: chạy 1 lần, không chạy bù);
+    endif
+    :COMMIT cùng transaction với tiền;
+  endif
+  |ScheduledTransferRunner|
+  if (Có lỗi?) then (lỗi tạm: lock timeout, hết kết nối)
+    :Không ghi gì, lệnh vẫn đến hạn:\nlần poll sau thử lại;
+  elseif () then (lỗi nghiệp vụ)
+    :recordFailure (transaction riêng);
+    if (ONCE?) then (có)
+      :FAILED;
+    else (không)
+      :Sang mốc kế tiếp; lỗi liên tiếp + 1;
+      if (Lỗi liên tiếp >= 3?) then (có)
+        :PAUSED;
+      endif
+    endif
+  elseif () then (trùng uq_tx_sched_run)
+    :skipRun: lần chạy này đã có giao dịch,\nsang mốc kế tiếp (ONCE → COMPLETED);
+  else (không lỗi)
+  endif
+endwhile (hết)
+stop
+@enduml

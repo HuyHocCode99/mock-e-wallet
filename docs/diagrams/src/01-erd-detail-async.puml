@@ -1,0 +1,77 @@
+@startuml 01-erd-detail-async
+!include _style.iuml
+hide circle
+title 1.5 Lược đồ vật lý: bất đồng bộ, phiên đăng nhập, kiểm toán
+
+entity outbox_events {
+  * id : UUID <<PK>>  cũng là event id
+  --
+  * destination : VARCHAR(10)  {RABBITMQ, WEBHOOK}
+  webhook_endpoint_id : UUID <<FK>>  chỉ khi WEBHOOK
+  * aggregate_type : VARCHAR(50)
+  * aggregate_id : UUID  id giao dịch, không FK
+  * event_type : VARCHAR(100)
+  * routing_key : VARCHAR(150)
+  * payload : JSONB  không chứa số dư, SĐT
+  * status : VARCHAR(12)  {PENDING, PROCESSING, PUBLISHED, FAILED}
+  * attempts : INT  fencing token
+  * next_attempt_at : TIMESTAMPTZ  backoff
+  published_at : TIMESTAMPTZ
+  last_error : TEXT
+}
+
+entity processed_events <<V2>> {
+  * consumer : VARCHAR(100) <<PK>>
+  * event_id : UUID <<PK>>  = outbox_events.id, không FK
+  --
+  * processed_at : TIMESTAMPTZ
+}
+
+entity webhook_endpoints {
+  * id : UUID <<PK>>  cũng là AAD khi mã hóa
+  --
+  * user_id : UUID <<FK>>  chủ là MERCHANT
+  * url : VARCHAR(2048)  https
+  * secret_encrypted : TEXT  AES-256-GCM
+  previous_secret_encrypted : TEXT  (V5)
+  previous_secret_expires_at : TIMESTAMPTZ  (V5)
+  * is_active : BOOLEAN  tự tắt sau 10 lần lỗi
+  * consecutive_failures : INT
+  last_success_at : TIMESTAMPTZ
+  last_failure_at : TIMESTAMPTZ
+}
+
+entity refresh_tokens <<V6>> {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * family_id : UUID  chuỗi xoay vòng
+  * token_hash : VARCHAR(64) <<UK>>  SHA-256
+  * expires_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+  revoked_at : TIMESTAMPTZ
+  revoke_reason : VARCHAR(20)  {ROTATED, LOGOUT, LOGOUT_ALL, REUSE, ACCOUNT_LOCKED}
+  replaced_by : UUID  không FK
+}
+
+entity admin_audit_log <<V5>> {
+  * id : UUID <<PK>>
+  --
+  * admin_id : UUID <<FK>>
+  * action : VARCHAR(50)
+  * target_type : VARCHAR(30)
+  target_id : UUID  không FK
+  reason : VARCHAR(255)
+  details : JSONB  không chứa số dư, secret
+  * created_at : TIMESTAMPTZ
+}
+
+entity users {
+  * id : UUID <<PK>>
+}
+
+users ||--o{ webhook_endpoints : fk_webhook_user
+users ||--o{ refresh_tokens : fk_refresh_user
+users ||--o{ admin_audit_log : fk_audit_admin
+webhook_endpoints |o--o{ outbox_events : fk_outbox_webhook
+@enduml

@@ -1,0 +1,35 @@
+@startuml 06-act-outbox
+!include _style.iuml
+title 6.4 Poller outbox (OutboxJobs)
+
+fork
+  :relay() — mỗi 1 giây;
+  repeat
+    :Transaction 1: tối đa 50 dòng PENDING (RABBITMQ)\nđến hạn → PROCESSING, FOR UPDATE SKIP LOCKED;
+    if (Có dòng?) then (không)
+      break
+    endif
+    :Publish lên RabbitMQ NGOÀI transaction\n(publisher confirms, mandatory);
+    :Transaction 2: ghi kết quả từng dòng, chỉ khi attempts khớp (fencing);
+    if (Broker xác nhận?) then (có)
+      :PUBLISHED;
+    else (không / không route được)
+      :attempts + 1;
+      if (attempts >= 15?) then (có)
+        :FAILED;
+      else (không)
+        :PENDING, next_attempt_at = now + 2s·2^(n−1)\n(tối đa 10 phút, ±20%);
+      endif
+    endif
+  repeat while (Lô đầy (50) và chưa quá 20 lô?) is (có)
+fork again
+  :recoverStuck() — mỗi 30 giây;
+  :Dòng PROCESSING quá 2 phút\n(instance đã chết giữa claim và ghi kết quả);
+  :→ PENDING, attempts + 1 (FAILED nếu đủ 15);
+fork again
+  :cleanup() — mỗi 1 giờ;
+  :Xóa dòng PUBLISHED quá 7 ngày, lô 1000 dòng;
+  :FAILED được giữ lại để điều tra;
+end fork
+stop
+@enduml

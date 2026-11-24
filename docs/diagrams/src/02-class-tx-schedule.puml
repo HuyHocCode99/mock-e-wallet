@@ -1,0 +1,84 @@
+@startuml 02-class-tx-schedule
+!include _style.iuml
+hide empty members
+skinparam classAttributeIconSize 0
+title 2.9 Module transaction (b): lịch chuyển tiền
+
+class ScheduledTransferController {
+  +create(CreateScheduleRequest, idempotencyKey)
+  +list()
+  +get(UUID id)
+  +pause(UUID id)
+  +resume(UUID id)
+  +cancel(UUID id)
+}
+class ScheduledTransferFacade <<facade>> {
+  +create(UUID userId, CreateScheduleRequest, String key) : IdempotentResponse
+}
+class ScheduledTransferService {
+  +@Tx create(UUID userId, CreateScheduleRequest, String key) : IdempotentResponse
+  +@Tx pause(UUID userId, UUID id, String key) : IdempotentResponse
+  +@Tx resume(UUID userId, UUID id, String key) : IdempotentResponse
+  +@Tx cancel(UUID userId, UUID id, String key) : IdempotentResponse
+}
+class ScheduledTransferJob <<job>> {
+  +run()
+}
+class ScheduledTransferRunner {
+  +runDueBatch(int limit) : int
+  -runOne(DueRun)
+}
+class ScheduledRunExecutor {
+  +@Tx run(UUID scheduleId, Instant runAt) : Outcome
+  +recordFailure(UUID scheduleId, Instant runAt, String error)
+  +skipRun(UUID scheduleId, Instant runAt, String note)
+}
+class ScheduleCalendar {
+  +parse(String cron) : CronExpression
+  +next(CronExpression, Instant after, ZoneId) : Instant
+}
+class ScheduledTransfer <<entity>> {
+  scheduleType : ScheduleType
+  cronExpression : String
+  nextRunAt : Instant
+  status : ScheduleStatus
+  consecutiveFailures : int
+  +pause()
+  +cancel()
+  +resume(Instant next)
+  +recordSuccess(Instant at, Instant next)
+  +recordFailure(String error, Instant next, int pauseAfter)
+  +markMissed(String error)
+  +skipRun(String note, Instant next)
+}
+interface ScheduledTransferRepository <<repository>> {
+  +claimDue(int limit) : List<Due>
+  +lockIfStillDue(UUID id, Instant runAt) : Optional
+  +lockQuota(String key) : int
+}
+enum ScheduleStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+class TransferService
+class AdminScheduledTransferService {
+  +@Tx cancel(UUID adminId, UUID scheduleId, String reason, String key) : IdempotentResponse
+}
+
+ScheduledTransferController ..> ScheduledTransferFacade
+ScheduledTransferController ..> ScheduledTransferService
+ScheduledTransferFacade ..> ScheduledTransferService
+ScheduledTransferJob ..> ScheduledTransferRunner
+ScheduledTransferRunner ..> ScheduledRunExecutor
+ScheduledTransferRunner ..> ScheduledTransferRepository
+ScheduledRunExecutor ..> TransferService : transferScheduled
+ScheduledRunExecutor ..> ScheduledTransferRepository
+ScheduledTransferService ..> ScheduledTransferRepository
+ScheduledTransferService ..> ScheduleCalendar
+AdminScheduledTransferService ..> ScheduledTransferRepository
+ScheduledTransferRepository --> ScheduledTransfer
+ScheduledTransfer --> ScheduleStatus
+@enduml
