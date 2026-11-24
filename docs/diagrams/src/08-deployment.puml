@@ -1,0 +1,51 @@
+@startuml 08-deployment
+!include _style.iuml
+skinparam node {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+skinparam nodesep 50
+skinparam ranksep 70
+title 8.3 Triển khai theo docker-compose.yml (project mock-ewallet)
+
+actor "Người dùng\n(điện thoại)" as Phone
+actor "Quản trị viên\n(trình duyệt)" as Browser
+node "Máy chủ merchant" as MS
+node "Reverse proxy TLS\n(dự kiến, chưa có trong compose)" as Proxy #line.dashed
+node "CI: mvn test, npm build,\nflutter test (dự kiến)" as CI #line.dashed
+
+node "Docker host" {
+  frame "mạng edge" {
+    node "admin-web\nmock-ewallet-admin-web:local\nnginx, file tĩnh\ncổng 8081 → 8080" as WEB
+  }
+  node "app\nmock-ewallet-app:local\nSpring Boot, JRE 17, user 10001\nRAM tối đa 1 GB\ncổng 8080 → 8080\n(mạng edge + backend)" as APP
+  frame "mạng backend (internal: true, không ra Internet)" {
+    database "postgres\npostgres:16.15-alpine" as PG
+    database "redis\nredis:7.4.12-alpine\nappendonly" as REDIS
+    queue "rabbitmq\nrabbitmq:4.3.7-management-alpine" as MQ
+  }
+  storage "volume pgdata" as V1
+  storage "volume redisdata" as V2
+  storage "volume rabbitmqdata" as V3
+}
+
+Browser --> WEB : HTTP :8081\n(tải giao diện)
+Browser --> APP : HTTP :8080 /api/v1/admin\n(CORS: ALLOWED_ORIGINS)
+Phone --> APP : HTTP :8080 /api/v1
+APP --> PG : 5432
+APP --> REDIS : 6379
+APP --> MQ : 5672 AMQP
+APP --> MS : HTTPS webhook\n(qua mạng edge)
+PG --> V1
+REDIS --> V2
+MQ --> V3
+Proxy ..> APP
+Proxy ..> WEB
+
+note bottom of APP
+  depends_on: postgres, redis, rabbitmq
+  ở trạng thái service_healthy.
+  Healthcheck: /actuator/health/readiness
+  (db + redis). Tắt máy êm: 30 giây.
+end note
+@enduml

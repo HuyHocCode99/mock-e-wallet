@@ -1,0 +1,51 @@
+@startuml 07-uc-overview
+!include _style.iuml
+left to right direction
+skinparam usecase {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+skinparam actorBorderColor #A80036
+skinparam actorBackgroundColor #FEFECE
+title 7.1 Tổng quan use case
+
+actor "Khách" as Guest
+actor "Người dùng" as User
+actor "Merchant" as Merchant
+actor "Quản trị viên" as Admin
+actor "Scheduler\n(đồng hồ hệ thống)" as Clock
+actor "Hệ thống của merchant" as MerchantSys
+actor "Nhà cung cấp SMS/Push\n(dự kiến)" as SMS #line.dashed
+
+Merchant -|> User
+
+rectangle "Mock E-Wallet" {
+  usecase "Đăng ký, đăng nhập" as UC_AUTH
+  usecase "Quản lý phiên và PIN" as UC_SESSION
+  usecase "Xem ví và lịch sử" as UC_VIEW
+  usecase "Nạp, rút, chuyển tiền" as UC_MONEY
+  usecase "Quản lý lịch chuyển tiền" as UC_SCHED
+  usecase "Quản lý endpoint webhook\n(chỉ qua REST API)" as UC_WH
+  usecase "Quản trị người dùng, ví, luật" as UC_ADMIN
+  usecase "Hoàn tiền" as UC_REV
+  usecase "Đối soát và giám sát" as UC_REC
+  usecase "Chạy lệnh đến hạn,\ngửi thông báo và webhook" as UC_BG
+}
+
+Guest --> UC_AUTH
+User --> UC_AUTH
+User --> UC_SESSION
+User --> UC_VIEW
+User --> UC_MONEY
+User --> UC_SCHED
+Merchant --> UC_WH
+Admin --> UC_AUTH
+Admin --> UC_ADMIN
+Admin --> UC_REV
+Admin --> UC_REC
+Clock --> UC_BG
+Clock --> UC_REC
+UC_BG --> MerchantSys : sự kiện ký HMAC
+UC_BG ..> SMS : thông báo (hiện ghi log)
+UC_MONEY ..> SMS : mã OTP (hiện ghi log)
+@enduml

@@ -1,0 +1,61 @@
+@startuml 07-uc-admin
+!include _style.iuml
+left to right direction
+skinparam usecase {
+  BackgroundColor #FEFECE
+  BorderColor #A80036
+}
+skinparam actorBorderColor #A80036
+skinparam actorBackgroundColor #FEFECE
+title 7.3 Use case chi tiết: quản trị viên và tác nhân hệ thống
+
+actor "Quản trị viên" as Admin
+actor "Scheduler\n(đồng hồ hệ thống)" as Clock
+actor "Hệ thống của merchant" as MerchantSys
+actor "Nhà cung cấp SMS/Push\n(dự kiến)" as SMS #line.dashed
+
+rectangle "Mock E-Wallet (admin-web, REST API /api/v1/admin)" {
+  usecase "Khóa / mở khóa\ntài khoản" as Lock
+  usecase "Đổi vai trò\nUSER ↔ MERCHANT" as Role
+  usecase "Đóng băng /\nmở đóng băng ví" as Freeze
+  usecase "Tra cứu người dùng,\nví, giao dịch" as Search
+  usecase "Hoàn tiền" as Reverse
+  usecase "Quản lý luật phí\nvà hạn mức" as Rules
+  usecase "Hủy lịch chuyển tiền\ncủa người dùng" as CancelSched
+  usecase "Đối soát sổ cái" as Reconcile
+  usecase "Xem thống kê\n(Dashboard)" as Stats
+  usecase "Gửi lại sự kiện lỗi" as Requeue
+  usecase "Xem nhật ký admin" as Audit
+  usecase "Ghi nhật ký admin" as WriteAudit
+  usecase "Chạy lệnh chuyển\ntiền đến hạn" as RunDue
+  usecase "Gửi thông báo\ngiao dịch" as Notify
+  usecase "Gửi webhook\ncó chữ ký" as SendWebhook
+}
+
+Admin --> Lock
+Admin --> Role
+Admin --> Freeze
+Admin --> Search
+Admin --> Reverse
+Admin --> Rules
+Admin --> CancelSched
+Admin --> Reconcile
+Admin --> Stats
+Admin --> Requeue
+Admin --> Audit
+
+Lock ..> WriteAudit : <<include>>
+Role ..> WriteAudit : <<include>>
+Freeze ..> WriteAudit : <<include>>
+Reverse ..> WriteAudit : <<include>>
+Rules ..> WriteAudit : <<include>>
+CancelSched ..> WriteAudit : <<include>>
+Requeue ..> WriteAudit : <<include>>
+
+Clock --> RunDue
+Clock --> Reconcile
+Clock --> Notify
+Clock --> SendWebhook
+SendWebhook --> MerchantSys
+Notify ..> SMS
+@enduml
