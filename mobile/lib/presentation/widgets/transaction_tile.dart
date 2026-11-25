@@ -4,25 +4,28 @@ import '../../app/theme.dart';
 import '../../core/format.dart';
 import '../../domain/models/models.dart';
 
-/// One line of the history: colored icon by type/direction, title, time, signed amount.
+/// One line of the history: colored icon by type/direction, short title, counterpart/note, time, signed amount.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({super.key, required this.item});
   final HistoryItem item;
 
-  (IconData, String) _describe() {
-    final who = item.counterparty == null || item.counterparty == 'LINKED_BANK' ? null : item.counterparty;
-    switch (item.type) {
-      case 'CASH_IN':
-        return (Icons.account_balance_rounded, 'Nạp tiền');
-      case 'CASH_OUT':
-        return (Icons.savings_rounded, 'Rút tiền');
-      case 'REVERSAL':
-        return (Icons.undo_rounded, item.incoming ? 'Được hoàn tiền' : 'Hoàn tiền giao dịch');
-      default:
-        return item.incoming
-            ? (Icons.south_west_rounded, 'Nhận${who == null ? ' tiền' : ' từ $who'}')
-            : (Icons.north_east_rounded, 'Chuyển${who == null ? ' tiền' : ' đến $who'}');
-    }
+  /// Icon and a short title: the counterpart goes on the next line, so the title never gets cut.
+  (IconData, String) _describe() => switch (item.type) {
+    'CASH_IN' => (Icons.account_balance_rounded, 'Nạp tiền'),
+    'CASH_OUT' => (Icons.savings_rounded, 'Rút tiền'),
+    'REVERSAL' => (Icons.undo_rounded, item.incoming ? 'Được hoàn tiền' : 'Hoàn tiền giao dịch'),
+    _ => item.incoming ? (Icons.south_west_rounded, 'Nhận tiền') : (Icons.north_east_rounded, 'Chuyển tiền'),
+  };
+
+  /// "Đến 090****123" / "Từ …" / "Ngân hàng liên kết", then the note, if any.
+  String _detail() {
+    final c = item.counterparty;
+    final who = c == null
+        ? null
+        : c == 'LINKED_BANK'
+        ? 'Ngân hàng liên kết'
+        : '${item.incoming ? 'Từ' : 'Đến'} $c';
+    return [?who, if (item.description != null && item.description!.isNotEmpty) item.description!].join(' · ');
   }
 
   @override
@@ -30,10 +33,8 @@ class TransactionTile extends StatelessWidget {
     final theme = Theme.of(context);
     final (icon, title) = _describe();
     final color = item.incoming ? AppColors.income : AppColors.expense;
-    final subtitle = [
-      formatDateTime(item.createdAt),
-      if (item.description != null && item.description!.isNotEmpty) item.description!,
-    ].join(' · ');
+    final detail = _detail();
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -55,13 +56,12 @@ class TransactionTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (detail.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(detail, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
                 const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(formatDateTime(item.createdAt), style: theme.textTheme.labelSmall?.copyWith(color: muted)),
               ],
             ),
           ),
@@ -79,10 +79,7 @@ class TransactionTile extends StatelessWidget {
                   style: theme.textTheme.labelSmall?.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
                 )
               else
-                Text(
-                  'Số dư ${item.balanceAfter.format()}',
-                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
+                Text('Số dư ${item.balanceAfter.format()}', style: theme.textTheme.labelSmall?.copyWith(color: muted)),
             ],
           ),
         ],

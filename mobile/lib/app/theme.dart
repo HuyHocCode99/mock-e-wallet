@@ -71,18 +71,24 @@ ThemeData buildTheme(Brightness brightness) {
       filled: true,
       fillColor: isDark ? const Color(0xFF1F2036) : const Color(0xFFF1F2F9),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.field), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(
+      // Underline borders, not outline: an outline border puts the floating label ON its top edge,
+      // which looks cut when the border is invisible. With these the label floats inside the fill.
+      border: UnderlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.field), borderSide: BorderSide.none),
+      enabledBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.field),
         borderSide: BorderSide.none,
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.field),
-        borderSide: BorderSide(color: scheme.primary, width: 1.6),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
-      errorBorder: OutlineInputBorder(
+      errorBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.field),
-        borderSide: BorderSide(color: scheme.error, width: 1.2),
+        borderSide: BorderSide(color: scheme.error, width: 1.4),
+      ),
+      focusedErrorBorder: UnderlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        borderSide: BorderSide(color: scheme.error, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(

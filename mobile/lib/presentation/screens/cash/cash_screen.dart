@@ -93,6 +93,7 @@ class _CashScreenState extends ConsumerState<CashScreen> with DebouncedFeeQuote 
       setState(() => _error = null);
       result = await showModalBottomSheet<CashResult>(
         context: context,
+        useRootNavigator: true, // above the shell's bottom navigation bar
         isScrollControlled: true,
         useSafeArea: true,
         builder: (_) => SecureConfirmSheet<CashResult>(
@@ -122,6 +123,7 @@ class _CashScreenState extends ConsumerState<CashScreen> with DebouncedFeeQuote 
     setState(() {});
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true, // above the shell's bottom navigation bar
       useSafeArea: true,
       builder: (_) => _DoneSheet(result: result!),
     );

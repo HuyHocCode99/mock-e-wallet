@@ -81,6 +81,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> with DebouncedF
   Future<void> _continue(Money? fee) async {
     final result = await showModalBottomSheet<TransferResult>(
       context: context,
+      useRootNavigator: true, // above the shell's bottom navigation bar
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => TransferConfirmSheet(
@@ -147,7 +148,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> with DebouncedF
                       keyboardType: TextInputType.phone,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        labelText: 'Số điện thoại người nhận',
+                        labelText: 'Số điện thoại',
                         prefixIcon: const Icon(Icons.person_search_rounded),
                         errorText: phoneError,
                         suffixIcon: IconButton(

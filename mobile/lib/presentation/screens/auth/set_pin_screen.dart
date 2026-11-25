@@ -80,8 +80,9 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
 
   /// Leaves the first-time PIN step. The redirect only FORCES /pin while needsPin is true;
   /// it does not move the user away from /pin afterwards, so navigate explicitly.
-  void _finishFirstTime() {
-    ref.read(authControllerProvider.notifier).pinConfigured();
+  void _finishFirstTime({required bool skipped}) {
+    final auth = ref.read(authControllerProvider.notifier);
+    skipped ? auth.pinSkipped() : auth.pinConfigured();
     context.go('/home');
   }
 
@@ -93,8 +94,9 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
       showAppSnack(context, widget.change ? 'Đã đổi mã PIN' : 'Đã tạo mã PIN giao dịch');
       final auth = ref.read(authControllerProvider);
       if (auth is SignedIn && auth.needsPin) {
-        _finishFirstTime();
+        _finishFirstTime(skipped: false);
       } else {
+        ref.read(authControllerProvider.notifier).pinConfigured();
         context.pop();
       }
     } on ApiError catch (e) {
@@ -121,7 +123,10 @@ class _SetPinScreenState extends ConsumerState<SetPinScreen> {
       appBar: AppBar(
         title: Text(widget.change ? 'Đổi mã PIN' : 'Mã PIN giao dịch'),
         automaticallyImplyLeading: !firstTime,
-        actions: [if (firstTime) TextButton(onPressed: _busy ? null : _finishFirstTime, child: const Text('Để sau'))],
+        actions: [
+          if (firstTime)
+            TextButton(onPressed: _busy ? null : () => _finishFirstTime(skipped: true), child: const Text('Để sau')),
+        ],
       ),
       // Fills the screen on phones (keypad at the bottom) but scrolls on short windows instead of overflowing.
       body: SafeArea(

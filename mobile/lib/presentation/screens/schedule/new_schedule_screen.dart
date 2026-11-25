@@ -118,6 +118,7 @@ class _NewScheduleScreenState extends ConsumerState<NewScheduleScreen> {
 
     final created = await showModalBottomSheet<ScheduledTransfer>(
       context: context,
+      useRootNavigator: true, // above the shell's bottom navigation bar
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => SecureConfirmSheet<ScheduledTransfer>(

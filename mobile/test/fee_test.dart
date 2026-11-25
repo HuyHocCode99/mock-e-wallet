@@ -83,7 +83,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chuyển tiền').last); // bottom navigation
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Số điện thoại người nhận'), '0987654321');
+      await tester.enterText(find.widgetWithText(TextField, 'Số điện thoại'), '0987654321');
     }
 
     Future<void> typeAmount(WidgetTester tester, String digits) async {

@@ -44,12 +44,19 @@ class SignedOut extends AuthState {
 }
 
 class SignedIn extends AuthState {
-  const SignedIn({required this.userId, required this.phone, this.needsPin = false});
+  const SignedIn({required this.userId, required this.phone, this.needsPin = false, this.pinSkipped = false});
   final String userId;
   final String phone;
 
   /// Just registered: the router sends the user to "set PIN" before anything else.
   final bool needsPin;
+
+  /// Chose "Để sau" on that step. Only known for this run: the API does not say whether a PIN
+  /// exists, so after a restart the menu offers "Đổi mã PIN" and a payment answers PIN_NOT_SET.
+  final bool pinSkipped;
+
+  /// The app knows there is no PIN yet: the menu offers "Tạo mã PIN" instead of "Đổi mã PIN".
+  bool get pinMissing => needsPin || pinSkipped;
 }
 
 class AuthController extends Notifier<AuthState> {
@@ -110,6 +117,12 @@ class AuthController extends Notifier<AuthState> {
   void pinConfigured() {
     final s = state;
     if (s is SignedIn) state = SignedIn(userId: s.userId, phone: s.phone);
+  }
+
+  /// "Để sau" on the first-time PIN step: stop forcing /pin, remember there is no PIN yet.
+  void pinSkipped() {
+    final s = state;
+    if (s is SignedIn) state = SignedIn(userId: s.userId, phone: s.phone, pinSkipped: true);
   }
 
   /// Revokes this device's refresh token on the server (best effort: offline still logs out locally).

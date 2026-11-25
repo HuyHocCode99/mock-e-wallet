@@ -67,6 +67,7 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen> {
       HapticFeedback.mediumImpact();
       final proceed = await showModalBottomSheet<bool>(
         context: context,
+        useRootNavigator: true, // above the shell's bottom navigation bar
         useSafeArea: true,
         builder: (_) => _ResultSheet(v),
       );

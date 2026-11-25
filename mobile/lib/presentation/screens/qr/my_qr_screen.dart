@@ -34,6 +34,7 @@ class _MyQrScreenState extends ConsumerState<MyQrScreen> {
   Future<void> _editAmount() async {
     final result = await showModalBottomSheet<QrRequest>(
       context: context,
+      useRootNavigator: true, // above the shell's bottom navigation bar
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _AmountSheet(initial: _req),
@@ -198,7 +199,7 @@ class _MyQrScreenState extends ConsumerState<MyQrScreen> {
                             showAppSnack(context, 'Đã sao chép mã QR');
                           },
                     icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Sao chép mã'),
+                    label: const Text('Sao chép'),
                   ),
                 ),
               ],

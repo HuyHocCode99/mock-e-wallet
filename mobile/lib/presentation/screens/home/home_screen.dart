@@ -76,6 +76,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final history = ref.watch(historyProvider);
     final text = Theme.of(context).textTheme;
     final phone = auth is SignedIn ? auth.phone : '';
+    final pinMissing = auth is SignedIn && auth.pinMissing;
 
     return Scaffold(
       body: SafeArea(
@@ -100,11 +101,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // The API sends no display name (login returns tokens only), so greet by time
+                            // of day and show the account's phone underneath.
+                            Text(_greeting(DateTime.now()), style: text.titleMedium),
                             Text(
-                              'Xin chào 👋',
+                              formatPhone(phone),
                               style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
-                            Text(formatPhone(phone), style: text.titleMedium),
                           ],
                         ),
                       ),
@@ -113,29 +116,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         icon: const Icon(Icons.more_vert_rounded),
                         onSelected: (v) {
                           if (v == 'schedules') context.push('/schedules');
-                          if (v == 'pin') context.push('/pin?mode=change');
-                          if (v == 'setpin') context.push('/pin');
+                          if (v == 'pin') context.push(pinMissing ? '/pin' : '/pin?mode=change');
                           if (v == 'logout') ref.read(authControllerProvider.notifier).logout();
                           if (v == 'logoutAll') _logoutEverywhere();
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
                             value: 'schedules',
                             child: ListTile(leading: Icon(Icons.event_repeat_rounded), title: Text('Lịch chuyển tiền')),
                           ),
                           PopupMenuItem(
                             value: 'pin',
-                            child: ListTile(leading: Icon(Icons.password_rounded), title: Text('Đổi mã PIN')),
+                            child: ListTile(
+                              leading: const Icon(Icons.password_rounded),
+                              title: Text(pinMissing ? 'Tạo mã PIN' : 'Đổi mã PIN'),
+                            ),
                           ),
-                          PopupMenuItem(
-                            value: 'setpin',
-                            child: ListTile(leading: Icon(Icons.pin_rounded), title: Text('Tạo mã PIN')),
-                          ),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                             value: 'logout',
                             child: ListTile(leading: Icon(Icons.logout_rounded), title: Text('Đăng xuất')),
                           ),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                             value: 'logoutAll',
                             child: ListTile(
                               leading: Icon(Icons.devices_other_rounded),
@@ -231,6 +232,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 }
+
+String _greeting(DateTime now) => switch (now.hour) {
+  < 4 => 'Chào buổi tối', // after midnight is still "evening", not "morning"
+  < 11 => 'Chào buổi sáng',
+  < 14 => 'Chào buổi trưa',
+  < 18 => 'Chào buổi chiều',
+  _ => 'Chào buổi tối',
+};
 
 class _SkeletonTile extends StatelessWidget {
   const _SkeletonTile();
