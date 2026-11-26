@@ -11,7 +11,7 @@ import { newIdempotencyKey } from '../../lib/apiClient'
 import { currentClaims } from '../../lib/auth'
 import { formatDateTime, label } from '../../lib/format'
 import { formatMoney } from '../../lib/money'
-import { useTransactions } from '../transactions/api'
+import { useTransactions, walletChange } from '../transactions/api'
 import { useChangeRole, useSetUserStatus, useSetWalletStatus, useUser } from './api'
 
 type Action =
@@ -138,7 +138,7 @@ export function UserDetailPage() {
           <ErrorBox error={recent.error} />
           <ul className="divide-y divide-line">
             {recent.data?.items.slice(0, 6).map(t => {
-              const out = t.sourceWalletId === wallet.walletId
+              const { out, amount, fee } = walletChange(t, wallet.walletId)
               return (
                 <li key={t.transactionId}>
                   <Link to={`/transactions/${t.transactionId}`} className="flex items-center gap-3 px-5 py-3 hover:bg-raised/60">
@@ -147,7 +147,10 @@ export function UserDetailPage() {
                       <span className="block truncate text-body font-medium text-fg">{t.description || label(t.type)}</span>
                       <span className="figures block text-small text-fg-3">{formatDateTime(t.createdAt)}, {label(t.status).toLowerCase()}</span>
                     </span>
-                    <span className={`figures text-body font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</span>
+                    <span className="text-right">
+                      <span className={`figures block text-body font-semibold ${out ? 'text-danger' : 'text-ok'}`}>{out ? '−' : '+'}{formatMoney(amount, t.currency)}</span>
+                      {fee && <span className="figures block text-small text-fg-3">{out ? 'gồm phí' : 'gồm hoàn phí'} {formatMoney(fee, t.currency)}</span>}
+                    </span>
                     <IconArrowRight className="size-4 text-fg-3" />
                   </Link>
                 </li>

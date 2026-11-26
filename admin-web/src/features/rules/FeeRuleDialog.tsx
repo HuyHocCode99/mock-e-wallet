@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ConfirmDialog } from '../../components/ui'
 import { toast } from '../../components/toast'
 import { isoToLocalInput, localInputToIso } from '../../lib/format'
-import { formatRate, isValidMoneyInput, isValidRateInput } from '../../lib/money'
+import { compareMoney, formatRate, isValidMoneyInput, isValidRateInput } from '../../lib/money'
 import type { FeeRuleRequest, FeeRuleView, FeeType } from '../../lib/types'
 import { useSaveFeeRule } from './api'
 
@@ -22,8 +22,11 @@ function toForm(r: FeeRuleView | null): Form {
   }
 }
 
-/** Client-side checks for a quick message; the backend validates everything again (same rules as the DB CHECKs). */
-function problems(f: Form): string[] {
+/**
+ * Client-side checks for a quick message, same rules as AdminRuleService.apply and the DB CHECKs (the backend
+ * validates everything again). Catching them here matters: after the first send the form is locked.
+ */
+function problems(f: Form, rule: FeeRuleView | null): string[] {
   const out: string[] = []
   for (const [name, value, optional] of [
     ['Phí cố định', f.flatAmount, false], ['Số tiền từ', f.minAmount, false], ['Số tiền đến', f.maxAmount, true],
@@ -32,10 +35,17 @@ function problems(f: Form): string[] {
     if (!(optional && value.trim() === '') && !isValidMoneyInput(value)) out.push(`${name}: số không âm, tối đa 4 chữ số thập phân`)
   }
   if (!isValidRateInput(f.percentRate)) out.push('Tỉ lệ: số từ 0 đến 1, tối đa 6 chữ số thập phân (0.001 = 0,1 %)')
+  const both = (a: string, b: string) => isValidMoneyInput(a) && b.trim() !== '' && isValidMoneyInput(b)
+  if (both(f.minAmount, f.maxAmount) && compareMoney(f.maxAmount, f.minAmount) <= 0) out.push('Số tiền đến phải lớn hơn số tiền từ')
+  if (both(f.minFee, f.maxFee) && compareMoney(f.maxFee, f.minFee) < 0) out.push('Phí tối đa phải lớn hơn hoặc bằng phí tối thiểu')
+  // An empty "from" keeps the stored one when editing, or means "now" for a new rule (as on the server).
+  const to = localInputToIso(f.effectiveTo)
+  const from = localInputToIso(f.effectiveFrom) ?? rule?.effectiveFrom ?? new Date().toISOString()
+  if (to && Date.parse(to) <= Date.parse(from)) out.push('Hiệu lực đến phải sau hiệu lực từ')
   return out
 }
 
-/** The input only has minutes: an untouched field sends the exact stored instant back, not a rounded-xs one. */
+/** The input only has minutes: an untouched field sends the exact stored instant back, not a rounded one. */
 function instant(input: string, original: string | null | undefined): string | null {
   if (original && input === isoToLocalInput(original)) return original
   return localInputToIso(input) ?? null
@@ -44,7 +54,7 @@ function instant(input: string, original: string | null | undefined): string | n
 export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRuleView | null; idempotencyKey: string; onClose: () => void }) {
   const [f, setF] = useState<Form>(() => toForm(rule))
   const save = useSaveFeeRule()
-  const errors = problems(f)
+  const errors = problems(f, rule)
   const locked = save.isPending || save.isError   // the body is part of the request hash: frozen once sent
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF(prev => ({ ...prev, [k]: v }))
 
@@ -94,11 +104,11 @@ export function FeeRuleDialog({ rule, idempotencyKey, onClose }: { rule: FeeRule
         {text('minFee', 'Phí tối thiểu (₫)')}
         {text('maxFee', 'Phí tối đa (₫, trống = không giới hạn)')}
         <div>
-          <label className="field-label" htmlFor="fee-from">Hiệu lực từ (trống = ngay)</label>
+          <label className="field-label" htmlFor="fee-from">Hiệu lực từ (giờ VN, trống = ngay)</label>
           <input id="fee-from" type="datetime-local" className="input" disabled={locked} value={f.effectiveFrom} onChange={e => set('effectiveFrom', e.target.value)} />
         </div>
         <div>
-          <label className="field-label" htmlFor="fee-to">Hiệu lực đến (trống = mãi mãi)</label>
+          <label className="field-label" htmlFor="fee-to">Hiệu lực đến (giờ VN, trống = mãi mãi)</label>
           <input id="fee-to" type="datetime-local" className="input" disabled={locked} value={f.effectiveTo} onChange={e => set('effectiveTo', e.target.value)} />
         </div>
       </div>

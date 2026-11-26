@@ -5,6 +5,7 @@ import { IconSearch } from '../../components/icons'
 import { Card, EmptyRow, ErrorBox, Field, FilterBar, IdChip, PageHeader, Pagination, TableSkeleton } from '../../components/ui'
 import { api } from '../../lib/apiClient'
 import { AUDIT_ACTIONS, formatDateTime, isUuid, label } from '../../lib/format'
+import { formatMoney, formatRate, isValidMoneyInput } from '../../lib/money'
 import type { AdminAuditView, PageResponse } from '../../lib/types'
 
 const TARGET_LINKS: Record<string, (id: string) => string> = {
@@ -24,21 +25,39 @@ const ACTION_TONE: Record<string, string> = {
   USER_UNLOCK: 'bg-ok-soft text-ok ring-line', WALLET_UNFREEZE: 'bg-ok-soft text-ok ring-line', SCHEDULE_CANCEL: 'bg-raised text-fg-2 ring-line',
 }
 
-/** Details are small flat objects (from/to statuses, ids, rule values): render them as "key: value". */
-function Details({ value }: { value: Record<string, unknown> | null }) {
+const MONEY_KEYS = new Set(['amount', 'flatAmount', 'minAmount', 'maxAmount', 'minFee', 'maxFee'])
+const TIME_KEYS = new Set(['effectiveFrom', 'effectiveTo', 'createdAt', 'updatedAt'])
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T/
+
+/** Money and rates as on the other pages; statuses and roles by their labels; anything else as stored. */
+function detailText(key: string, value: unknown, currency: string): string {
+  if (value === null || value === undefined) return '—'
+  const s = String(value)
+  if (MONEY_KEYS.has(key) && isValidMoneyInput(s)) return formatMoney(s, currency)
+  if (key === 'percentRate') return formatRate(s)
+  if (TIME_KEYS.has(key) && ISO_INSTANT.test(s)) return formatDateTime(s)
+  if (key === 'from' || key === 'to') return label(s)
+  return s
+}
+
+/** Details are small objects (from/to statuses, ids, rule values before/after): render them as "key: value". */
+function Details({ value, currency }: { value: Record<string, unknown> | null; currency?: string }) {
   if (!value) return null
+  const cur = currency ?? (typeof value.currency === 'string' ? value.currency : 'VND')
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-small">
       {Object.entries(value).map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-fg-3">{k}</dt>
-          <dd className="min-w-0 text-fg-2">
+          <dd className="figures min-w-0 text-fg-2">
             {typeof v === 'object' && v !== null ? (
               <details>
                 <summary className="cursor-pointer select-none text-accent hover:underline">{Object.keys(v).length} trường</summary>
-                <pre className="mt-1 max-w-80 overflow-x-auto rounded-sm bg-raised p-2 text-small leading-relaxed">{JSON.stringify(v, null, 2)}</pre>
+                <div className="mt-1 max-w-80 rounded-sm bg-raised p-2">
+                  <Details value={v as Record<string, unknown>} currency={cur} />
+                </div>
               </details>
-            ) : String(v)}
+            ) : detailText(k, v, cur)}
           </dd>
         </div>
       ))}

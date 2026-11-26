@@ -25,6 +25,26 @@ function describeCron(cron: string | null): string {
   return cron
 }
 
+/**
+ * last_error is "CODE: English detail" (ScheduledRunExecutor.describe) or a fixed note. Show the reason in
+ * Vietnamese; the stored text stays in the tooltip for support.
+ */
+const RUN_ERRORS: Record<string, string> = {
+  INSUFFICIENT_FUNDS: 'Không đủ số dư (gồm phí)',
+  LIMIT_EXCEEDED: 'Vượt hạn mức giao dịch',
+  MISSED: 'Lỡ giờ chạy quá lâu, không trừ tiền',
+  WALLET_NOT_ACTIVE: 'Ví nguồn hoặc ví nhận không hoạt động',
+  ACCOUNT_NOT_ACTIVE: 'Tài khoản không còn hoạt động',
+  INVALID_TRANSFER: 'Lệnh chuyển không hợp lệ',
+  RESOURCE_BUSY: 'Ví đang bận, lần sau thử lại',
+  INTERNAL_ERROR: 'Lỗi hệ thống',
+}
+
+function runError(text: string): string {
+  if (text.startsWith('Run already executed')) return 'Lần chạy này đã thực hiện trước đó'
+  return RUN_ERRORS[/^([A-Z_]+):/.exec(text)?.[1] ?? ''] ?? text
+}
+
 export function SchedulesPage() {
   const [params, setParams] = useSearchParams()
   const filters = { userId: params.get('userId') ?? '', status: (params.get('status') ?? '') as ScheduleStatus | '', page: Number(params.get('page') ?? 0) }
@@ -80,7 +100,7 @@ export function SchedulesPage() {
                       <td className="text-small">
                         <span className="tabular-nums text-fg-2">{s.runCount}{s.maxRuns ? `/${s.maxRuns}` : ''} lần</span>
                         {s.consecutiveFailures > 0 && <span className="block font-medium text-danger">{s.consecutiveFailures} lỗi liên tiếp</span>}
-                        {s.lastError && <span className="block max-w-56 truncate text-danger" title={s.lastError}>{s.lastError}</span>}
+                        {s.lastError && <span className="block max-w-56 truncate text-danger" title={s.lastError}>{runError(s.lastError)}</span>}
                       </td>
                       <td><Badge value={s.status} /></td>
                       <td className="text-right">

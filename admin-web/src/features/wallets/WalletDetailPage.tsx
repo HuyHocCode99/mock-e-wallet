@@ -9,7 +9,7 @@ import { toast } from '../../components/toast'
 import { newIdempotencyKey } from '../../lib/apiClient'
 import { formatDateTime } from '../../lib/format'
 import { formatMoney, toMinor } from '../../lib/money'
-import { useTransactions } from '../transactions/api'
+import { useTransactions, walletChange } from '../transactions/api'
 import { useSetWalletStatus } from '../users/api'
 import { useWallet } from './api'
 
@@ -81,13 +81,16 @@ export function WalletDetailPage() {
                 <thead><tr><th>Thời điểm</th><th>Loại</th><th>Chiều</th><th className="num">Số tiền</th><th>Trạng thái</th></tr></thead>
                 <tbody>
                   {tx.data.items.map(t => {
-                    const out = t.sourceWalletId === w.walletId
+                    const { out, amount, fee } = walletChange(t, w.walletId)
                     return (
                       <tr key={t.transactionId}>
                         <td className="figures whitespace-nowrap text-small text-fg-3"><Link className="link font-normal" to={`/transactions/${t.transactionId}`}>{formatDateTime(t.createdAt)}</Link></td>
                         <td><TxType type={t.type} /></td>
                         <td className={`text-label font-medium ${out ? 'text-debit' : 'text-credit'}`}>{out ? 'Nợ, tiền ra' : 'Có, tiền vào'}</td>
-                        <td className="num font-semibold">{out ? '−' : '+'}{formatMoney(t.amount, t.currency)}</td>
+                        <td className="num">
+                          <span className="font-semibold">{out ? '−' : '+'}{formatMoney(amount, t.currency)}</span>
+                          {fee && <span className="block text-small text-fg-3">{out ? 'gồm phí' : 'gồm hoàn phí'} {formatMoney(fee, t.currency)}</span>}
+                        </td>
                         <td><Badge value={t.status} /></td>
                       </tr>
                     )

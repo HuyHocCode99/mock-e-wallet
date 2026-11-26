@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/apiClient'
+import { compareMoney, sumMoney } from '../../lib/money'
 import type { AdminTransactionDetail, AdminTransactionView, PageResponse, ReversalResponse } from '../../lib/types'
 
 /** All values are sent as query parameters and bound server-side (JPA Specification). */
@@ -19,6 +20,17 @@ export function useTransactions(f: TransactionFilters, enabled = true) {
     queryFn: () => api<PageResponse<AdminTransactionView>>('/api/v1/admin/transactions', { query: { ...f, size: 20 } }),
     placeholderData: keepPreviousData,
   })
+}
+
+/**
+ * What a transaction did to one wallet's balance, as the ledger books it. The debited side pays the fee
+ * on top of the amount (DEBIT amount + fee); a REVERSAL swaps source and destination and refunds the fee,
+ * so there the destination gets amount + fee back. The other side always moves by the amount alone.
+ */
+export function walletChange(t: AdminTransactionView, walletId: string): { out: boolean; amount: string; fee: string | null } {
+  const out = t.sourceWalletId === walletId
+  const withFee = compareMoney(t.feeAmount, '0') > 0 && (t.type === 'REVERSAL' ? !out : out)
+  return { out, amount: withFee ? sumMoney([t.amount, t.feeAmount]) : t.amount, fee: withFee ? t.feeAmount : null }
 }
 
 export function useTransaction(id: string) {

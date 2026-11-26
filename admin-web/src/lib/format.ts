@@ -18,10 +18,18 @@ export function shortId(id: string | null | undefined): string {
   return id ? id.slice(0, 8) : '—'
 }
 
-/** <input type="datetime-local"> value (browser local time) -> ISO instant for the API. */
+/**
+ * <input type="datetime-local"> values are read and written in Vietnam time, like every time shown on screen
+ * (formatDateTime), whatever the admin's computer is set to. Vietnam has had no daylight saving time since
+ * 1975, so the fixed offset is exact.
+ */
+const VN_OFFSET = '+07:00'
+const LOCAL_INPUT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+
+/** "2026-11-26T08:00" (Vietnam time) -> ISO instant for the API. */
 export function localInputToIso(value: string): string | undefined {
-  if (!value) return undefined
-  const d = new Date(value)
+  if (!LOCAL_INPUT.test(value)) return undefined
+  const d = new Date(`${value.length === 16 ? `${value}:00` : value}${VN_OFFSET}`)
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString()
 }
 
@@ -54,13 +62,17 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value.trim())
 }
 
-/** ISO instant -> value for <input type="datetime-local"> (browser local time). */
+const inputParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
+/** ISO instant -> value for <input type="datetime-local">, in Vietnam time. */
 export function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const p = Object.fromEntries(inputParts.formatToParts(d).map(x => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
 }
 
 export function label(value: string): string {

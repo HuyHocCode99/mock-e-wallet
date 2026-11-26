@@ -58,8 +58,8 @@ export function TransactionsPage() {
               <option value="">Tất cả</option>{['COMPLETED', 'REVERSED', 'PENDING', 'FAILED'].map(t => <option key={t} value={t}>{label(t)}</option>)}
             </select>
           </div>
-          <div><label className="field-label" htmlFor="f-from">Từ (giờ máy)</label><input id="f-from" type="datetime-local" className="input" value={form.fromLocal} onChange={set('fromLocal')} /></div>
-          <div><label className="field-label" htmlFor="f-to">Đến (giờ máy)</label><input id="f-to" type="datetime-local" className="input" value={form.toLocal} onChange={set('toLocal')} /></div>
+          <div><label className="field-label" htmlFor="f-from">Từ (giờ VN)</label><input id="f-from" type="datetime-local" className="input" value={form.fromLocal} onChange={set('fromLocal')} /></div>
+          <div><label className="field-label" htmlFor="f-to">Đến (giờ VN)</label><input id="f-to" type="datetime-local" className="input" value={form.toLocal} onChange={set('toLocal')} /></div>
           <div className="col-span-2 flex items-end gap-2 lg:col-span-1">
             <button className="btn" type="button" aria-expanded={more} aria-controls="f-more" onClick={() => setMore(m => !m)}>
               <IconFilter />Bộ lọc khác{extraActive > 0 && <span className="count bg-accent-soft text-accent">{extraActive}</span>}

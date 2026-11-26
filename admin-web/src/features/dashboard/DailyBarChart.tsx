@@ -27,7 +27,7 @@ const BAR_HOVER = 'var(--fg)'   // the hovered mark is picked out in the text co
 
 /**
  * One series (completed volume per day): no legend, the card title names it.
- * Bars <= 24px with a 4px rounded-xs top; hairline grid; only the tallest bar is labeled; every value
+ * Bars <= 24px with a 4px rounded top; hairline grid; only the tallest bar is labeled; every value
  * is in the hover/focus tooltip and in the table view below. Heights use BigInt ratios (percentOf).
  */
 export function DailyBarChart({ daily }: { daily: Day[] }) {
@@ -46,7 +46,7 @@ export function DailyBarChart({ daily }: { daily: Day[] }) {
   const maxIndex = daily.findIndex(d => d.completedVolume === max)
   const y = (v: string) => PAD.top + plotH - (percentOf(v, axis.top) / 100) * plotH
 
-  /** Column with a 4px rounded-xs data end and a square base on the baseline. */
+  /** Column with a 4px rounded data end and a square base on the baseline. */
   function column(x: number, top: number) {
     const base = PAD.top + plotH
     const h = base - top
