@@ -27,7 +27,7 @@ function Side({ title, term, lines, currency, total, tone }: {
               <IdChip id={l.walletId} to={`/wallets/${l.walletId}`} />
               <span className="figures block text-small text-fg-3">số dư sau {formatMoney(l.balanceAfter, currency)}</span>
             </span>
-            <span className="figures font-semibold">{formatMoney(l.amount, currency)}</span>
+            <span className="figures shrink-0 whitespace-nowrap font-semibold">{formatMoney(l.amount, currency)}</span>
           </li>
         ))}
         {lines.length === 0 && <li className="py-3 text-fg-3">Không có dòng nào</li>}

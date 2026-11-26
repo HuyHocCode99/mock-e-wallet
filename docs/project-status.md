@@ -1,8 +1,8 @@
 # Báo cáo tiến độ và review dự án Mock E-Wallet
 
-Ngày lập: **22/11/2026**, cập nhật **24/11/2026** (ngày 25/45). Kế hoạch gốc: *Kế hoạch 45 ngày Mock E-Wallet* (bắt đầu 31/10/2026). Review chi tiết ngày 24/11: [project-review-2026-11-24.md](project-review-2026-11-24.md).
+Ngày lập: **22/11/2026**, cập nhật **26/11/2026** (ngày 27/45). Kế hoạch gốc: *Kế hoạch 45 ngày Mock E-Wallet* (bắt đầu 31/10/2026). Review chi tiết: [24/11](project-review-2026-11-24.md), [26/11](project-review-2026-11-26.md).
 
-Mọi kết quả trong file này được chạy thật trong ngày ghi cạnh nó, trừ các mục ghi rõ nguồn khác (số liệu JMeter đo ngày 07/11/2026). Ngày 24/11 đã chạy lại: backend 340/340, mobile 50/50, admin-web lint và build sạch.
+Mọi kết quả trong file này được chạy thật trong ngày ghi cạnh nó, trừ các mục ghi rõ nguồn khác (số liệu JMeter đo ngày 07/11/2026). Ngày 26/11 đã chạy lại: backend 340/340 (gồm E2E trên Docker), mobile 50/50, admin-web lint, typecheck và build sạch.
 
 ## 1. Tóm tắt
 
@@ -16,6 +16,10 @@ Mọi kết quả trong file này được chạy thật trong ngày ghi cạnh 
 - **Từ 22/11 tới 24/11:**
   - app mobile đã cài và chạy trên điện thoại thật (Xiaomi, Android 13) qua `adb reverse`;
   - admin-web thiết kế lại theo hệ "Bàn cân" (dark/light, chỉ báo cân bằng Nợ/Có); API thống kê và đối soát trả thêm `totalDebit`/`totalCredit`.
+- **Từ 25/11 tới 26/11:**
+  - bộ sơ đồ thiết kế `docs/diagrams` (ERD, lớp, DFD mức 0–2, trạng thái, tuần tự, hoạt động, use case, thành phần, triển khai; PlantUML và Graphviz, đường thẳng);
+  - review giao diện và sửa: mobile (sheet nằm trên thanh điều hướng, một mục PIN, dòng lịch sử rõ hơn, nhãn ô nhập) và admin-web (danh sách giao dịch của ví tính cả phí, ô ngày giờ theo giờ Việt Nam, lỗi lịch tiếng Việt, nhật ký admin định dạng, kiểm tra form rule phí);
+  - báo cáo đồ án bản 2 trong `report/` (A4, ảnh chụp và sơ đồ mới; thư mục không theo dõi bằng git).
 - **Còn thiếu so với kế hoạch:**
   - xác nhận trọn luồng tiền (PIN, OTP, QR, chuyển tiền) trên điện thoại thật (mốc M6 mới đạt một phần);
   - test E2E tự động cho admin-web;
@@ -131,7 +135,7 @@ Không có lỗi mới ở mức P1 hay P2. Lần này chỉ sửa tài liệu b
    - lint/build admin-web;
    - `flutter analyze/test`.
 4. **Chạy lại `docs/demo-script.md`** trên bản mới nhất trước khi bảo vệ. Lần chạy thật gần nhất là 07/11, trước khi có giao diện mới và purpose OTP `SCHEDULE`.
-5. **Quyết định cho thư mục `report/`** (báo cáo Word, đang untracked): commit vào repo hay thêm vào `.gitignore`.
+5. ~~Quyết định cho thư mục `report/`~~: đã thêm vào `.gitignore` ngày 26/11 (file nhị phân lớn, giữ ngoài git).
 6. **Chưa đo lại JMeter sau các thay đổi ngày 21/11.** Các thay đổi đó không chạm đường nóng của chuyển tiền: OTP chỉ áp dụng trên ngưỡng, notification chạy sau commit. Vì vậy đây là tùy chọn, chỉ cần nếu muốn số liệu mới cho báo cáo.
 
 ## 7. Rủi ro khi bảo vệ đồ án

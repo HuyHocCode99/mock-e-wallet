@@ -22,15 +22,17 @@
 
 | Thao tác | Số câu SQL |
 |---|---|
-| Nạp tiền (CashService) | 9 |
-| Chuyển tiền (TransferService, chưa tính PIN) | 11 |
-| Chuyển tiền lần 2 (cùng hai người) | 11 |
+| Nạp tiền (CashService) | 15 |
+| Chuyển tiền (TransferService, chưa tính PIN) | 17 |
+| Chuyển tiền lần 2 (cùng hai người) | 17 |
 | Replay cùng idempotency key | 2 |
 | Một trang lịch sử, `limit = 20` | 1 |
 | Một trang lịch sử, `limit = 100` | 1 |
 | Xem số dư | 1 |
 
 **Kết luận:** không có N+1. Số câu không tăng theo kích thước dữ liệu hay `limit`. Test sẽ fail nếu điều này thay đổi.
+
+Số liệu đo lại ngày 26/11/2026. Lần đo đầu (nạp tiền 9, chuyển tiền 11) có trước khi thêm phí, hạn mức và webhook (Task 17, 18). Các câu thêm vào gồm: đọc `fee_rules`, đọc `limit_rules` và hai câu tính lượng đã dùng, ghi `outbox_events`, tìm endpoint webhook, kiểm lại trạng thái người khởi tạo. Thành phần từng câu: [project-review-2026-11-26.md](project-review-2026-11-26.md), mục 4.
 
 ## 3. `EXPLAIN ANALYZE` truy vấn lịch sử (DB `mock_ewallet_test`)
 
@@ -119,7 +121,7 @@ Lý do của từng đề xuất (dựa trên mục 1–3):
 
 | Tham số | Hiện tại | Đề xuất ban đầu | Lý do |
 |---|---|---|---|
-| `maximum-pool-size` | 20 | **24**, thử 12 / 24 / 48 | Công thức HikariCP: (12 core × 2) + 1 ≈ 25. Mỗi request chuyển tiền chỉ giữ connection cho 11 câu SQL, vì PIN đã được kiểm tra ngoài transaction. Pool lớn hơn **không** giúp kịch bản B: các connection thêm vào chỉ đứng chờ cùng một khóa hàng và bỏ đói các API khác. Không nên vượt khoảng 40, vì `max_connections = 100` dùng chung cho test và psql |
+| `maximum-pool-size` | 20 | **24**, thử 12 / 24 / 48 | Công thức HikariCP: (12 core × 2) + 1 ≈ 25. Mỗi request chuyển tiền chỉ giữ connection cho 17 câu SQL, vì PIN đã được kiểm tra ngoài transaction. Pool lớn hơn **không** giúp kịch bản B: các connection thêm vào chỉ đứng chờ cùng một khóa hàng và bỏ đói các API khác. Không nên vượt khoảng 40, vì `max_connections = 100` dùng chung cho test và psql |
 | `minimum-idle` | 5 | = `maximum-pool-size` | Khuyến nghị của HikariCP khi tải ổn định: pool cố định, tránh tạo connection mới đúng lúc tải tăng vọt |
 | `connection-timeout` | 30000 ms | **3000 ms** | Chờ 30 giây để lấy connection đồng nghĩa request đó đã hỏng về trải nghiệm, trong khi luồng Tomcat bị giữ, gây hiệu ứng dây chuyền. Fail nhanh trả **503 `SERVICE_BUSY` kèm `Retry-After`** (handler đã có). Giá trị này phải lớn hơn thời gian chờ trong hàng đợi ở mức tải bình thường: kiểm bằng p95 của A |
 | `leak-detection-threshold` | tắt | 10000 ms (chỉ khi load test) | Phát hiện connection bị giữ quá lâu, ví dụ ai đó đặt I/O trong `@Transactional` |

@@ -35,7 +35,10 @@ export function compareMoney(a: string, b: string): number {
   return d === 0n ? 0 : d > 0n ? 1 : -1
 }
 
-/** Vietnamese display: "1.234.567,5 ₫" (thousands ".", decimals ",", trailing zeros dropped). */
+/**
+ * Vietnamese display: "1.234.567,5 ₫" (thousands ".", decimals ",", trailing zeros dropped). The unit follows a
+ * no-break space, so a narrow cell never leaves "₫" alone on the next line.
+ */
 export function formatMoney(value: string | null | undefined, currency = 'VND'): string {
   if (value === null || value === undefined || value === '') return '—'
   const minor = toMinor(value)
@@ -44,7 +47,7 @@ export function formatMoney(value: string | null | undefined, currency = 'VND'):
   const intStr = (abs / FACTOR).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   const fracStr = (abs % FACTOR).toString().padStart(4, '0').replace(/0+$/, '')
   const unit = currency === 'VND' ? '₫' : currency
-  return `${negative ? '-' : ''}${intStr}${fracStr ? `,${fracStr}` : ''} ${unit}`
+  return `${negative ? '-' : ''}${intStr}${fracStr ? `,${fracStr}` : ''}\u00a0${unit}`
 }
 
 /**
@@ -88,7 +91,7 @@ export function formatMoneyCompact(value: string): string {
     if (abs >= unit) {
       const tenths = (abs * 10n) / unit
       const frac = tenths % 10n
-      return `${negative ? '-' : ''}${tenths / 10n}${frac ? `,${frac}` : ''} ${name}`
+      return `${negative ? '-' : ''}${tenths / 10n}${frac ? `,${frac}` : ''}\u00a0${name}`
     }
   }
   return `${negative ? '-' : ''}${abs}`

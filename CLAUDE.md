@@ -110,7 +110,7 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
 - `lock_timeout = 5s` đặt cho mỗi kết nối (application.yml). Hết thời gian chờ → 409 `RESOURCE_BUSY`.
 - `RegistrationService.register` không `@Transactional`: băm BCrypt trước, rồi `TransactionTemplate` cho user + ví (không giữ connection lúc băm).
 - `server.forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}`: chỉ đặt `native` khi chạy sau reverse proxy; không có proxy mà bật thì client giả được IP để né rate limit.
-- Lombok được override lên 1.18.42 vì máy dev chạy JDK 25 (mã vẫn biên dịch `release 17`).
+- Lombok được override lên 1.18.42 để biên dịch được trên cả JDK 17 lẫn JDK mới (từng chạy JDK 25; mã vẫn biên dịch `release 17`). Máy dev hiện dùng OpenJDK 17.0.21.
 - OpenAPI (springdoc-openapi-starter-webmvc-ui 2.6.0, được duyệt khi rà phần còn thiếu):
   - `springdoc.api-docs/swagger-ui.enabled` mặc định false, chỉ bật ở profile `dev`. `SecurityConfig` chỉ permitAll `/v3/api-docs/**` và `/swagger-ui/**` khi bật.
   - `OpenApiConfig`: BigDecimal là string, `bearerAuth`, 4XX/5XX dạng problem+json, endpoint public không cần token.
@@ -135,4 +135,4 @@ Senior Java Backend Architect kiêm Technical Mentor. Giải thích bằng tiế
   - Profile `loadtest` nới giới hạn thử PIN (`LOADTEST_PIN_MAX_FAILURES`, mặc định 1000000). Với giá trị production, C/D chỉ nhận 5 lần kiểm PIN.
   - Chạy app với `-Xmx1g` và JMeter với `HEAP=-Xmx768m` (máy 13 GB còn khoảng 3 GB trống).
 - VS Code (Red Hat Java) tự biên dịch vào cùng `target/classes`. Nếu `mvn test` báo `NoClassDefFoundError` hoặc `NoSuchFileException` trong target, đó là xung đột build: đợi VS Code build xong rồi chạy lại (không phải lỗi code).
-- JDK 25 trên máy dev: surefire có `-Dnet.bytebuddy.experimental=true` để Mockito mock được class.
+- Surefire có `-Dnet.bytebuddy.experimental=true` để Mockito mock được class khi chạy trên JDK mới (cần từ JDK 25; vô hại trên JDK 17).

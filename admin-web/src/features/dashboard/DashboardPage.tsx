@@ -33,6 +33,9 @@ function fillDays(stats: AdminStats): AdminStats['daily'] {
 
 const dmy = (iso: string) => iso.split('-').reverse().join('/')
 
+/** "2026-11-26" -> "2026-11-27": the stats include the last day, the transactions filter is [from, to). */
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
 export function DashboardPage() {
   const [preset, setPreset] = useState<(typeof PRESETS)[number] | ''>('7')
   const [custom, setCustom] = useState({ from: vnDate(-6), to: vnDate() })
@@ -112,7 +115,9 @@ export function DashboardPage() {
             { label: 'Ví người dùng', value: s.wallets.userWallets.toLocaleString('vi-VN') },
             { label: 'Ví đóng băng', value: s.wallets.frozenWallets.toLocaleString('vi-VN') },
             { label: 'Tài khoản đang khóa', value: locked.toLocaleString('vi-VN'), to: '/users?status=LOCKED' },
-            { label: 'Giao dịch hoàn tất', value: completedCount.toLocaleString('vi-VN'), hint: 'trong khoảng đã chọn' },
+            { label: 'Giao dịch hoàn tất', value: completedCount.toLocaleString('vi-VN'), hint: 'trong khoảng đã chọn',
+              // Both count by created_at in Vietnam time, so the list shows exactly these transactions.
+              to: `/transactions?status=COMPLETED&fromLocal=${s.fromDate}T00:00&toLocal=${nextDay(s.toDate)}T00:00` },
             { label: 'Sự kiện chờ gửi', value: outbox.data ? waitingEvents.toLocaleString('vi-VN') : '…', to: '/outbox?status=PENDING' },
           ]} />
         ) : <Skeleton className="h-20 w-full rounded-md" />}

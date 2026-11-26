@@ -9,3 +9,7 @@ target/
 loadtest/data/
 loadtest/results/
 loadtest/reports/
+
+# Local tool state and the course report (large binaries), kept out of git
+mobile/.claude/
+report/
